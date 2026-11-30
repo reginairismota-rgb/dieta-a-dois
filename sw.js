@@ -1,4 +1,4 @@
-const CACHE = "dieta-a-dois-v2";
+const CACHE = "dieta-a-dois-v3";
 const SHELL = ["./", "index.html", "config.js", "exercises.js", "exercises.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
