@@ -356,6 +356,28 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
         <button class="btn" type="submit">Registrar</button>
       </form>
     </div>
+    <div class="card" id="diet-card">
+      <h2>Minha dieta padrão</h2>
+      <p class="muted small">O que você planeja comer em cada refeição. Aparece em Refeições de hoje com o botão “Comi o plano”. Se comer algo diferente, use “Outra coisa” e ajuste à mão.</p>
+      <div id="diet-body"></div>
+      <details id="df-box"><summary>Adicionar alimento à dieta</summary>
+        <form class="f" id="df" style="margin-top:8px">
+          <label style="flex-basis:100%">Refeição<select id="df-meal"></select></label>
+          <label style="flex-basis:100%">Alimento<input type="text" id="df-food" placeholder="Ex.: arroz branco cozido" autocomplete="off" required></label>
+          <label>Quantidade<input type="text" id="df-qty" placeholder="Ex.: 100 g" autocomplete="off"></label>
+          <label>Calorias (kcal)<input type="number" id="df-kcal" inputmode="decimal" min="0" step="any" placeholder="vazio = calcula"></label>
+          <label>Proteína (g)<input type="number" id="df-prot" inputmode="decimal" min="0" step="any"></label>
+          <label>Carboidrato (g)<input type="number" id="df-carb" inputmode="decimal" min="0" step="any"></label>
+          <label>Gordura (g)<input type="number" id="df-fat" inputmode="decimal" min="0" step="any"></label>
+          <button class="btn" type="submit">Adicionar</button>
+        </form>
+        <p class="muted small">Deixe as calorias vazias e coloque a quantidade em gramas (ex.: 150 g) que eu calculo pela tabela de alimentos, quando o alimento estiver nela.</p>
+      </details>
+      <h3 style="margin-top:12px">Importar dieta de um arquivo</h3>
+      <p class="muted small">CSV com as colunas refeicao, horario, alimento, quantidade, kcal, proteina, carboidrato, gordura. Só refeicao e alimento são obrigatórias. As refeições do arquivo substituem as mesmas refeições da dieta atual.</p>
+      <div class="row"><label class="btn sm">Escolher arquivo CSV<input type="file" class="csvin" data-prev="#dt-prev" hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="dieta">Baixar modelo</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="dieta">Exportar minha dieta</button></div>
+      <div id="dt-prev"></div>
+    </div>
   </section>
 
   <!-- AGENDA -->
@@ -373,6 +395,11 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
   <!-- TREINO -->
   <section class="tab" id="tab-planos" aria-label="Treino">
     <div id="treino-body" style="display:flex;flex-direction:column;gap:16px"></div>
+    <div class="card" id="tr-import" style="margin-top:16px"><h3>Importar treinos de um arquivo</h3>
+      <p class="muted small">CSV com as colunas treino, exercicio, series, repeticoes e descanso. Cada treino diferente do arquivo vira um card em Meus treinos. Se já existir um treino com o mesmo nome, os exercícios dele são atualizados e os novos são adicionados.</p>
+      <div class="row"><label class="btn sm">Escolher arquivo CSV<input type="file" class="csvin" data-prev="#tr-prev" hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="treino">Baixar modelo</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="fichas">Exportar meus treinos</button></div>
+      <div id="tr-prev"></div>
+    </div>
   </section>
 
   <!-- HISTÓRICO -->
@@ -386,7 +413,7 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
     <div class="card"><h2>Fazer backup</h2>
       <p class="muted small">Guarda os seus dados em um arquivo no celular: perfil, peso, refeições registradas, treinos, séries, sessões e gastos (os do casal e os só seus). Só os do espaço de <b id="bk-name"></b>.</p>
       <div><button class="btn" type="button" data-act="bkexport">Baixar backup (.json)</button></div>
-      <div class="row"><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="treinos">Treinos (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="refeicoes">Refeições (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="peso">Peso (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="gastos">Gastos (CSV)</button></div>
+      <div class="row"><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="treinos">Treinos (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="refeicoes">Refeições (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="peso">Peso (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="gastos">Gastos (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="fichas">Fichas de treino (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="dieta">Dieta padrão (CSV)</button></div>
       <p class="muted small" id="bk-msg" role="status"></p>
     </div>
     <div class="card"><h2>Restaurar um backup</h2>
@@ -395,8 +422,9 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
       <div id="bk-prev"></div>
     </div>
     <div class="card"><h2>Importar de outro app</h2>
-      <p class="muted small">Funciona com arquivos CSV de treino (data, exercício, peso, repetições) ou de peso corporal (data, peso). Exporte o CSV no outro app e escolha o arquivo aqui. Eu reconheço as colunas pelos nomes, em português ou inglês.</p>
-      <input type="file" id="im-file" accept=".csv,text/csv,text/plain,.txt">
+      <p class="muted small">Aceita qualquer CSV e descobre o tipo pelas colunas (em português ou inglês): fichas de treino (treino, exercício, séries, repetições), histórico de treino (data, exercício, peso, repetições), dieta padrão (refeição, alimento, kcal) ou peso corporal (data, peso).</p>
+      <div class="row"><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="treino">Modelo de treino</button><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="dieta">Modelo de dieta</button></div>
+      <input type="file" id="im-file" class="csvin" data-prev="#im-prev">
       <div id="im-prev"></div>
     </div>
     <div class="card" id="rc-import"><h2>Importar receitas</h2>
@@ -738,7 +766,7 @@ const RECIPES=[
 /* ---------- estado ---------- */
 const S={sb:null,me:null,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
   people:{a:{name:"Ela",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""},b:{name:"Ele",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""}},
-  weights:[],meals:{a:[],b:[]},log:[],logAll:[],shop:{},dayTypes:{a:[],b:[]},mealTimes:{},week:{a:{},b:{}},over:{a:{},b:{}},plans:{a:[],b:[]},wsched:{a:[],b:[]},sets:[],sessions:[],custom:[],subs:{dieta:"refeicoes",treino:"planos",stats:"sttreinos",fin:"fgastos",mais:"agenda"},fin:{ok:true,month:todayStr().slice(0,7),income:[],cats:[],exp:[],setl:[],bills:[],pays:[],goals:[],moves:[]},hist:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,open:null},st:{per:"semana",off:0,metric:"volume"},exv:null,histFrom:dayStr(dayNum(todayStr())-120),cal:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,sel:todayStr()},tr:{plan:null,mode:"view",edit:false,pick:false,built:false,q:"",g:"Todos"},draft:{},sigs:{},mtType:null,sub:"peso",rest:null,confirmDel:null,delIds:[],dirtyMeals:false,mealSig:"",slotSig:"",installEvt:null};
+  weights:[],meals:{a:[],b:[]},log:[],logAll:[],shop:{},dayTypes:{a:[],b:[]},mealTimes:{},week:{a:{},b:{}},over:{a:{},b:{}},plans:{a:[],b:[]},wsched:{a:[],b:[]},sets:[],sessions:[],custom:[],diet:{a:[],b:[]},dietOk:true,dietSig:"",dmSig:"",subs:{dieta:"refeicoes",treino:"planos",stats:"sttreinos",fin:"fgastos",mais:"agenda"},fin:{ok:true,month:todayStr().slice(0,7),income:[],cats:[],exp:[],setl:[],bills:[],pays:[],goals:[],moves:[]},hist:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,open:null},st:{per:"semana",off:0,metric:"volume"},exv:null,histFrom:dayStr(dayNum(todayStr())-120),cal:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,sel:todayStr()},tr:{plan:null,mode:"view",edit:false,pick:false,built:false,q:"",g:"Todos"},draft:{},sigs:{},mtType:null,sub:"peso",rest:null,confirmDel:null,delIds:[],dirtyMeals:false,mealSig:"",slotSig:"",installEvt:null};
 try{const v=JSON.parse(localStorage.getItem("dad-ui")||"null");if(v){if(["hoje","refeicoes","receitas","compras","planos","historico","sttreinos","peso","nos","agenda","ajustes","backup","fgastos","forc","fcontas","fmetas"].includes(v.tab))S.tab=v.tab;if(v.both===true)S.both=true;}
   const me=localStorage.getItem("dad-me");if(me==="a"||me==="b"){S.me=me;S.sel=me;}}catch(e){}
 const store=()=>{try{localStorage.setItem("dad-ui",JSON.stringify({tab:S.tab,both:S.both}));if(S.me)localStorage.setItem("dad-me",S.me);}catch(e){}};
@@ -794,9 +822,10 @@ const LOAD={
   async sets(){S.sets=(await qAll(()=>S.sb.from("workout_sets").select("*").gte("date",S.histFrom).order("date").order("created_at").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at}));},
   async sessions(){S.sessions=(await qAll(()=>S.sb.from("workout_sessions").select("*").gte("date",S.histFrom).order("started_at").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:r.ended_at}));},
   async fin(){await finLoad();},
+  async diet(){try{const m={a:[],b:[]};(await q(S.sb.from("diet_plan").select("*").order("position").order("id"))).forEach(x=>{if(m[x.person])m[x.person].push({id:x.id,meal:x.meal,food:x.food,qty:x.qty||"",kcal:Number(x.kcal)||0,prot:Number(x.protein)||0,carb:Number(x.carbs)||0,fat:Number(x.fat)||0,pos:x.position});});S.diet=m;S.dietOk=true;}catch(e){console.warn("diet_plan",e);S.diet={a:[],b:[]};S.dietOk=false;}},
   async custom(){S.custom=(await q(S.sb.from("recipes_custom").select("*").order("created_at"))).map(r=>({...(r.data||{}),id:"c-"+r.id,cid:r.id,custom:true,by:r.person}));}
 };
-const ALL=["people","weights","meals","dayTypes","mealTimes","week","over","log","plans","wsched","sets","sessions","custom","shopping","fin"];
+const ALL=["people","weights","meals","dayTypes","mealTimes","week","over","log","plans","wsched","sets","sessions","custom","shopping","fin","diet"];
 async function load(...names){try{await Promise.all(names.map(n=>LOAD[n]()));banner("");}catch(e){console.error(e);banner("Não consegui carregar os dados. Confira a internet. Se você acabou de atualizar o app, rode o script do banco de dados de novo (guia, parte de atualização).");}sched();}
 async function mut(promise,loaders,okMsg){
   try{await q(promise);}catch(e){console.error(e);
@@ -811,7 +840,7 @@ function renderAll(){
   if($("#app").hidden)return;
   if(S.me)S.sel=S.me;
   document.body.className=S.sel==="a"?"pa":"pb";
-  renderWho();renderHoje();renderHojeTreino();renderNos();renderAgenda();fillPick();renderTreino();renderHistorico();renderStTreinos();renderBackup();renderPeso();renderReceitas();renderCompras();renderAjustes();renderFin();
+  renderWho();renderHoje();renderHojeTreino();renderNos();renderAgenda();fillPick();renderTreino();renderHistorico();renderStTreinos();renderBackup();renderPeso();renderReceitas();renderCompras();renderAjustes();renderFin();renderDiet();
   const grp=grpOf(S.tab);S.subs[grp]=S.tab;
   const subs=GROUPS[grp];$("#subnav").hidden=subs.length<2||!!S.exv;
   if(subs.length>1)$("#subnav").innerHTML=subs.map(([k,n])=>`<button type="button" data-act="tab" data-tab="${k}" aria-pressed="${S.tab===k}">${n}</button>`).join("");
@@ -856,13 +885,13 @@ function renderHoje(){
     const done=t.e.filter(x=>x.slot_id===sl.id);done.forEach(x=>used.add(x.id));
     const late=!done.length&&diffMin(now,sl.time)>30;
     return `<li class="slot"><div class="grow"><div class="nm">${esc(sl.name)}</div>
-      <div class="muted small tnum">horário ${esc(sl.time)}${sl.remind?" · com lembrete":" · sem lembrete"}${late?' · <span class="late">atrasada</span>':""}</div>${done.map(x=>entry(x,sl)).join("")}</div>
-      <button class="btn sm${done.length?" ghost":""}" type="button" data-act="regslot" data-id="${esc(sl.id)}">${done.length?"Outra":"Registrar"}</button></li>`;}).join(""):`<li class="empty">Nenhuma refeição no plano. Crie em Ajustes, Horários das refeições.</li>`;
+      <div class="muted small tnum">horário ${esc(sl.time)}${sl.remind?" · com lembrete":" · sem lembrete"}${late?' · <span class="late">atrasada</span>':""}</div>${(()=>{const it=dietOf(p,sl.name);if(!it.length)return "";const tt=dietSum(it);return `<div class="muted small" style="margin-top:4px">Plano: ${esc(dietTxt(it))} · <span class="tnum">${Math.round(tt.kcal)} kcal</span></div>`;})()}${done.map(x=>entry(x,sl)).join("")}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${dietOf(p,sl.name).length&&!done.length?`<button class="btn sm" type="button" data-act="ateplan" data-id="${esc(sl.id)}">Comi o plano</button><button class="btn sm ghost" type="button" data-act="regslot" data-id="${esc(sl.id)}">Outra coisa</button>`:`<button class="btn sm${done.length?" ghost":""}" type="button" data-act="regslot" data-id="${esc(sl.id)}">${done.length?"Outra":"Registrar"}</button>`}</div></li>`;}).join(""):`<li class="empty">Nenhuma refeição no plano. Crie em Ajustes, Horários das refeições.</li>`;
   const extra=t.e.filter(x=>!used.has(x.id));
   $("#extra").innerHTML=extra.length?`<h3 class="label" style="margin:8px 0 0">Fora do plano</h3>${extra.map(x=>entry(x,null)).join("")}`:"";
   fillSlotSelect();
   {const nx=slots.filter(sl=>!t.e.some(x=>x.slot_id===sl.id)&&diffMin(sl.time,now)>=-30).slice(0,3);
-   $("#hoje-next").innerHTML=`<div class="row spread"><h2>Próximas refeições</h2><button class="btn ghost sm" type="button" data-act="grp" data-g="dieta">Ver todas</button></div>`+(nx.length?`<ul class="clean">${nx.map(sl=>`<li><span><b class="tnum">${esc(sl.time)}</b> ${esc(sl.name)}</span><button class="btn sm" type="button" data-act="regslot" data-id="${esc(sl.id)}">Registrar</button></li>`).join("")}</ul>`:`<p class="empty">Nada pendente por hoje.</p>`);}
+   $("#hoje-next").innerHTML=`<div class="row spread"><h2>Próximas refeições</h2><button class="btn ghost sm" type="button" data-act="grp" data-g="dieta">Ver todas</button></div>`+(nx.length?`<ul class="clean">${nx.map(sl=>`<li><span><b class="tnum">${esc(sl.time)}</b> ${esc(sl.name)}</span>${dietOf(p,sl.name).length?`<button class="btn sm" type="button" data-act="ateplan" data-id="${esc(sl.id)}">Comi o plano</button>`:`<button class="btn sm" type="button" data-act="regslot" data-id="${esc(sl.id)}">Registrar</button>`}</li>`).join("")}</ul>`:`<p class="empty">Nada pendente por hoje.</p>`);}
 }
 function niceTicks(lo,hi){const r=hi-lo;return r<=6?1:r<=14?2:r<=35?5:10;}
 function renderPeso(){
@@ -953,7 +982,8 @@ const ACT={
   rtype(b){S.rtype=b.dataset.t;renderReceitas();},
   async delw(b){await mut(S.sb.from("weights").delete().eq("person",S.sel).eq("date",b.dataset.d),["weights"]);},
   async dellog(b){await mut(S.sb.from("meal_log").delete().eq("id",b.dataset.id),["log"]);},
-  regslot(b){const sl=(S.meals[S.sel]||[]).find(x=>x.id===b.dataset.id);if(!sl)return;S.tab="refeicoes";renderAll();$("#lf-slot").value=sl.id;$("#lf-carb").value="";$("#lf-fat").value="";$("#lf-time").value=nowHM();$("#lf-name").value=sl.name;$("#lf-kcal").value="";$("#lf-prot").value="";$("#lf").scrollIntoView({behavior:"smooth",block:"center"});$("#lf-kcal").focus({preventScroll:true});},
+  regslot(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;S.tab="refeicoes";renderAll();$("#lf-slot").value=sl.id;$("#lf-carb").value="";$("#lf-fat").value="";$("#lf-time").value=nowHM();$("#lf-name").value=sl.name;$("#lf-kcal").value="";$("#lf-prot").value="";
+    {const it=dietOf(S.sel,sl.name);if(it.length){const t=dietSum(it);$("#lf-name").value=dietTxt(it);$("#lf-kcal").value=Math.round(t.kcal);$("#lf-prot").value=r1(t.prot);$("#lf-carb").value=r1(t.carb);$("#lf-fat").value=r1(t.fat);toast("Preenchi com o plano. Mude o que comeu diferente e registre.");}}$("#lf").scrollIntoView({behavior:"smooth",block:"center"});$("#lf-kcal").focus({preventScroll:true});},
   async applykcal(b){if(await mut(S.sb.from("people").update({kcal:+b.dataset.k}).eq("id",S.sel),["people"],"Meta ajustada para "+b.dataset.k+" kcal."));},
   async delavoid(b){const a=S.people[S.sel].avoid.slice();a.splice(+b.dataset.i,1);await mut(S.sb.from("people").update({avoid:a}).eq("id",S.sel),["people"]);},
   async ate(b){const r=allRecipes().find(x=>x.id===b.dataset.id);if(!r)return;await mut(S.sb.from("meal_log").insert({person:S.sel,date:todayStr(),slot_id:null,name:r.name,kcal:r.kcal,protein:r.prot,carbs:r.carb||0,fat:r.fat||0,eaten_at:nowHM()}),["log"],"Registrado para "+S.people[S.sel].name+".");},
@@ -1329,6 +1359,7 @@ function exvHTML(){
 }
 function renderTreino(){
   const body=$("#treino-body");if(!body)return;
+  {const ti=$("#tr-import");if(ti)ti.hidden=!!(S.tr.pick||S.exv||(S.tr.plan&&(S.plans[S.sel]||[]).some(x=>x.id===S.tr.plan)));}
   if(S.tr.pick){if(!S.tr.built){body.innerHTML=trPickerShell();S.tr.built=true;pkRefresh();}return;}
   const a=document.activeElement;if(a&&body.contains(a)&&a.matches("input,select"))return;
   let html;
@@ -1442,13 +1473,14 @@ Object.assign(ACT,{
 
 /* ----- Backup e importação ----- */
 const BKNOTE=()=>$("#bk-msg");
-function bkMsg(t){const e=BKNOTE();if(e)e.textContent=t||"";}
+function bkMsg(t){const e=BKNOTE();if(e)e.textContent=t||"";if(t&&S.tab!=="backup")toast(t);}
 function renderBackup(){const e=$("#bk-name");if(e)e.textContent=S.people[S.sel].name;}
 function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type||"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
 const csvCell=v=>{v=String(v==null?"":v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
 function parseCSV(t){
-  t=String(t).replace(/^﻿/,"");const first=t.split(/\r?\n/)[0]||"";
-  const d=[";","\t",","].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  t=String(t).replace(/^﻿/,"");let first=t.split(/\r?\n/)[0]||"",d;
+  const sep=first.match(/^\s*"?sep=(.)"?\s*$/i);if(sep){d=sep[1];t=t.slice(t.search(/\r?\n/)+1).replace(/^\n/,"");}
+  else d=[";","\t",","].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
   const rows=[];let r=[],f="",q=false;
   for(let i=0;i<t.length;i++){const c=t[i];
     if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
@@ -1471,13 +1503,15 @@ function pdur(v,h){
   if(hh||mm||ss)return (hh?pn(hh[1])*60:0)+(mm?pn(mm[1]):0)+(ss?pn(ss[1])/60:0);
   const n=pn(v);if(n==null)return 0;return /sec|seg/.test(h)?n/60:n;
 }
-const ALIAS={date:["date","data","day","dia","workout date","start time","started at","datetime","data do treino"],ex:["exercise","exercise name","exercicio","nome do exercicio","movimento"],w:["weight","peso","kg","carga","load","weight kg","weight lbs","weight lb","peso kg","weight (kg)","weight (lbs)"],reps:["reps","repetitions","repeticoes","repeticao","rep"],set:["set","set order","set number","serie","set no","series","set index"],wk:["workout","workout name","routine","treino","nome do treino","plan","routine name"],dur:["duration","duracao","tempo","duration min","duration (min)","workout duration","tempo total"]};
+const ALIAS={date:["date","data","day","dia","workout date","start time","started at","datetime","data do treino"],ex:["exercise","exercise name","exercicio","exercicios","nome do exercicio","movimento","exercises"],w:["weight","peso","kg","carga","load","weight kg","weight lbs","weight lb","peso kg","weight (kg)","weight (lbs)"],reps:["reps","repetitions","repeticoes","repeticao","rep"],set:["set","set order","set number","serie","set no","series","set index"],wk:["workout","workout name","routine","treino","nome do treino","plan","routine name"],dur:["duration","duracao","tempo","duration min","duration (min)","workout duration","tempo total"]};
 const hnorm=s=>norm(s).replace(/[^a-z0-9()]+/g," ").trim();
 function colOf(hdr,names){for(const n of names){const i=hdr.indexOf(n);if(i>=0)return i;}return -1;}
 function analyseCSV(text){
   const rows=parseCSV(text);if(rows.length<2)return{err:"Não encontrei linhas de dados nesse arquivo."};
   const hdr=rows[0].map(hnorm),ci={};Object.keys(ALIAS).forEach(k=>ci[k]=colOf(hdr,ALIAS[k]));
-  if(ci.date<0)return{err:"Não achei a coluna de data. As colunas que vi: "+rows[0].join(", ")};
+  if(colOf(hdr,DAL.food)>=0&&colOf(hdr,DAL.meal)>=0)return analyseDiet(rows,hdr);
+  if(ci.date<0&&ci.ex>=0)return analysePlan(rows,hdr,ci);
+  if(ci.date<0)return{err:"Não reconheci o arquivo. Para treino use as colunas treino, exercicio, series, repeticoes. Para dieta use refeicao, alimento, kcal. As colunas que vi: "+rows[0].join(", ")};
   const lbs=ci.w>=0&&/lb|pound|libra/.test(hdr[ci.w]),f=lbs?0.45359237:1;
   if(ci.ex<0||ci.reps<0){
     if(ci.w<0)return{err:"Não achei colunas de treino (exercício, repetições) nem de peso corporal. Colunas que vi: "+rows[0].join(", ")};
@@ -1494,6 +1528,141 @@ function analyseCSV(text){
   });
   if(!sets.length)return{err:"Não encontrei séries válidas nesse arquivo."};
   return{kind:"treino",sets};
+}
+/* ----- CSV: fichas de treino e dieta padrão ----- */
+const PAL={sets:["series","sets","serie","qtd series","quantidade de series","n series","numero de series","no series","set","sets count"],rest:["descanso","descanso s","descanso (s)","descanso seg","descanso segundos","rest","rest s","rest (s)","rest seconds","intervalo","pausa"],pres:["series x repeticoes","series x reps","series e repeticoes","sets x reps","prescricao","volume","series repeticoes"],ord:["ordem","order","posicao","position","n","no","#"],note:["obs","observacao","observacoes","notes","note","notas"]};
+const DAL={meal:["refeicao","refeicoes","meal","refeicao do dia","nome da refeicao"],time:["horario","hora","time","horario da refeicao"],food:["alimento","alimentos","food","item","comida","descricao","ingrediente"],qty:["quantidade","qtd","porcao","quantity","qty","medida","gramas","g","quantidade (g)"],kcal:["kcal","calorias","energia","calories","energia (kcal)","kcal total","cal"],prot:["proteina","proteinas","proteina (g)","protein","prot","ptn","p"],carb:["carboidrato","carboidratos","carboidrato (g)","carbo","carbs","carb","cho","c"],fat:["gordura","gorduras","gordura (g)","lipidios","lipideos","fat","lip","g gordura"]};
+const nums=v=>(String(v==null?"":v).match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>parseFloat(x.replace(",",".")));
+function prest(v){v=String(v||"").trim().toLowerCase();if(!v)return null;let m=v.match(/^(\d+):(\d{1,2})$/);if(m)return +m[1]*60+ +m[2];
+  const n=nums(v);if(!n.length)return null;
+  if(/\d\s*(min|m\b|')/.test(v))return Math.round(n[0]*60+(n.length>1&&/s/.test(v)?n[1]:0));
+  if(/s/.test(v))return Math.round(n[0]);
+  return Math.round(n[0]<=5?n[0]*60:n[0]);}
+function exFind(name){const n=norm(name);let e=EXC.find(x=>norm(x.n)===n);if(e)return e;
+  const c=EXC.filter(x=>{const a=norm(x.n);return a.includes(n)||n.includes(a.replace(/\s*\(.*\)\s*/,"").trim());});return c.length===1?c[0]:null;}
+const clampI=(v,a,b,d)=>{v=Math.round(v);return isFinite(v)?Math.max(a,Math.min(b,v)):d;};
+function analysePlan(rows,hdr,ci){
+  const cs=colOf(hdr,PAL.sets),cr=ci.reps,crest=colOf(hdr,PAL.rest),cp=colOf(hdr,PAL.pres),co=colOf(hdr,PAL.ord);
+  const map=new Map();let lastWk="";
+  rows.slice(1).forEach((r,i)=>{
+    const name=String(r[ci.ex]||"").trim();if(!name)return;
+    let wk=ci.wk>=0?String(r[ci.wk]||"").trim():"";if(!wk)wk=lastWk||"Treino importado";lastWk=wk;
+    let sets=null,reps=null;
+    for(const c of [cp,cr,cs]){if(c<0||sets!=null)continue;const m=String(r[c]||"").match(/(\d+)\s*[x×*]\s*(\d+)(?:\s*(?:-|a|até|ate|\/)\s*(\d+))?/i);if(m){sets=+m[1];reps=+(m[3]||m[2]);}}
+    if(sets==null&&cs>=0){const n=nums(r[cs]);if(n.length)sets=n[0];}
+    if(reps==null&&cr>=0){const n=nums(r[cr]);if(n.length)reps=Math.max(...n);}
+    const rest=crest>=0?prest(r[crest]):null,e=exFind(name);
+    if(!map.has(norm(wk)))map.set(norm(wk),{name:wk,exs:[]});
+    map.get(norm(wk)).exs.push({name,key:e?e.k:null,sets:clampI(sets==null?3:sets,1,20,3),reps:clampI(reps==null?12:reps,1,99,12),rest:clampI(rest==null?60:rest,0,600,60),ord:co>=0?(pn(r[co])||i+1):i+1});
+  });
+  const plans=[...map.values()];plans.forEach(p=>p.exs.sort((a,b)=>a.ord-b.ord));
+  if(!plans.length)return{err:"Não encontrei exercícios nesse arquivo."};
+  return{kind:"plano",plans};
+}
+function hhmm(v){v=String(v||"").trim().toLowerCase();const m=v.match(/^(\d{1,2})\s*(?:[:h.]\s*(\d{2})?)?/);if(!m)return "";const h=+m[1],mi=+(m[2]||0);if(h>23||mi>59)return "";return pad(h)+":"+pad(mi);}
+function foodFind(name){const n=norm(name),L=FOODS.concat(customFoods());
+  return L.find(f=>norm(f[0])===n)||L.filter(f=>norm(f[0]).startsWith(n)||n.startsWith(norm(f[0]))).sort((a,b)=>a[0].length-b[0].length)[0]||L.filter(f=>norm(f[0]).includes(n)).sort((a,b)=>a[0].length-b[0].length)[0]||null;}
+function foodEstimate(name,qty){
+  const f=foodFind(name);if(!f)return null;const qs=String(qty||"").toLowerCase();let g=null;
+  const m=qs.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|gr|gramas?|ml|l|litros?)\b/);
+  if(m){g=parseFloat(m[1].replace(",","."));if(/^k|^l/.test(m[2]))g*=1000;}
+  else{const n=nums(qs);g=n.length?(n[0]>20?n[0]:n[0]*(f[6]||100)):(f[6]||100);}
+  const k=g/100;return{kcal:r1(f[1]*k),prot:r1(f[2]*k),carb:r1(f[3]*k),fat:r1(f[4]*k)};
+}
+function analyseDiet(rows,hdr){
+  const c={};Object.keys(DAL).forEach(k=>c[k]=colOf(hdr,DAL[k]));
+  const meals=[],items=[];let last="",est=0,zero=0;
+  rows.slice(1).forEach(r=>{
+    let meal=String(r[c.meal]||"").trim();if(!meal)meal=last;const food=String(r[c.food]||"").trim();if(!meal||!food)return;last=meal;
+    let mm=meals.find(x=>norm(x.name)===norm(meal));if(!mm){mm={name:meal,time:""};meals.push(mm);}
+    if(!mm.time&&c.time>=0)mm.time=hhmm(r[c.time]);
+    const qty=c.qty>=0?String(r[c.qty]||"").trim():"";
+    let kcal=c.kcal>=0?pn(r[c.kcal]):null,prot=c.prot>=0?pn(r[c.prot]):null,carb=c.carb>=0?pn(r[c.carb]):null,fat=c.fat>=0?pn(r[c.fat]):null,isEst=false;
+    if(kcal==null){const e=foodEstimate(food,qty);if(e){kcal=e.kcal;if(prot==null)prot=e.prot;if(carb==null)carb=e.carb;if(fat==null)fat=e.fat;isEst=true;est++;}else zero++;}
+    items.push({meal:mm.name,food,qty,kcal:kcal||0,prot:prot||0,carb:carb||0,fat:fat||0,est:isEst});
+  });
+  if(!items.length)return{err:"Não encontrei alimentos nesse arquivo."};
+  return{kind:"dieta",meals,items,est,zero};
+}
+function dietOf(p,meal){const n=norm(meal);return (S.diet[p]||[]).filter(x=>norm(x.meal)===n);}
+function dietSum(it){return it.reduce((a,x)=>({kcal:a.kcal+x.kcal,prot:a.prot+x.prot,carb:a.carb+x.carb,fat:a.fat+x.fat}),{kcal:0,prot:0,carb:0,fat:0});}
+function dietTxt(it){const t=it.map(x=>x.food+(x.qty?" ("+x.qty+")":"")).join(", ");return t.length>240?t.slice(0,237)+"…":t;}
+const macroTxt=t=>`${Math.round(t.kcal)} kcal · P ${cm(t.prot)} · C ${cm(t.carb)} · G ${cm(t.fat)}`;
+function renderDiet(){
+  const el=$("#diet-body");if(!el)return;const p=S.sel;
+  {const ms=S.meals[p]||[],sig=p+"|"+ms.map(m=>m.id+m.name).join("|");if(sig!==S.dmSig){S.dmSig=sig;const sel=$("#df-meal"),cur=sel.value;sel.innerHTML=ms.length?ms.map(m=>`<option>${esc(m.name)}</option>`).join(""):`<option value="">Crie as refeições em Mais, Ajustes</option>`;if(ms.some(m=>m.name===cur))sel.value=cur;}}
+  let h;
+  if(!S.dietOk)h=`<p class="late small">Para usar a dieta padrão, rode o arquivo <b>dieta_padrao.sql</b> uma vez no Supabase (SQL Editor, New query, Run) e abra o app de novo.</p>`;
+  else{
+    const all=S.diet[p]||[],names=(S.meals[p]||[]).map(m=>m.name);
+    all.forEach(x=>{if(!names.some(n=>norm(n)===norm(x.meal)))names.push(x.meal);});
+    const groups=names.map(n=>({n,it:dietOf(p,n),known:(S.meals[p]||[]).some(m=>norm(m.name)===norm(n))})).filter(g=>g.it.length);
+    if(!groups.length)h=`<p class="empty">Nenhum alimento na dieta padrão ainda. Adicione à mão abaixo ou importe um arquivo CSV.</p>`;
+    else{const tot=dietSum(all),k=S.people[p].kcal;
+      h=groups.map(g=>{const t=dietSum(g.it);return `<div style="margin-top:10px"><div class="row spread"><b>${esc(g.n)}</b><span class="muted small tnum">${Math.round(t.kcal)} kcal</span></div>${g.known?"":`<p class="muted small">Essa refeição não está nos seus horários. Crie em Mais, Ajustes com o mesmo nome.</p>`}
+        <ul class="clean">${g.it.map(x=>`<li><span>${esc(x.food)}${x.qty?` <span class="muted">${esc(x.qty)}</span>`:""}<br><span class="muted small tnum">${macroTxt(x)}</span></span><button class="x" type="button" data-act="dtdel" data-id="${esc(x.id)}" aria-label="Tirar ${esc(x.food)} da dieta">×</button></li>`).join("")}</ul></div>`;}).join("")
+        +`<p class="tnum" style="margin-top:12px"><b>Total do dia:</b> ${macroTxt(tot)}${k?` <span class="muted small">(meta ${k} kcal)</span>`:""}</p><div><button class="btn ghost sm" type="button" data-act="dtclear">Apagar a dieta padrão</button></div>`;}
+  }
+  if(S.dietSig===h)return;S.dietSig=h;el.innerHTML=h;
+}
+const CSVMODEL={
+  treino:[["treino","exercicio","series","repeticoes","descanso_s"],["A - Pernas","Agachamento livre com barra",4,10,90],["A - Pernas","Leg press",3,12,60],["A - Pernas","Cadeira extensora",3,12,60],["B - Peito e tríceps","Supino reto com halteres",4,10,90],["B - Peito e tríceps","Crucifixo com halteres",3,12,60],["B - Peito e tríceps","Tríceps na polia (corda)",3,12,60],["C - Treino de costas","Puxada alta aberta",3,12,60],["C - Treino de costas","Remada sentada no cabo",3,12,60],["C - Treino de costas","Rosca direta com barra",3,12,60]],
+  dieta:[["refeicao","horario","alimento","quantidade","kcal","proteina","carboidrato","gordura"],["Café da manhã","07:00","Pão francês","50 g","","","",""],["Café da manhã","07:00","Ovo cozido","2 unidades",156,12.6,1.2,10.6],["Almoço","12:30","Arroz branco cozido","100 g","","","",""],["Almoço","12:30","Feijão carioca cozido","100 g","","","",""],["Almoço","12:30","Peito de frango grelhado","120 g","","","",""],["Lanche","16:00","Banana","1 unidade","","","",""],["Jantar","19:30","Omelete de 2 ovos com queijo","1 porção",250,18,2,18]]
+};
+Object.assign(ACT,{
+  csvmodel(b){const k=b.dataset.k,rows=CSVMODEL[k];if(!rows)return;download("modelo-"+k+".csv","﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");toast("Modelo baixado. Abra no Excel ou Planilhas, troque pelos seus dados e salve como CSV.",5000);},
+  async ateplan(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;const it=dietOf(S.sel,sl.name);if(!it.length)return;const t=dietSum(it);
+    await mut(S.sb.from("meal_log").insert({person:S.sel,date:todayStr(),slot_id:sl.id,name:dietTxt(it),kcal:Math.round(t.kcal),protein:r1(t.prot),carbs:r1(t.carb),fat:r1(t.fat),eaten_at:nowHM()}),["log"],sl.name+" registrado conforme o plano.");},
+  async dtdel(b){await mut(S.sb.from("diet_plan").delete().eq("id",b.dataset.id),["diet"]);},
+  async dtclear(){if(!confirm("Apagar toda a dieta padrão de "+S.people[S.sel].name+"? O que você já registrou como comido não é apagado."))return;
+    await mut(S.sb.from("diet_plan").delete().eq("person",S.sel),["diet"],"Dieta padrão apagada.");}
+});
+$("#df").addEventListener("submit",async e=>{e.preventDefault();if(!S.dietOk){toast("Rode o dieta_padrao.sql no Supabase primeiro.");return;}
+  const meal=$("#df-meal").value,food=$("#df-food").value.trim(),qty=$("#df-qty").value.trim();if(!meal||!food){toast("Escolha a refeição e escreva o alimento.");return;}
+  let kcal=num($("#df-kcal").value),prot=num($("#df-prot").value),carb=num($("#df-carb").value),fat=num($("#df-fat").value);
+  if(kcal==null){const est=foodEstimate(food,qty);if(est){kcal=est.kcal;if(prot==null)prot=est.prot;if(carb==null)carb=est.carb;if(fat==null)fat=est.fat;}else{toast("Não achei esse alimento na tabela. Informe as calorias.");return;}}
+  const pos=dietOf(S.sel,meal).reduce((m,x)=>Math.max(m,x.pos||0),0)+1;
+  if(await mut(S.sb.from("diet_plan").insert({person:S.sel,meal,food,qty,kcal,protein:prot||0,carbs:carb||0,fat:fat||0,position:pos}),["diet"],food+" adicionado à dieta.")){["#df-food","#df-qty","#df-kcal","#df-prot","#df-carb","#df-fat"].forEach(s=>$(s).value="");}});
+async function readText(file){const buf=await file.arrayBuffer();try{return new TextDecoder("utf-8",{fatal:true}).decode(buf);}catch(e){return new TextDecoder("windows-1252").decode(buf);}}
+const MEALGUESS=["07:00","10:00","12:30","16:00","19:30","22:00"];
+async function importPlans(c,p){
+  let pos=(S.plans[p]||[]).length,newP=0,newE=0,updE=0;
+  for(const t of c.plans){
+    let pl=(S.plans[p]||[]).find(x=>norm(x.name)===norm(t.name)),id,base=0,have=[];
+    if(pl){id=pl.id;have=pl.exs;base=pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0);}
+    else{const r=await q(S.sb.from("workout_plans").insert({person:p,name:t.name,position:++pos}).select().single());id=r.id;newP++;}
+    const ins=[];
+    for(const e of t.exs){const ex=have.find(x=>norm(x.name)===norm(e.name));
+      if(ex){await q(S.sb.from("plan_exercises").update({sets:e.sets,reps:e.reps,rest_s:e.rest}).eq("id",ex.id));updE++;}
+      else ins.push({plan_id:id,ex_key:e.key,ex_name:e.name,position:base+ins.length+1,sets:e.sets,reps:e.reps,rest_s:e.rest});}
+    if(ins.length){await q(S.sb.from("plan_exercises").insert(ins));newE+=ins.length;}
+  }
+  await load("plans");S.sigs.treino="";
+  return `Pronto: ${newP} treino${newP===1?"":"s"} novo${newP===1?"":"s"}, ${newE} exercício${newE===1?"":"s"} adicionado${newE===1?"":"s"}${updE?` e ${updE} atualizado${updE===1?"":"s"}`:""}. Veja em Treino.`;
+}
+async function importDiet(c,p){
+  if(!S.dietOk)throw new Error("diet_plan ausente");
+  const ms=S.meals[p]||[];let posM=ms.reduce((m,x,i)=>Math.max(m,i+1),0),newM=0;const final={};
+  for(const [i,m] of c.meals.entries()){
+    const ex=ms.find(x=>norm(x.name)===norm(m.name));
+    if(ex){final[m.name]=ex.name;if(m.time&&m.time!==ex.time)await q(S.sb.from("meals").update({default_time:m.time}).eq("id",ex.id));}
+    else{await q(S.sb.from("meals").insert({person:p,name:m.name,default_time:m.time||MEALGUESS[Math.min(i,MEALGUESS.length-1)],remind:false,position:++posM}));final[m.name]=m.name;newM++;}
+  }
+  const names=[...new Set(Object.values(final))],old=(S.diet[p]||[]).filter(x=>names.some(n=>norm(n)===norm(x.meal))).map(x=>x.id);
+  if(old.length)await q(S.sb.from("diet_plan").delete().in("id",old));
+  const cnt={};
+  await chunked("diet_plan",c.items.map(x=>{const meal=final[x.meal]||x.meal;cnt[meal]=(cnt[meal]||0)+1;return{person:p,meal,food:x.food,qty:x.qty,kcal:x.kcal,protein:x.prot,carbs:x.carb,fat:x.fat,position:cnt[meal]};}));
+  await load("meals","diet");S.dietSig="";
+  return `Pronto: dieta padrão com ${c.items.length} alimentos em ${c.meals.length} refeições${newM?` (${newM===1?"1 refeição nova criada":newM+" refeições novas criadas"} nos horários)`:""}. Veja em Dieta, Refeições.`;
+}
+function csvPreview(a){
+  if(a.kind==="peso")return `<p class="small">Encontrei <b>${a.weights.length}</b> registros de peso.</p><button class="btn" type="button" data-act="imgo">Importar pesos</button>`;
+  if(a.kind==="plano"){const n=a.plans.reduce((s,p)=>s+p.exs.length,0),k=a.plans.reduce((s,p)=>s+p.exs.filter(e=>e.key).length,0);
+    return `<p class="small">Encontrei <b>${a.plans.length}</b> treino${a.plans.length===1?"":"s"} com <b>${n}</b> exercícios (${k} com foto do app):</p>`+a.plans.map(p=>`<div style="margin-top:8px"><b>${esc(p.name)}</b>${(S.plans[S.me||S.sel]||[]).some(x=>norm(x.name)===norm(p.name))?` <span class="muted small">(já existe, vou atualizar)</span>`:""}${p.exs.map(e=>`<div class="muted small tnum">${esc(e.name)} · ${e.sets} × ${e.reps} · descanso ${e.rest} s</div>`).join("")}</div>`).join("")+`<div style="margin-top:10px"><button class="btn" type="button" data-act="imgo">Criar treinos</button></div>`;}
+  if(a.kind==="dieta"){const t=dietSum(a.items);
+    return `<p class="small">Encontrei <b>${a.items.length}</b> alimentos em <b>${a.meals.length}</b> refeições. Total do dia: <span class="tnum">${macroTxt(t)}</span>.${a.est?` ${a.est===1?"1 alimento sem calorias no arquivo foi calculado":a.est+" alimentos sem calorias no arquivo foram calculados"} pela tabela.`:""}${a.zero?` <span class="late">${a.zero===1?"1 ficou":a.zero+" ficaram"} com 0 kcal (não achei na tabela); ajuste depois.</span>`:""}</p>`+a.meals.map(m=>`<div style="margin-top:8px"><b>${esc(m.name)}</b>${m.time?` <span class="muted small tnum">${m.time}</span>`:""}${a.items.filter(x=>x.meal===m.name).map(x=>`<div class="muted small tnum">${esc(x.food)}${x.qty?" ("+esc(x.qty)+")":""} · ${Math.round(x.kcal)} kcal${x.est?" (calculado)":""}</div>`).join("")}</div>`).join("")+`<div style="margin-top:10px"><button class="btn" type="button" data-act="imgo">Salvar como dieta padrão</button></div>`;}
+  const days=new Set(a.sets.map(s=>s.date)).size,ex=new Set(a.sets.map(s=>norm(s.name))).size,known=a.sets.filter(s=>s.key).length;
+  return `<p class="small">Encontrei <b>${a.sets.length}</b> séries em <b>${days}</b> dias, com <b>${ex}</b> exercícios diferentes. ${known} séries foram ligadas às fotos do app. Séries que já existem são ignoradas.</p><button class="btn" type="button" data-act="imgo">Importar histórico de treinos</button>`;
 }
 const setSig=(d,n,no,kg,reps)=>[d,norm(n),no,Math.round(kg*100)/100,reps].join("|");
 async function chunked(table,arr,opt){for(let i=0;i<arr.length;i+=500){const part=arr.slice(i,i+500);await q(opt?S.sb.from(table).upsert(part,opt):S.sb.from(table).insert(part));}}
@@ -1517,6 +1686,8 @@ Object.assign(ACT,{
     if(k==="treinos"){head=["data","treino","exercicio","serie","peso_kg","repeticoes"];rows=mySets().sort((a,c)=>a.date<c.date?-1:1).map(s=>[s.date,planName(s.plan),s.name,s.no,s.kg,s.reps]);}
     else if(k==="refeicoes"){head=["data","hora","nome","kcal","proteina_g","carboidrato_g","gordura_g"];rows=S.logAll.filter(x=>x.person===S.sel).map(x=>[x.date,x.at,x.name,x.kcal,x.prot,x.carb,x.fat]);}
     else if(k==="gastos"){if(!S.fin.ok){bkMsg("As finanças ainda não foram ativadas no banco.");return;}head=["data","descricao","categoria","valor","de_quem","pago_por","sua_parte"];rows=visExp().map(e=>[e.date,e.desc,catName(e.cat),e.amount,e.scope==="casal"?"casal":pname(e.scope),pname(e.paid_by),Math.round(e.amount*shareOf(e,S.sel)*100)/100]);}
+    else if(k==="fichas"){head=CSVMODEL.treino[0];rows=[];(S.plans[S.sel]||[]).forEach(pl=>pl.exs.forEach(e=>rows.push([pl.name,e.name,e.sets,e.reps,e.rest])));}
+    else if(k==="dieta"){head=CSVMODEL.dieta[0];const tm={};(S.meals[S.sel]||[]).forEach(m=>tm[norm(m.name)]=m.time);rows=(S.diet[S.sel]||[]).map(x=>[x.meal,tm[norm(x.meal)]||"",x.food,x.qty,x.kcal,x.prot,x.carb,x.fat]);}
     else{head=["data","peso_kg"];rows=pw(S.sel).map(w=>[w.date,w.kg]);}
     download(k+"-"+todayStr()+".csv","﻿"+[head].concat(rows).map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");bkMsg(rows.length+" linhas exportadas.");},
   async bkrestore(){
@@ -1552,9 +1723,10 @@ Object.assign(ACT,{
       S.bk=null;bkMsg("Pronto: "+L.length+" refeições, "+SS.length+" séries, "+SE.length+" sessões e "+GG.length+" gastos novos foram adicionados.");
     }catch(e){console.error(e);bkMsg("Não consegui restaurar. Se você atualizou o app, rode o script do banco de dados de novo e tente outra vez.");}},
   async imgo(){
-    const c=S.bk&&S.bk.csv;if(!c)return;const p=S.me||S.sel;$("#im-prev").innerHTML=`<p class="muted small">Importando…</p>`;
+    const c=S.bk&&S.bk.csv;if(!c)return;const p=S.me||S.sel,PV=$(S.bk.prev||"#im-prev");PV.innerHTML=`<p class="muted small">Importando…</p>`;
     try{
-      if(c.kind==="peso"){await chunked("weights",c.weights.map(w=>({person:p,date:w.date,kg:w.kg})),{onConflict:"person,date"});await load("weights");S.bk=null;$("#im-prev").innerHTML=`<p class="good">${c.weights.length} pesos importados.</p>`;return;}
+      if(c.kind==="plano"||c.kind==="dieta"){const m=c.kind==="plano"?await importPlans(c,p):await importDiet(c,p);S.bk=null;PV.innerHTML=`<p class="good">${esc(m)}</p>`;toast(m,5000);return;}
+      if(c.kind==="peso"){await chunked("weights",c.weights.map(w=>({person:p,date:w.date,kg:w.kg})),{onConflict:"person,date"});await load("weights");S.bk=null;PV.innerHTML=`<p class="good">${c.weights.length} pesos importados.</p>`;return;}
       const minD=c.sets.map(s=>s.date).sort()[0];await ensureFrom(minD);
       const haveS=new Set(mySets().map(s=>setSig(s.date,s.name,s.no,s.kg,s.reps)));
       const fresh=c.sets.filter(s=>!haveS.has(setSig(s.date,s.name,s.no,s.kg,s.reps)));
@@ -1565,8 +1737,8 @@ Object.assign(ACT,{
       await chunked("workout_sets",fresh.map(s=>{ord[s.date]=(ord[s.date]||0)+1;return{person:p,date:s.date,plan_id:null,ex_key:s.key,ex_name:s.name,set_no:s.no,reps:s.reps,kg:s.kg,created_at:noonISO(s.date,ord[s.date])};}));
       await chunked("workout_sessions",sessIns);
       await load("sets","sessions");S.bk=null;
-      $("#im-prev").innerHTML=`<p class="good">Pronto: ${fresh.length} séries novas e ${sessIns.length} sessões importadas. ${c.sets.length-fresh.length?(c.sets.length-fresh.length)+" já existiam e foram ignoradas. ":""}Veja em Treino, Histórico.</p>`;
-    }catch(e){console.error(e);$("#im-prev").innerHTML=`<p class="late">Não consegui importar. Se você atualizou o app, rode o script do banco de dados de novo e tente outra vez.</p>`;}},
+      PV.innerHTML=`<p class="good">Pronto: ${fresh.length} séries novas e ${sessIns.length} sessões importadas. ${c.sets.length-fresh.length?(c.sets.length-fresh.length)+" já existiam e foram ignoradas. ":""}Veja em Treino, Histórico.</p>`;
+    }catch(e){console.error(e);PV.innerHTML=`<p class="late">Não consegui importar.${c.kind==="dieta"&&!S.dietOk?" Rode o arquivo dieta_padrao.sql no Supabase primeiro.":" Confira a internet. Se você atualizou o app, rode o script do banco de dados de novo e tente outra vez."}</p>`;}},
   rccopy(){
     const txt=`Quero receitas novas para o meu app de dieta. Responda SOMENTE com uma lista JSON, sem texto antes ou depois. Cada receita deve ter exatamente estes campos: {"name":"nome","tipo":"doce" ou "salgado","tempo":minutos,"porcoes":número,"kcal":por porção,"prot":gramas de proteína por porção,"carb":gramas de carboidrato por porção,"fat":gramas de gordura por porção,"custo":1 (bem barata), 2 (barata) ou 3 (um pouco mais cara),"ing":[{"n":"ingrediente","q":"quantidade em gramas ou ml"}],"steps":["passo 1","passo 2"]}. Regras: baratas, rápidas, com ingredientes comuns no Brasil, preparo no fogão, forno ou micro-ondas, quantidades em gramas, sem amendoim, abobrinha, berinjela, chuchu, jiló, couve-flor e grão-de-bico. Quero receitas para emagrecer (boa proteína, poucas calorias). Quantidade de receitas: 8.`;
     try{navigator.clipboard.writeText(txt).then(()=>toast("Pedido copiado. Cole na conversa com o Claude."),()=>{$("#rc-json").value=txt;toast("Copie o texto do campo.");});}catch(e){$("#rc-json").value=txt;toast("Copie o texto do campo.");}},
@@ -1586,19 +1758,18 @@ Object.assign(ACT,{
     catch(e){console.error(e);msg.textContent="Não consegui salvar. Se você atualizou o app, rode o script do banco de dados de novo.";}}
 });
 document.addEventListener("change",async e=>{
-  const f=e.target;if(f.id!=="bk-file"&&f.id!=="im-file")return;const file=f.files&&f.files[0];if(!file)return;
-  const text=await file.text();f.value="";
+  const f=e.target;if(f.id!=="bk-file"&&!(f.classList&&f.classList.contains("csvin")))return;const file=f.files&&f.files[0];if(!file)return;
+  let text;try{text=await readText(file);}catch(err){toast("Não consegui ler esse arquivo.");return;}f.value="";
   if(f.id==="bk-file"){
     try{const j=JSON.parse(text);if(j.app!=="dieta-a-dois")throw 0;S.bk={json:j};
       $("#bk-prev").innerHTML=`<p class="small">Arquivo de ${esc((j.pessoa&&j.pessoa.name)||"backup")}, ${esc(String(j.exportado||"").slice(0,10))}: <b>${(j.pesos||[]).length}</b> pesos, <b>${(j.refeicoes||[]).length}</b> refeições, <b>${(j.series||[]).length}</b> séries, <b>${(j.treinos||[]).length}</b> treinos.</p><button class="btn" type="button" data-act="bkrestore">Restaurar no espaço de ${esc(S.people[S.sel].name)}</button>`;}
     catch(err){S.bk=null;$("#bk-prev").innerHTML=`<p class="late">Esse arquivo não é um backup deste app.</p>`;}
   }else{
-    const a=analyseCSV(text);
-    if(a.err){S.bk=null;$("#im-prev").innerHTML=`<p class="late">${esc(a.err)}</p>`;return;}
-    S.bk={csv:a};
-    if(a.kind==="peso")$("#im-prev").innerHTML=`<p class="small">Encontrei <b>${a.weights.length}</b> registros de peso.</p><button class="btn" type="button" data-act="imgo">Importar pesos</button>`;
-    else{const days=new Set(a.sets.map(s=>s.date)).size,ex=new Set(a.sets.map(s=>norm(s.name))).size,known=a.sets.filter(s=>s.key).length;
-      $("#im-prev").innerHTML=`<p class="small">Encontrei <b>${a.sets.length}</b> séries em <b>${days}</b> dias, com <b>${ex}</b> exercícios diferentes. ${known} séries foram ligadas às fotos do app. Séries que já existem são ignoradas.</p><button class="btn" type="button" data-act="imgo">Importar treinos</button>`;}
+    const sel=f.dataset.prev||"#im-prev",PV=$(sel);
+    document.querySelectorAll("#im-prev,#tr-prev,#dt-prev").forEach(x=>{if(x!==PV)x.innerHTML="";});
+    let a;try{a=analyseCSV(text);}catch(err){console.error(err);a={err:"Não consegui ler esse arquivo como CSV."};}
+    if(a.err){S.bk=null;PV.innerHTML=`<p class="late">${esc(a.err)}</p>`;return;}
+    S.bk={csv:a,prev:sel};PV.innerHTML=csvPreview(a);
   }
 });
 
@@ -1707,13 +1878,17 @@ $("#mf").addEventListener("submit",async e=>{e.preventDefault();
   const rows=[...document.querySelectorAll(".mrow")].map((r,i)=>({id:r.dataset.id,name:r.querySelector(".m-name").value.trim(),default_time:r.querySelector(".m-time").value,remind:r.querySelector(".m-rem").checked,position:i+1}));
   if(rows.some(r=>!r.name||!r.default_time)){toast("Preencha o nome e o horário de todas as refeições.");return;}
   try{
-    if(S.delIds.length)await q(S.sb.from("meals").delete().in("id",S.delIds));
+    if(S.delIds.length){const gone=(S.meals[S.sel]||[]).filter(m=>S.delIds.map(String).includes(String(m.id))).map(m=>m.name);
+      await q(S.sb.from("meals").delete().in("id",S.delIds));
+      if(S.dietOk&&gone.length)await q(S.sb.from("diet_plan").delete().eq("person",S.sel).in("meal",gone));}
     for(const r of rows){
+      const old=r.id?(S.meals[S.sel]||[]).find(m=>String(m.id)===String(r.id)):null;
+      if(old&&S.dietOk&&old.name!==r.name)await q(S.sb.from("diet_plan").update({meal:r.name}).eq("person",S.sel).eq("meal",old.name));
       if(r.id)await q(S.sb.from("meals").update({name:r.name,default_time:r.default_time,remind:r.remind,position:r.position}).eq("id",r.id));
       else await q(S.sb.from("meals").insert({person:S.sel,name:r.name,default_time:r.default_time,remind:r.remind,position:r.position}));
     }
   }catch(err){console.error(err);toast("Não consegui salvar os horários.");return;}
-  S.dirtyMeals=false;S.mealSig="";await load("meals","log");toast("Horários salvos.");});
+  S.dirtyMeals=false;S.mealSig="";await load("meals","log","diet");toast("Horários salvos.");});
 $("#af").addEventListener("submit",async e=>{e.preventDefault();const v=$("#af-in").value.trim(),own=S.people[S.sel].avoid;if(!v)return;if(own.map(norm).includes(norm(v))){toast("Já está na lista.");return;}
   if(await mut(S.sb.from("people").update({avoid:own.concat([v])}).eq("id",S.sel),["people"]))$("#af-in").value="";});
 $("#sf").addEventListener("submit",async e=>{e.preventDefault();const name=$("#sf-name").value.trim();if(!name)return;
@@ -1948,7 +2123,7 @@ $("#loginf").addEventListener("submit",async e=>{e.preventDefault();const msg=$(
 let rtStarted=false;
 function startRealtime(){
   if(rtStarted)return;rtStarted=true;
-  const reload={people:"people",weights:"weights",meals:"meals",meal_log:"log",shopping:"shopping",day_types:"dayTypes",meal_times:"mealTimes",week_plan:"week",day_overrides:"over",workout_plans:"plans",plan_exercises:"plans",workout_schedule:"wsched",workout_sets:"sets",workout_sessions:"sessions",recipes_custom:"custom",fin_income:"fin",fin_categories:"fin",fin_expenses:"fin",fin_settlements:"fin",fin_bills:"fin",fin_bill_payments:"fin",fin_goals:"fin",fin_goal_moves:"fin"},timers={};
+  const reload={people:"people",weights:"weights",meals:"meals",meal_log:"log",shopping:"shopping",day_types:"dayTypes",meal_times:"mealTimes",week_plan:"week",day_overrides:"over",workout_plans:"plans",plan_exercises:"plans",workout_schedule:"wsched",workout_sets:"sets",workout_sessions:"sessions",recipes_custom:"custom",diet_plan:"diet",fin_income:"fin",fin_categories:"fin",fin_expenses:"fin",fin_settlements:"fin",fin_bills:"fin",fin_bill_payments:"fin",fin_goals:"fin",fin_goal_moves:"fin"},timers={};
   S.sb.channel("casal").on("postgres_changes",{event:"*",schema:"public"},p=>{
     const n=reload[p.table];if(!n)return;
     clearTimeout(timers[n]);timers[n]=setTimeout(()=>load(n),200);
