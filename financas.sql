@@ -82,24 +82,40 @@ create table if not exists fin_goal_moves (
   created_at timestamptz not null default now()
 );
 
--- Categorias iniciais (só entram se ainda não existirem)
-insert into fin_categories (name, position) values
-  ('Mercado',1),('Casa',2),('Contas',3),('Transporte',4),('Lazer',5),('Saúde',6),('Restaurante',7),('Outros',8)
-on conflict (name) do nothing;
-
--- ---------- acesso (mesma regra das outras tabelas: quem está logado acessa) ----------
+-- ---------- acesso ----------
+-- Se o casais.sql já foi rodado: cada casal só vê as próprias finanças.
+-- Senão: mesma regra das outras tabelas (quem está logado acessa).
 do $$
 declare t text;
 begin
   foreach t in array array['fin_income','fin_categories','fin_expenses','fin_settlements','fin_bills','fin_bill_payments','fin_goals','fin_goal_moves'] loop
-    execute format('alter table %I enable row level security', t);
-    execute format('drop policy if exists casal on %I', t);
-    execute format('create policy casal on %I for all to authenticated using (true) with check (true)', t);
+    if to_regprocedure('public.couple_scope_table(text)') is not null then
+      perform public.couple_scope_table(t);
+    else
+      execute format('alter table %I enable row level security', t);
+      execute format('drop policy if exists casal on %I', t);
+      execute format('create policy casal on %I for all to authenticated using (true) with check (true)', t);
+    end if;
     begin
       execute format('alter publication supabase_realtime add table %I', t);
     exception when duplicate_object then null;
     end;
   end loop;
+end $$;
+
+-- Categorias iniciais (só entram se ainda não existirem; com vários casais, para cada casal)
+do $$
+declare cats text[] := array['Mercado','Casa','Contas','Transporte','Lazer','Saúde','Restaurante','Outros'];
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'fin_categories' and column_name = 'couple_id') then
+    insert into fin_categories (couple_id, name, position)
+    select c.id, x.name, x.pos from public.couples c, unnest(cats) with ordinality x(name, pos)
+    where not exists (select 1 from fin_categories f where f.couple_id = c.id and f.name = x.name);
+  else
+    insert into fin_categories (name, position)
+    select x.name, x.pos from unnest(cats) with ordinality x(name, pos)
+    where not exists (select 1 from fin_categories f where f.name = x.name);
+  end if;
 end $$;
 
 -- ---------- lembretes de contas pelo ntfy ----------
@@ -129,8 +145,10 @@ begin
     msg := r.name || ' (R$ ' || translate(to_char(r.amount, 'FM999,999,990.00'), ',.', '.,') || ') '
            || case when days = 0 then 'vence hoje.' when days = 1 then 'vence amanhã.' else 'vence em ' || days || ' dias, dia ' || to_char(due, 'DD/MM') || '.' end;
     for topic in
-      select ntfy_topic from people
-      where coalesce(ntfy_topic, '') <> '' and (r.scope = 'casal' or id = r.scope)
+      select pp.ntfy_topic from people pp
+      where coalesce(pp.ntfy_topic, '') <> ''
+        and (to_jsonb(pp) ->> 'couple_id') is not distinct from (to_jsonb(r) ->> 'couple_id') -- só o casal dono da conta
+        and (r.scope = 'casal' or pp.id = r.scope)
     loop
       perform net.http_post(
         url := 'https://ntfy.sh',

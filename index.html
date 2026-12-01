@@ -261,18 +261,44 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
 <div id="auth" class="center" hidden>
   <h1>Dieta a <span class="acc">Dois</span></h1>
   <div class="card">
-    <h2>Entrar</h2>
+    <h2 id="lg-title">Entrar</h2>
     <form class="f" id="loginf">
       <label style="flex-basis:100%">E-mail<input type="email" id="lg-email" autocomplete="username" required></label>
-      <label style="flex-basis:100%">Senha<input type="password" id="lg-pass" autocomplete="current-password" required></label>
-      <button class="btn" type="submit" style="flex-basis:100%">Entrar</button>
+      <label style="flex-basis:100%">Senha<input type="password" id="lg-pass" autocomplete="current-password" minlength="6" required></label>
+      <button class="btn" type="submit" style="flex-basis:100%" id="lg-btn">Entrar</button>
     </form>
     <p class="muted small" id="lg-msg" role="status"></p>
+    <p class="small"><button class="btn ghost sm" type="button" data-act="lgmode" id="lg-mode">Não tenho conta: criar conta</button></p>
   </div>
+</div>
+
+<div id="casal" class="center" hidden>
+  <h1>Dieta a <span class="acc">Dois</span></h1>
+  <p class="muted">Cada casal tem o próprio espaço. Ninguém de fora vê os dados de vocês.</p>
+  <div class="card">
+    <h2>Entrar no casal com um código</h2>
+    <p class="muted small">Se a outra pessoa do casal já criou o espaço, peça o código de convite (fica em Mais, Ajustes, Nosso casal).</p>
+    <form class="f" id="cjf">
+      <label style="flex-basis:100%">Código de convite<input type="text" id="cj-code" placeholder="Ex.: 3F9A2-C71B0" autocomplete="off" autocapitalize="characters" required></label>
+      <button class="btn" type="submit" style="flex-basis:100%">Entrar no casal</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Criar o espaço de um casal novo</h2>
+    <form class="f" id="ccf">
+      <label style="flex-basis:100%">Nome do casal<input type="text" id="cc-name" placeholder="Ex.: Ana e Beto" autocomplete="off"></label>
+      <label>Pessoa 1 (rosa)<input type="text" id="cc-a" placeholder="Ex.: Ana" autocomplete="off" required></label>
+      <label>Pessoa 2 (verde)<input type="text" id="cc-b" placeholder="Ex.: Beto" autocomplete="off" required></label>
+      <button class="btn" type="submit" style="flex-basis:100%">Criar espaço do casal</button>
+    </form>
+  </div>
+  <p class="muted small" id="cc-msg" role="status"></p>
+  <button class="btn ghost sm" type="button" data-act="logout">Sair da conta</button>
 </div>
 
 <div id="pick" class="center" hidden>
   <h1>Quem é <span class="acc">você</span>?</h1>
+  <p class="muted" id="pick-couple"></p>
   <p class="muted">Escolha uma vez. Este celular ficará só no seu espaço.</p>
   <div class="card" id="pick-btns"></div>
 </div>
@@ -652,6 +678,10 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
         <button class="btn sm" type="button" data-act="testnotif">Enviar teste</button>
       </div>
     </div>
+    <div class="card" id="couple-card">
+      <h2>Nosso casal</h2>
+      <div id="couple-body"></div>
+    </div>
     <div class="card">
       <h2>Este celular</h2>
       <p class="muted small">Este celular está no espaço de <b id="meName"></b>.</p>
@@ -764,12 +794,14 @@ const RECIPES=[
 
 
 /* ---------- estado ---------- */
-const S={sb:null,me:null,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
+const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
   people:{a:{name:"Ela",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""},b:{name:"Ele",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""}},
   weights:[],meals:{a:[],b:[]},log:[],logAll:[],shop:{},dayTypes:{a:[],b:[]},mealTimes:{},week:{a:{},b:{}},over:{a:{},b:{}},plans:{a:[],b:[]},wsched:{a:[],b:[]},sets:[],sessions:[],custom:[],diet:{a:[],b:[]},dietOk:true,dietSig:"",dmSig:"",subs:{dieta:"refeicoes",treino:"planos",stats:"sttreinos",fin:"fgastos",mais:"agenda"},fin:{ok:true,month:todayStr().slice(0,7),income:[],cats:[],exp:[],setl:[],bills:[],pays:[],goals:[],moves:[]},hist:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,open:null},st:{per:"semana",off:0,metric:"volume"},exv:null,histFrom:dayStr(dayNum(todayStr())-120),cal:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,sel:todayStr()},tr:{plan:null,mode:"view",edit:false,pick:false,built:false,q:"",g:"Todos"},draft:{},sigs:{},mtType:null,sub:"peso",rest:null,confirmDel:null,delIds:[],dirtyMeals:false,mealSig:"",slotSig:"",installEvt:null};
 try{const v=JSON.parse(localStorage.getItem("dad-ui")||"null");if(v){if(["hoje","refeicoes","receitas","compras","planos","historico","sttreinos","peso","nos","agenda","ajustes","backup","fgastos","forc","fcontas","fmetas"].includes(v.tab))S.tab=v.tab;if(v.both===true)S.both=true;}
   const me=localStorage.getItem("dad-me");if(me==="a"||me==="b"){S.me=me;S.sel=me;}}catch(e){}
-const store=()=>{try{localStorage.setItem("dad-ui",JSON.stringify({tab:S.tab,both:S.both}));if(S.me)localStorage.setItem("dad-me",S.me);}catch(e){}};
+const store=()=>{try{localStorage.setItem("dad-ui",JSON.stringify({tab:S.tab,both:S.both}));if(S.me)localStorage.setItem("dad-me",S.me);if(S.couple)localStorage.setItem("dad-couple",S.couple.id);}catch(e){}};
+/* com vários casais, as chaves únicas incluem o casal */
+const oc=c=>S.multi?"couple_id,"+c:c;
 
 /* ---------- cálculos ---------- */
 function pw(p){return S.weights.filter(w=>w.person===p).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);}
@@ -967,7 +999,7 @@ function renderAjustes(){
   $("#ntfylink").href=per.topic?"ntfy://ntfy.sh/"+per.topic:"#";
   $("#meName").textContent=S.people[S.sel].name;
   if(S.calcFor!==S.sel)calcInit();else if(!$("#cf").contains(document.activeElement))calcRender();
-  renderAjustes2();
+  renderAjustes2();renderCouple();
   $("#installbtn").hidden=!S.installEvt;
   $("#installhint").textContent=S.installEvt?"":(window.matchMedia("(display-mode: standalone)").matches?"App instalado.":"Para instalar: menu ⋮ do Chrome, depois Instalar app (ou Adicionar à tela inicial).");
 }
@@ -991,9 +1023,9 @@ const ACT={
     const rows=r.ing.filter(i=>!S.shop[slug(i.n)]).map(i=>({id:slug(i.n),name:i.n,qty:i.q,cat:CATS.includes(i.cat)?i.cat:"Outros",note:"Para: "+r.name,bought:false}));
     const had=r.ing.length-rows.length;
     if(!rows.length){toast("Tudo já estava na lista.");return;}
-    await mut(S.sb.from("shopping").upsert(rows,{onConflict:"id",ignoreDuplicates:true}),["shopping"],rows.length+" item(ns) novo(s) na lista"+(had?", "+had+" já estava(m) lá":"")+".");},
+    await mut(S.sb.from("shopping").upsert(rows,{onConflict:oc("id"),ignoreDuplicates:true}),["shopping"],rows.length+" item(ns) novo(s) na lista"+(had?", "+had+" já estava(m) lá":"")+".");},
   async delitem(b){await mut(S.sb.from("shopping").delete().eq("id",b.dataset.id),["shopping"]);},
-  async genlist(){await mut(S.sb.from("shopping").upsert(DEFAULT_SHOP.map(x=>({id:slug(x[0]),name:x[0],qty:x[1],cat:x[2],note:x[3]||"",bought:false})),{onConflict:"id",ignoreDuplicates:true}),["shopping"],"Lista criada.");},
+  async genlist(){await mut(S.sb.from("shopping").upsert(DEFAULT_SHOP.map(x=>({id:slug(x[0]),name:x[0],qty:x[1],cat:x[2],note:x[3]||"",bought:false})),{onConflict:oc("id"),ignoreDuplicates:true}),["shopping"],"Lista criada.");},
   async newweek(){
     if(!S.confirmWeek){S.confirmWeek=true;renderCompras();setTimeout(()=>{S.confirmWeek=false;renderCompras();},4000);return;}
     S.confirmWeek=false;await mut(S.sb.from("shopping").update({bought:false,bought_by:null,bought_at:null}).eq("bought",true),["shopping"],"Lista pronta para a nova semana.");
@@ -1004,7 +1036,13 @@ const ACT={
   async testnotif(){const t=S.people[S.sel].topic;if(!t){toast("Sem código de aviso.");return;}
     try{await fetch("https://ntfy.sh/"+encodeURIComponent(t)+"?title="+encodeURIComponent("Dieta a Dois")+"&tags=white_check_mark",{method:"POST",mode:"no-cors",body:"Teste: se você viu isto, os avisos estão funcionando."});toast("Teste enviado. Olhe as notificações do celular.");}catch(e){toast("Sem conexão para enviar o teste.");}},
   async install(){if(!S.installEvt)return;S.installEvt.prompt();try{await S.installEvt.userChoice;}catch(e){}S.installEvt=null;renderAjustes();},
-  async logout(){try{await S.sb.auth.signOut();}catch(e){}S.me=null;try{localStorage.removeItem("dad-me");}catch(e){}showAuth();}
+  async logout(){try{await S.sb.auth.signOut();}catch(e){}S.me=null;try{localStorage.removeItem("dad-me");localStorage.removeItem("dad-couple");}catch(e){}location.reload();},
+  lgmode(){S.signup=!S.signup;lgModeUI();},
+  async copyinvite(){const c=S.couple;if(!c)return;const t="Entre no nosso espaço do Dieta a Dois: abra "+location.origin+location.pathname+" , crie sua conta e use o código de convite "+c.invite_code;
+    try{if(navigator.share){await navigator.share({title:"Dieta a Dois",text:t});return;}}catch(e){if(e&&e.name==="AbortError")return;}
+    try{await navigator.clipboard.writeText(t);toast("Convite copiado. Mande para a outra pessoa.");}catch(e){toast("Toque e segure no código para copiar.");}},
+  async newinvite(){if(!confirm("Gerar um código novo? O código antigo para de funcionar."))return;
+    try{const code=await q(S.sb.rpc("new_couple_invite"));S.couple.invite_code=code;renderCouple();toast("Código novo gerado.");}catch(e){console.error(e);toast("Não consegui gerar o código.");}}
 };
 /* ---------- calendário, tipos de dia e treinos ---------- */
 const DOW=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
@@ -1161,7 +1199,7 @@ Object.assign(ACT,{
   calnext(){let{y,m}=S.cal;m++;if(m>11){m=0;y++;}S.cal.y=y;S.cal.m=m;renderAgenda();},
   caltoday(){const t=todayStr();S.cal={y:+t.slice(0,4),m:+t.slice(5,7)-1,sel:t};renderAgenda();},
   calday(b){S.cal.sel=b.dataset.d;renderAgenda();},
-  async setover(b){await mut(S.sb.from("day_overrides").upsert({person:S.sel,date:S.cal.sel,day_type_id:b.dataset.t},{onConflict:"person,date"}),["over"],"Dia alterado só nesta data.");},
+  async setover(b){await mut(S.sb.from("day_overrides").upsert({person:S.sel,date:S.cal.sel,day_type_id:b.dataset.t},{onConflict:oc("person,date")}),["over"],"Dia alterado só nesta data.");},
   async clearover(){await mut(S.sb.from("day_overrides").delete().eq("person",S.sel).eq("date",S.cal.sel),["over"],"Voltou ao padrão da semana.");},
   gotreino(b){S.tab="treino";S.tr.plan=b.dataset.id||null;S.tr.edit=false;S.tr.pick=false;S.tr.built=false;store();renderAll();window.scrollTo({top:0});},
   openplan(b){S.tr.plan=b.dataset.id;S.tr.edit=false;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
@@ -1212,7 +1250,7 @@ async function moveEx(id,dir){
 document.addEventListener("change",async e=>{
   const c=e.target.closest("[data-chg]");if(!c)return;const k=c.dataset.chg,v=c.type==="checkbox"?c.checked:c.value;
   if(k==="dtname"){const n=String(v).trim();if(!n)return;await mut(S.sb.from("day_types").update({name:n}).eq("id",c.dataset.id),["dayTypes"]);}
-  else if(k==="wk"){await mut(S.sb.from("week_plan").upsert({person:S.sel,dow:+c.dataset.dow,day_type_id:v||null},{onConflict:"person,dow"}),["week"]);}
+  else if(k==="wk"){await mut(S.sb.from("week_plan").upsert({person:S.sel,dow:+c.dataset.dow,day_type_id:v||null},{onConflict:oc("person,dow")}),["week"]);}
   else if(k==="mt"){if(!v)await mut(S.sb.from("meal_times").delete().eq("day_type_id",c.dataset.t).eq("meal_id",c.dataset.m),["mealTimes"]);
     else await mut(S.sb.from("meal_times").upsert({day_type_id:c.dataset.t,meal_id:c.dataset.m,time:v},{onConflict:"day_type_id,meal_id"}),["mealTimes"],"Horário salvo.");}
   else if(k==="ws"){const f=c.dataset.f;if(f==="time"&&!v)return;const val=f==="dow"?+v:f==="plan_id"?(v||null):v;await mut(S.sb.from("workout_schedule").update({[f]:val}).eq("id",c.dataset.id),["wsched"]);}
@@ -1697,7 +1735,7 @@ Object.assign(ACT,{
       const pe=j.pessoa||{},upd={};
       if(pe.kcal)upd.kcal=pe.kcal;if(pe.protein)upd.protein=pe.protein;if(pe.carbs)upd.carbs=pe.carbs;if(pe.fat)upd.fat=pe.fat;if(pe.goal)upd.goal_kg=pe.goal;if(pe.height)upd.height_cm=pe.height;
       if(Object.keys(upd).length)await q(S.sb.from("people").update(upd).eq("id",p));
-      if((j.pesos||[]).length)await chunked("weights",j.pesos.map(w=>({person:p,date:w.date,kg:w.kg})),{onConflict:"person,date"});
+      if((j.pesos||[]).length)await chunked("weights",j.pesos.map(w=>({person:p,date:w.date,kg:w.kg})),{onConflict:oc("person,date")});
       const haveL=new Set(S.logAll.filter(x=>x.person===p).map(x=>x.date+"|"+norm(x.name)+"|"+x.at));
       const L=(j.refeicoes||[]).filter(x=>!haveL.has(x.date+"|"+norm(x.name)+"|"+String(x.eaten_at).slice(0,5))).map(x=>({person:p,date:x.date,slot_id:null,name:x.name,kcal:x.kcal||0,protein:x.protein||0,carbs:x.carbs||0,fat:x.fat||0,eaten_at:x.eaten_at}));
       await chunked("meal_log",L);
@@ -1726,7 +1764,7 @@ Object.assign(ACT,{
     const c=S.bk&&S.bk.csv;if(!c)return;const p=S.me||S.sel,PV=$(S.bk.prev||"#im-prev");PV.innerHTML=`<p class="muted small">Importando…</p>`;
     try{
       if(c.kind==="plano"||c.kind==="dieta"){const m=c.kind==="plano"?await importPlans(c,p):await importDiet(c,p);S.bk=null;PV.innerHTML=`<p class="good">${esc(m)}</p>`;toast(m,5000);return;}
-      if(c.kind==="peso"){await chunked("weights",c.weights.map(w=>({person:p,date:w.date,kg:w.kg})),{onConflict:"person,date"});await load("weights");S.bk=null;PV.innerHTML=`<p class="good">${c.weights.length} pesos importados.</p>`;return;}
+      if(c.kind==="peso"){await chunked("weights",c.weights.map(w=>({person:p,date:w.date,kg:w.kg})),{onConflict:oc("person,date")});await load("weights");S.bk=null;PV.innerHTML=`<p class="good">${c.weights.length} pesos importados.</p>`;return;}
       const minD=c.sets.map(s=>s.date).sort()[0];await ensureFrom(minD);
       const haveS=new Set(mySets().map(s=>setSig(s.date,s.name,s.no,s.kg,s.reps)));
       const fresh=c.sets.filter(s=>!haveS.has(setSig(s.date,s.name,s.no,s.kg,s.reps)));
@@ -1866,7 +1904,7 @@ document.addEventListener("change",async e=>{const c=e.target.closest("[data-sho
 document.addEventListener("input",e=>{if(e.target.closest("#mf"))S.dirtyMeals=true;});
 
 $("#wf").addEventListener("submit",async e=>{e.preventDefault();const kg=num($("#wf-kg").value),d=$("#wf-date").value;if(!kg||kg<20||kg>400||!d){toast("Confira a data e o peso.");return;}
-  if(await mut(S.sb.from("weights").upsert({person:S.sel,date:d,kg},{onConflict:"person,date"}),["weights"],"Peso salvo."))$("#wf-kg").value="";});
+  if(await mut(S.sb.from("weights").upsert({person:S.sel,date:d,kg},{onConflict:oc("person,date")}),["weights"],"Peso salvo."))$("#wf-kg").value="";});
 $("#lf").addEventListener("submit",async e=>{e.preventDefault();const name=$("#lf-name").value.trim(),kcal=num($("#lf-kcal").value),time=$("#lf-time").value;
   if(!name||!kcal||!time){toast("Informe o que comeu, as calorias e o horário.");return;}
   const ok=await mut(S.sb.from("meal_log").insert({person:S.sel,date:todayStr(),slot_id:$("#lf-slot").value||null,name,kcal,protein:num($("#lf-prot").value)||0,carbs:num($("#lf-carb").value)||0,fat:num($("#lf-fat").value)||0,eaten_at:time}),["log"],"Refeição registrada.");
@@ -2113,13 +2151,57 @@ document.addEventListener("submit",async e=>{
   }
 });
 
-/* ---------- entrada, conta e tempo real ---------- */
-function show(id){["boot","need","auth","pick","app"].forEach(x=>{$("#"+x).hidden=x!==id;});}
-function showAuth(){show("auth");$("#lg-msg").textContent="";}
-$("#loginf").addEventListener("submit",async e=>{e.preventDefault();const msg=$("#lg-msg");msg.textContent="Entrando…";
-  const {error}=await S.sb.auth.signInWithPassword({email:$("#lg-email").value.trim(),password:$("#lg-pass").value});
-  if(error){msg.textContent="E-mail ou senha incorretos.";return;}
+/* ---------- entrada, conta, casal e tempo real ---------- */
+function show(id){["boot","need","auth","casal","pick","app"].forEach(x=>{$("#"+x).hidden=x!==id;});}
+function showAuth(){show("auth");$("#lg-msg").textContent="";lgModeUI();}
+function lgModeUI(){const up=S.signup;$("#lg-title").textContent=up?"Criar conta":"Entrar";$("#lg-btn").textContent=up?"Criar conta":"Entrar";
+  $("#lg-pass").autocomplete=up?"new-password":"current-password";$("#lg-mode").textContent=up?"Já tenho conta: entrar":"Não tenho conta: criar conta";$("#lg-msg").textContent=up?"A senha precisa ter pelo menos 6 caracteres.":"";}
+$("#loginf").addEventListener("submit",async e=>{e.preventDefault();const msg=$("#lg-msg"),email=$("#lg-email").value.trim(),password=$("#lg-pass").value;
+  if(S.signup){msg.textContent="Criando conta…";
+    const {data,error}=await S.sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
+    if(error){msg.textContent=/not allowed|disabled/i.test(error.message||"")?"A criação de contas está desligada no Supabase. Peça para quem cuida do app criar a sua conta.":/registered|exists/i.test(error.message||"")?"Esse e-mail já tem conta. Toque em “Já tenho conta: entrar”.":/password/i.test(error.message||"")?"Senha fraca. Use pelo menos 6 caracteres.":"Não consegui criar a conta: "+(error.message||"confira a internet.");return;}
+    if(!data.session){msg.textContent="Conta criada. Abra o e-mail que chegou para confirmar e depois entre aqui.";S.signup=false;$("#lg-title").textContent="Entrar";$("#lg-btn").textContent="Entrar";$("#lg-mode").textContent="Não tenho conta: criar conta";$("#lg-pass").value="";return;}
+    $("#lg-pass").value="";await enter();return;}
+  msg.textContent="Entrando…";
+  const {error}=await S.sb.auth.signInWithPassword({email,password});
+  if(error){msg.textContent=/confirm/i.test(error.message||"")?"Confirme o e-mail primeiro (veja a caixa de entrada) e tente de novo.":"E-mail ou senha incorretos.";return;}
   $("#lg-pass").value="";await enter();});
+/* descobre o casal desta conta. false = conta ainda sem casal */
+async function loadCouple(){
+  const r=await S.sb.from("couples").select("id,name,invite_code").limit(1);
+  if(r.error){if(finMissing(r.error)){S.multi=false;S.couple=null;return true;}throw r.error;}
+  S.multi=true;S.couple=r.data[0]||null;if(!S.couple)return false;
+  try{const m=await S.sb.from("couple_members").select("user_id");S.members=m.error?0:m.data.length;}catch(e){S.members=0;}
+  let prev=null;try{prev=localStorage.getItem("dad-couple");}catch(e){}
+  if(prev&&prev!==S.couple.id){S.me=null;try{localStorage.removeItem("dad-me");}catch(e){}}
+  return true;
+}
+function renderCouple(){
+  const el=$("#couple-body");if(!el)return;
+  if(!S.multi){el.innerHTML=`<p class="muted small">Para ter espaços separados para outros casais, rode uma vez o arquivo <b>casais.sql</b> no Supabase (SQL Editor, New query, cole tudo e Run) e abra o app de novo.</p>`;return;}
+  const c=S.couple;if(!c)return;
+  const sig=c.id+c.name+c.invite_code+S.members;if(el.dataset.sig===sig&&el.innerHTML)return;el.dataset.sig=sig;
+  el.innerHTML=`<form class="f" id="cnf"><label>Nome do casal<input type="text" id="cn-name" value="${esc(c.name)}" autocomplete="off" required></label><button class="btn ghost" type="submit">Salvar nome</button></form>
+    <p class="muted small">${S.members>=2?"As duas contas do casal já estão aqui.":"Para a outra pessoa entrar neste espaço: ela cria a conta dela no app e digita este código de convite."}</p>
+    <div class="code">${esc(c.invite_code)}</div>
+    <div class="row"><button class="btn ghost sm" type="button" data-act="copyinvite">Enviar convite</button><button class="btn ghost sm" type="button" data-act="newinvite">Gerar código novo</button></div>
+    <p class="muted small">Outro casal (por exemplo, amigos) não usa este código: cada pessoa de lá cria a própria conta e toca em “Criar o espaço de um casal novo”. Os dados de cada casal ficam separados.</p>`;
+}
+document.addEventListener("submit",async e=>{
+  const id=e.target.id;if(!["cjf","ccf","cnf"].includes(id))return;e.preventDefault();
+  const msg=$("#cc-msg"),btn=e.target.querySelector("button[type=submit]");
+  const errTxt=er=>(er&&er.message&&!/fetch|network/i.test(er.message))?er.message:"Não consegui. Confira a internet.";
+  if(id==="cnf"){const n=$("#cn-name").value.trim();if(!n)return;
+    if(await mut(S.sb.from("couples").update({name:n}).eq("id",S.couple.id),null,"Nome salvo.")){S.couple.name=n;renderCouple();}return;}
+  btn.disabled=true;msg.textContent=id==="cjf"?"Entrando no casal…":"Criando o espaço…";
+  try{
+    if(id==="cjf")await q(S.sb.rpc("join_couple",{code:$("#cj-code").value}));
+    else await q(S.sb.rpc("create_couple",{couple_name:$("#cc-name").value,name_a:$("#cc-a").value,name_b:$("#cc-b").value}));
+    msg.textContent="";S.me=null;try{localStorage.removeItem("dad-me");}catch(er){}
+    await enter();
+  }catch(er){console.error(er);msg.textContent=errTxt(er);}
+  finally{btn.disabled=false;}
+});
 let rtStarted=false;
 function startRealtime(){
   if(rtStarted)return;rtStarted=true;
@@ -2138,8 +2220,11 @@ function openApp(){
 }
 async function enter(){
   show("boot");
+  try{if(!(await loadCouple())){$("#cc-msg").textContent="";show("casal");return;}}
+  catch(e){console.error(e);$("#boot").innerHTML="<h1>Dieta a <span class='acc'>Dois</span></h1><p class='muted'>Não consegui carregar. Confira a internet e abra de novo.</p>";return;}
+  store();
   await load(...ALL);
-  if(!S.me){$("#pick-btns").innerHTML=["a","b"].map(p=>`<button class="btn" type="button" data-pick="${p}" style="width:100%;margin-bottom:10px;${p==="b"?"background:var(--b)":"background:var(--a)"}">${esc(S.people[p].name)}</button>`).join("");show("pick");return;}
+  if(!S.me){$("#pick-btns").innerHTML=["a","b"].map(p=>`<button class="btn" type="button" data-pick="${p}" style="width:100%;margin-bottom:10px;${p==="b"?"background:var(--b)":"background:var(--a)"}">${esc(S.people[p].name)}</button>`).join("");$("#pick-couple").textContent=S.couple?S.couple.name:"";show("pick");return;}
   openApp();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b)return;S.me=b.dataset.pick;S.sel=S.me;store();openApp();});
