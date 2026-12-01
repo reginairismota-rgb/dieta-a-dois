@@ -1734,6 +1734,19 @@ async function importPlans(c,p){
   await load("plans");S.sigs.treino="";
   return `Pronto: ${newP} treino${newP===1?"":"s"} novo${newP===1?"":"s"}, ${newE} exercício${newE===1?"":"s"} adicionado${newE===1?"":"s"}${updE?` e ${updE} atualizado${updE===1?"":"s"}`:""}. Veja em Treino.`;
 }
+/* Arquivo no formato de histórico (data, exercício, peso, repetições) enviado na aba Treinos:
+   cada data vira um treino (Treino A, B, C… com o dia da semana) e as linhas repetidas viram as séries. */
+const DOWL=["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+function histToPlans(a){
+  const byDate=new Map();
+  a.sets.forEach(s=>{if(!byDate.has(s.date))byDate.set(s.date,new Map());const m=byDate.get(s.date),k=norm(s.name);
+    if(!m.has(k))m.set(k,{name:s.name,n:0,reps:0});const e=m.get(k);e.n++;e.reps=Math.max(e.reps,s.reps||0);});
+  const dates=[...byDate.keys()].sort(),wks=dates.map(d=>a.sets.find(s=>s.date===d&&s.wk)).map(s=>s&&s.wk);
+  const plans=dates.map((d,i)=>{const[y,m,dd]=d.split("-").map(Number),wd=DOWL[new Date(y,m-1,dd).getDay()];
+    return{name:wks[i]||("Treino "+(i<26?String.fromCharCode(65+i):i+1)+" - "+wd),
+      exs:[...byDate.get(d).values()].map((e,j)=>{const x=exFind(e.name);return{name:e.name,key:x?x.k:null,sets:clampI(e.n,1,20,3),reps:clampI(e.reps||12,1,99,12),rest:60,ord:j+1};})};});
+  return plans.length?{kind:"plano",plans}:{err:"Não encontrei exercícios nesse arquivo."};
+}
 /* Importação direta: lê o(s) CSV(s) e já cria os treinos / a dieta, sem passo de confirmação. */
 async function autoImport(files,want){
   const p=S.sel,out=[];let ok=true,didPlan=false;
@@ -1743,6 +1756,7 @@ async function autoImport(files,want){
     const nm=files.length>1?file.name+": ":"";let a;
     try{a=analyseCSV(await readText(file));}catch(err){console.error(err);a={err:"Não consegui ler esse arquivo como CSV."};}
     if(a.err){ok=false;out.push(nm+a.err);continue;}
+    if(a.kind==="treino"&&want==="plano")a=histToPlans(a);
     if(a.kind!=="plano"&&a.kind!=="dieta"){ok=false;out.push(nm+"Esse arquivo é um histórico de "+(a.kind==="peso"?"peso":"treinos feitos")+", não uma ficha. Importe em Mais, Backup, Importar de outro app.");continue;}
     if(a.kind==="dieta"){
       if(!S.dietOk){ok=false;out.push(nm+"Para importar a dieta, rode o arquivo dieta_padrao.sql no Supabase uma vez.");continue;}
