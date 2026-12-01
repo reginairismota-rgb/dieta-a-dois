@@ -63,6 +63,9 @@ header.top{display:flex;flex-direction:column;gap:12px}
 .row>*{min-width:0}
 .grow{flex:1 1 140px;min-width:0}
 .spread{justify-content:space-between}
+.mnav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}
+.mnav>.btn{width:44px;min-width:44px;padding:0;font-size:22px;line-height:1}
+.mnav>h2,.mnav>h3,.mnav>b{text-align:center;margin:0}
 
 .big{font-family:var(--font-display);font-weight:700;font-size:54px;line-height:1;letter-spacing:-.02em}
 .big small{font-size:20px;font-weight:600;margin-left:6px;color:var(--ink2)}
@@ -420,7 +423,7 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
   <!-- AGENDA -->
   <section class="tab" id="tab-agenda" aria-label="Agenda">
     <div class="card">
-      <div class="row spread"><button class="btn ghost sm" type="button" data-act="calprev" aria-label="Mês anterior">‹</button><h2 id="cal-title" class="cap"></h2><button class="btn ghost sm" type="button" data-act="calnext" aria-label="Próximo mês">›</button></div>
+      <div class="mnav"><button class="btn ghost sm" type="button" data-act="calprev" aria-label="Mês anterior">‹</button><h2 id="cal-title" class="cap"></h2><button class="btn ghost sm" type="button" data-act="calnext" aria-label="Próximo mês">›</button></div>
       <div class="calgrid" id="calgrid"></div>
       <div class="row" id="cal-legend" style="gap:6px 14px"></div>
       <p class="muted small"><span class="lg"><i class="mk-w" style="border-radius:50%;width:8px;height:8px"></i>peso</span> &nbsp; <span class="lg"><i class="mk-m" style="border-radius:50%;width:8px;height:8px"></i>refeições</span> &nbsp; <span class="lg"><i class="mk-t" style="border-radius:50%;width:8px;height:8px"></i>treino</span> &nbsp; borda tracejada: dia alterado</p>
@@ -1483,7 +1486,7 @@ function renderHistorico(){
     let det="";
     if(open){const g=groupSets(i.ss);det=g.length?g.map(x=>`<div style="margin-top:8px"><b>${esc(x.name)}</b>${x.sets.sort((a,b)=>a.no-b.no).map(s=>`<div class="muted small tnum">Série ${s.no}: ${kgTxt(s.kg)} kg × ${s.reps}</div>`).join("")}</div>`).join(""):`<p class="muted small">Sem séries registradas neste dia.</p>`;}
     return `<li><button type="button" class="d" data-act="histday" data-d="${d}"><b>${esc(fmtLong(d))}</b><span class="muted small">${esc(i.names.join(", ")||"Treino")}</span><span class="muted small tnum">${i.dur?fmtDur(i.dur)+" · ":""}${i.ss.length} série${i.ss.length===1?"":"s"} · ${kFmt(i.vol)} kg movidos</span></button>${det}</li>`;}).join("")}</ul>`:`<p class="empty">Nenhum treino neste mês.</p>`;
-  const html=`<div class="card"><div class="row spread"><button class="btn ghost sm" type="button" data-act="histprev" aria-label="Mês anterior">‹</button><h3 class="cap">${esc(monthName(y,m))}</h3><button class="btn ghost sm" type="button" data-act="histnext" aria-label="Próximo mês">›</button></div><div class="dcal">${cal}</div></div><div class="card"><h3>Treinos do mês</h3>${tl}</div>`;
+  const html=`<div class="card"><div class="mnav"><button class="btn ghost sm" type="button" data-act="histprev" aria-label="Mês anterior">‹</button><h3 class="cap">${esc(monthName(y,m))}</h3><button class="btn ghost sm" type="button" data-act="histnext" aria-label="Próximo mês">›</button></div><div class="dcal">${cal}</div></div><div class="card"><h3>Treinos do mês</h3>${tl}</div>`;
   if(S.sigs.hist===html)return;S.sigs.hist=html;el.innerHTML=html;
 }
 
@@ -1516,7 +1519,7 @@ function renderStTreinos(){
   const parts=Object.entries(byG).sort((a,b)=>b[1]-a[1]).map(([g,v])=>({g,v,c:MCOL[g]||MCOL.Outros}));
   const byE=new Map();sets.forEach(s=>{const k=skey(s);if(!byE.has(k))byE.set(k,{k,key:s.key||"",n:s.name,c:0});byE.get(k).c++;});
   const exs=[...byE.values()].sort((a,b)=>b.c-a.c).slice(0,10);
-  const nav=per==="todos"?"":`<div class="row spread"><button class="btn ghost sm" type="button" data-act="stoff" data-d="-1" aria-label="Período anterior">‹</button><b class="cap">${esc(R.label)}</b><button class="btn ghost sm" type="button" data-act="stoff" data-d="1" aria-label="Próximo período"${S.st.off>=0?" disabled":""}>›</button></div>`;
+  const nav=per==="todos"?"":`<div class="mnav"><button class="btn ghost sm" type="button" data-act="stoff" data-d="-1" aria-label="Período anterior">‹</button><b class="cap">${esc(R.label)}</b><button class="btn ghost sm" type="button" data-act="stoff" data-d="1" aria-label="Próximo período"${S.st.off>=0?" disabled":""}>›</button></div>`;
   const html=`<div class="pills">${[["semana","Semana"],["mes","Mês"],["ano","Ano"],["todos","Todos"]].map(([k,n])=>`<button type="button" class="pill" data-act="stper" data-p="${k}" aria-pressed="${per===k}">${n}</button>`).join("")}</div>${nav}
    <div class="tiles"><div class="tile hl"><span class="muted small">Sessões</span><b class="tnum">${days.size}</b></div><div class="tile"><span class="muted small">Tempo total</span><b class="tnum">${tot?(Math.round(tot/6)/10).toString().replace(".",",")+" h":"0 h"}</b></div><div class="tile"><span class="muted small">Duração média</span><b class="tnum">${withDur?fmtDur(tot/withDur):"—"}</b></div><div class="tile"><span class="muted small">Séries concluídas</span><b class="tnum">${sets.length}</b></div></div>
    <div class="card chartwrap"><div class="pills">${[["volume","Volume (kg)"],["reps","Repetições"],["duracao","Duração"]].map(([k,n])=>`<button type="button" class="pill" data-act="stmet" data-m="${k}" aria-pressed="${mt===k}">${n}</button>`).join("")}</div>${buckets.length?barsSVG(buckets,fmtB):`<p class="empty">Sem dados neste período.</p>`}</div>
@@ -2064,7 +2067,7 @@ function goalSaved(g,p){return sum(S.fin.moves.filter(x=>x.goal===g.id&&(!p||x.p
 /* telas */
 function finNeedHTML(){return `<h2>Falta preparar o banco</h2><p class="muted small">Para usar as finanças, rode uma vez o arquivo <b>financas.sql</b> no Supabase (SQL Editor, New query, cole tudo e Run). Depois recarregue o app.</p>`;}
 function fillSelect(el,opts,keep){const sig=JSON.stringify(opts);if(el.dataset.sig===sig)return;const cur=el.value;el.innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join("");el.dataset.sig=sig;if(keep!==false&&opts.some(o=>String(o[0])===cur))el.value=cur;}
-function monthNav(){const m=S.fin.month;return `<div class="row spread"><button class="btn ghost sm" type="button" data-act="fmonth" data-k="-1" aria-label="Mês anterior">‹</button><h2 class="cap">${esc(fMonthName(m))}</h2><button class="btn ghost sm" type="button" data-act="fmonth" data-k="1" aria-label="Próximo mês">›</button></div>${m!==curMonth()?`<button class="btn ghost sm" type="button" data-act="fmonth" data-k="0" style="align-self:flex-start">Voltar para este mês</button>`:""}`;}
+function monthNav(){const m=S.fin.month;return `<div class="mnav"><button class="btn ghost sm" type="button" data-act="fmonth" data-k="-1" aria-label="Mês anterior">‹</button><h2 class="cap">${esc(fMonthName(m))}</h2><button class="btn ghost sm" type="button" data-act="fmonth" data-k="1" aria-label="Próximo mês">›</button></div>${m!==curMonth()?`<button class="btn ghost sm" type="button" data-act="fmonth" data-k="0" style="align-self:flex-start">Voltar para este mês</button>`:""}`;}
 function shareOpts(){const sa=propShareA(),a=Math.round(sa*100);return[["prop","Proporcional à renda ("+pname("a")+" "+a+"%, "+pname("b")+" "+(100-a)+"%)"],["50","Meio a meio"],["a","Só "+pname("a")+" (100%)"],["b","Só "+pname("b")+" (100%)"],["pct","Outra divisão…"]];}
 
 function renderFin(){
