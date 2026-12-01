@@ -399,6 +399,9 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
     <div class="card" id="diet-card">
       <h2>Minha dieta padrão</h2>
       <p class="muted small">O que você planeja comer em cada refeição. Aparece em Refeições de hoje com o botão “Comi o plano”. Se comer algo diferente, use “Outra coisa” e ajuste à mão.</p>
+      <div class="row"><label class="btn sm">Importar dieta (CSV)<input type="file" class="csvin" data-auto="dieta" multiple hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="dieta">Baixar modelo</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="dieta">Exportar</button></div>
+      <p class="muted small">Colunas: <b>refeicao, horario, alimento, quantidade</b> e, se tiver, kcal, proteina, carboidrato, gordura. Sem as calorias eu calculo pela tabela. Refeições novas entram nos seus horários e as que já existem são trocadas pelas do arquivo.</p>
+      <div id="dt-prev" role="status"></div>
       <div id="diet-body"></div>
       <details id="df-box"><summary>Adicionar alimento à dieta</summary>
         <form class="f" id="df" style="margin-top:8px">
@@ -413,10 +416,6 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
         </form>
         <p class="muted small">Deixe as calorias vazias e coloque a quantidade em gramas (ex.: 150 g) que eu calculo pela tabela de alimentos, quando o alimento estiver nela.</p>
       </details>
-      <h3 style="margin-top:12px">Importar dieta de um arquivo</h3>
-      <p class="muted small">CSV com as colunas refeicao, horario, alimento, quantidade, kcal, proteina, carboidrato, gordura. Só refeicao e alimento são obrigatórias. As refeições do arquivo substituem as mesmas refeições da dieta atual.</p>
-      <div class="row"><label class="btn sm">Escolher arquivo CSV<input type="file" class="csvin" data-prev="#dt-prev" hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="dieta">Baixar modelo</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="dieta">Exportar minha dieta</button></div>
-      <div id="dt-prev"></div>
     </div>
   </section>
 
@@ -435,11 +434,6 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
   <!-- TREINO -->
   <section class="tab" id="tab-planos" aria-label="Treino">
     <div id="treino-body" style="display:flex;flex-direction:column;gap:16px"></div>
-    <div class="card" id="tr-import" style="margin-top:16px"><h3>Importar treinos de um arquivo</h3>
-      <p class="muted small">CSV com as colunas treino, exercicio, series, repeticoes e descanso. Cada treino diferente do arquivo vira um card em Meus treinos. Se já existir um treino com o mesmo nome, os exercícios dele são atualizados e os novos são adicionados.</p>
-      <div class="row"><label class="btn sm">Escolher arquivo CSV<input type="file" class="csvin" data-prev="#tr-prev" hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="treino">Baixar modelo</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="fichas">Exportar meus treinos</button></div>
-      <div id="tr-prev"></div>
-    </div>
   </section>
 
   <!-- HISTÓRICO -->
@@ -1341,8 +1335,10 @@ function trList(){
   if(plans.length)h+=`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">`+plans.map((pl,i)=>{
     const first=pl.exs[0],col=MCOL[grpOfKey(first&&first.key)]||"#555",ld=mine.filter(s=>s.plan===pl.id).reduce((m,s)=>s.date>m?s.date:m,"");
     return `<button type="button" class="plancard" data-act="openplan" data-id="${esc(pl.id)}" style="--pc:${col}"><span class="dia">Dia ${i+1}</span><b>${esc(pl.name)}</b><span>${pl.exs.length} exercício${pl.exs.length===1?"":"s"}</span><span>${ld?"Último: "+fmtDM(ld):"Ainda não feito"}</span></button>`;}).join("")+`</div>`;
-  else h+=`<div class="card"><p class="empty">Nenhum treino ainda. Crie o primeiro abaixo (ex.: Treino A, pernas).</p></div>`;
-  h+=`<div class="card"><form class="f" id="np-form"><label style="flex-basis:100%">Novo treino<input type="text" id="np-name" placeholder="Ex.: Treino A, pernas e glúteos" autocomplete="off" required></label><button class="btn" type="submit">Criar treino</button></form></div>`;
+  else h+=`<div class="card"><p class="empty">Nenhum treino ainda. Crie o primeiro abaixo (ex.: Treino A, pernas) ou importe um arquivo CSV.</p></div>`;
+  h+=`<div class="card"><form class="f" id="np-form"><label style="flex-basis:100%">Novo treino<input type="text" id="np-name" placeholder="Ex.: Treino A, pernas e glúteos" autocomplete="off" required></label><button class="btn" type="submit">Criar treino</button></form>
+    <div class="row" style="margin-top:12px"><label class="btn ghost sm">Importar CSV<input type="file" class="csvin" data-auto="plano" multiple hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="treino">Baixar modelo</button>${plans.length?`<button class="btn ghost sm" type="button" data-act="bkcsv" data-k="fichas">Exportar</button>`:""}</div>
+    <p class="muted small">Ou mande um arquivo CSV com as colunas <b>treino, exercicio, series, repeticoes, descanso_s</b>. Cada treino do arquivo vira um card aqui em Meus treinos, pronto para iniciar.</p>${S.trImp?`<p class="small ${S.trImp.ok?"good":"late"}" role="status">${esc(S.trImp.t)}</p>`:""}</div>`;
   h+=`<div class="card"><h3>Cronômetro de descanso</h3><p class="muted small">Ao registrar uma série ele começa sozinho. Para usar solto:</p><div class="row">${[30,60,90,120].map(s=>`<button class="btn ghost sm" type="button" data-act="freerest" data-s="${s}">${s} s</button>`).join("")}</div></div>`;
   return h;
 }
@@ -1452,7 +1448,6 @@ function exvHTML(){
 }
 function renderTreino(){
   const body=$("#treino-body");if(!body)return;
-  {const ti=$("#tr-import");if(ti)ti.hidden=!!(S.tr.pick||S.exv||(S.tr.plan&&(S.plans[S.sel]||[]).some(x=>x.id===S.tr.plan)));}
   if(S.tr.pick){if(!S.tr.built){body.innerHTML=trPickerShell();S.tr.built=true;pkRefresh();}return;}
   const a=document.activeElement;if(a&&body.contains(a)&&a.matches("input,select"))return;
   let html;
@@ -1599,9 +1594,15 @@ function pdur(v,h){
 const ALIAS={date:["date","data","day","dia","workout date","start time","started at","datetime","data do treino"],ex:["exercise","exercise name","exercicio","exercicios","nome do exercicio","movimento","exercises"],w:["weight","peso","kg","carga","load","weight kg","weight lbs","weight lb","peso kg","weight (kg)","weight (lbs)"],reps:["reps","repetitions","repeticoes","repeticao","rep"],set:["set","set order","set number","serie","set no","series","set index"],wk:["workout","workout name","routine","treino","nome do treino","plan","routine name"],dur:["duration","duracao","tempo","duration min","duration (min)","workout duration","tempo total"]};
 const hnorm=s=>norm(s).replace(/[^a-z0-9()]+/g," ").trim();
 function colOf(hdr,names){for(const n of names){const i=hdr.indexOf(n);if(i>=0)return i;}return -1;}
+const looksDate=v=>/^\s*(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})/.test(String(v||""));
 function analyseCSV(text){
-  const rows=parseCSV(text);if(rows.length<2)return{err:"Não encontrei linhas de dados nesse arquivo."};
+  let rows=parseCSV(text);
+  {const isHdr=r=>{const h=r.map(hnorm);return colOf(h,ALIAS.ex)>=0||(colOf(h,DAL.food)>=0&&colOf(h,DAL.meal)>=0)||(colOf(h,ALIAS.date)>=0&&colOf(h,ALIAS.w)>=0);};
+   const hi=rows.slice(0,15).findIndex(isHdr);if(hi>0)rows=rows.slice(hi);}
+  if(rows.length<2)return{err:"Não encontrei linhas de dados nesse arquivo."};
   const hdr=rows[0].map(hnorm),ci={};Object.keys(ALIAS).forEach(k=>ci[k]=colOf(hdr,ALIAS[k]));
+  if(ci.date>=0&&ci.ex>=0){const v=rows.slice(1).map(r=>r[ci.date]).filter(x=>String(x||"").trim());
+    if(v.filter(looksDate).length<v.length/2){if(ci.wk<0)ci.wk=ci.date;ci.date=-1;}}
   if(colOf(hdr,DAL.food)>=0&&colOf(hdr,DAL.meal)>=0)return analyseDiet(rows,hdr);
   if(ci.date<0&&ci.ex>=0)return analysePlan(rows,hdr,ci);
   if(ci.date<0)return{err:"Não reconheci o arquivo. Para treino use as colunas treino, exercicio, series, repeticoes. Para dieta use refeicao, alimento, kcal. As colunas que vi: "+rows[0].join(", ")};
@@ -1639,7 +1640,7 @@ function analysePlan(rows,hdr,ci){
   const map=new Map();let lastWk="";
   rows.slice(1).forEach((r,i)=>{
     const name=String(r[ci.ex]||"").trim();if(!name)return;
-    let wk=ci.wk>=0?String(r[ci.wk]||"").trim():"";if(!wk)wk=lastWk||"Treino importado";lastWk=wk;
+    let wk=ci.wk>=0?String(r[ci.wk]||"").trim():"";if(/^\d+$/.test(wk))wk="Dia "+wk;if(!wk)wk=lastWk||"Treino importado";lastWk=wk;
     let sets=null,reps=null;
     for(const c of [cp,cr,cs]){if(c<0||sets!=null)continue;const m=String(r[c]||"").match(/(\d+)\s*[x×*]\s*(\d+)(?:\s*(?:-|a|até|ate|\/)\s*(\d+))?/i);if(m){sets=+m[1];reps=+(m[3]||m[2]);}}
     if(sets==null&&cs>=0){const n=nums(r[cs]);if(n.length)sets=n[0];}
@@ -1732,6 +1733,28 @@ async function importPlans(c,p){
   }
   await load("plans");S.sigs.treino="";
   return `Pronto: ${newP} treino${newP===1?"":"s"} novo${newP===1?"":"s"}, ${newE} exercício${newE===1?"":"s"} adicionado${newE===1?"":"s"}${updE?` e ${updE} atualizado${updE===1?"":"s"}`:""}. Veja em Treino.`;
+}
+/* Importação direta: lê o(s) CSV(s) e já cria os treinos / a dieta, sem passo de confirmação. */
+async function autoImport(files,want){
+  const p=S.sel,out=[];let ok=true,didPlan=false;
+  const say=(t,good)=>{if(want==="plano"){S.trImp={t,ok:good};S.sigs.treino="";sched();}else{const el=$("#dt-prev");if(el)el.innerHTML=`<p class="small ${good?"good":"late"}">${esc(t)}</p>`;}};
+  say("Importando…",true);
+  for(const file of files){
+    const nm=files.length>1?file.name+": ":"";let a;
+    try{a=analyseCSV(await readText(file));}catch(err){console.error(err);a={err:"Não consegui ler esse arquivo como CSV."};}
+    if(a.err){ok=false;out.push(nm+a.err);continue;}
+    if(a.kind!=="plano"&&a.kind!=="dieta"){ok=false;out.push(nm+"Esse arquivo é um histórico de "+(a.kind==="peso"?"peso":"treinos feitos")+", não uma ficha. Importe em Mais, Backup, Importar de outro app.");continue;}
+    if(a.kind==="dieta"){
+      if(!S.dietOk){ok=false;out.push(nm+"Para importar a dieta, rode o arquivo dieta_padrao.sql no Supabase uma vez.");continue;}
+      const rep=(S.diet[p]||[]).filter(x=>a.meals.some(m=>norm(m.name)===norm(x.meal))).length;
+      if(rep&&!confirm(`A dieta de ${S.people[p].name} já tem ${rep} alimento${rep===1?"":"s"} em ${a.meals.map(m=>m.name).join(", ")}. Trocar pelo que está no arquivo?`)){out.push(nm+"Dieta não alterada.");continue;}
+    }
+    try{out.push(nm+(a.kind==="plano"?await importPlans(a,p):await importDiet(a,p)));if(a.kind==="plano")didPlan=true;}
+    catch(err){console.error(err);ok=false;out.push(nm+"Não consegui salvar. Confira a internet e tente de novo.");}
+  }
+  if(didPlan){S.tr.plan=null;S.exv=null;S.tr.pick=false;}
+  const t=out.join(" ");say(t,ok);toast(t,6000);
+  if(want==="plano")setTimeout(()=>{if(S.trImp&&S.trImp.t===t){S.trImp=null;S.sigs.treino="";sched();}},20000);
 }
 async function importDiet(c,p){
   if(!S.dietOk)throw new Error("diet_plan ausente");
@@ -1851,7 +1874,8 @@ Object.assign(ACT,{
     catch(e){console.error(e);msg.textContent="Não consegui salvar. Se você atualizou o app, rode o script do banco de dados de novo.";}}
 });
 document.addEventListener("change",async e=>{
-  const f=e.target;if(f.id!=="bk-file"&&!(f.classList&&f.classList.contains("csvin")))return;const file=f.files&&f.files[0];if(!file)return;
+  const f=e.target;if(f.id!=="bk-file"&&!(f.classList&&f.classList.contains("csvin")))return;const files=[...(f.files||[])],file=files[0];if(!file)return;
+  if(f.dataset.auto){f.value="";try{f.blur();}catch(err){}await autoImport(files,f.dataset.auto);return;}
   let text;try{text=await readText(file);}catch(err){toast("Não consegui ler esse arquivo.");return;}f.value="";
   if(f.id==="bk-file"){
     try{const j=JSON.parse(text);if(j.app!=="dieta-a-dois")throw 0;S.bk={json:j};
