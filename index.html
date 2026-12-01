@@ -224,6 +224,11 @@ button,.btn,a.btn{touch-action:manipulation}
 .chartwrap text{font-size:12px}
 input::placeholder,textarea::placeholder{color:#7d7a82}
 ::selection{background:var(--me);color:#09090B}
+.exedit{background:var(--surface2);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px}
+.steppers{display:flex;flex-direction:column;gap:6px}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stepper>.muted{font-size:15px;color:var(--ink)}
+.stepper .btn.sm{width:44px;padding:0;font-size:22px;line-height:1}
 /* ---- v4: visual ---- */
 header.top h1{font-size:24px}
 .card{border-radius:18px;background:linear-gradient(180deg,var(--surface),#101013);border-color:#24242a}
@@ -1168,7 +1173,7 @@ function pkRefresh(){
   ls.innerHTML=l.map(e=>`<button type="button" class="pk" data-act="pickex" data-k="${esc(e.k)}"><img loading="lazy" decoding="async" src="${EXB}${encodeURIComponent(e.id)}/0.jpg" alt="" onerror="this.style.visibility='hidden'"><span class="t"><b>${esc(e.n)}</b><span class="muted small">${esc(e.g)} · ${esc(e.e)}</span></span></button>`).join("")||`<p class="empty">Nenhum exercício com esse nome. Use o campo de exercício personalizado.</p>`;
 }
 function trPickerShell(){
-  return `<div class="row spread"><button class="btn ghost sm" type="button" data-act="pkback">← Voltar</button><h2>Escolher exercício</h2></div>
+  return `<div class="row spread"><button class="btn ghost sm" type="button" data-act="pkback">← Voltar</button><h2>${S.tr.swap?"Trocar exercício":"Escolher exercício"}</h2></div>
     <div class="card"><input type="text" id="pk-q" placeholder="Buscar (ex.: agachamento, rosca, prancha)" autocomplete="off" value="${esc(S.tr.q)}"><div class="row" id="pk-g"></div></div>
     <div id="pk-list" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="card"><h3>Exercício personalizado</h3><p class="muted small">Sem foto. Use para algo que não está na lista.</p><div class="row"><input type="text" id="pk-custom" placeholder="Nome do exercício" autocomplete="off" class="grow"><button class="btn ghost" type="button" data-act="pkcustom">Adicionar</button></div></div>`;
@@ -1211,13 +1216,15 @@ Object.assign(ACT,{
   trback(){S.tr.plan=null;S.tr.edit=false;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   tredit(){S.tr.edit=!S.tr.edit;S.sigs.treino="";renderTreino();},
   addex(){S.tr.pick=true;S.tr.built=false;S.tr.q="";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
-  pkback(){S.tr.pick=false;S.tr.built=false;S.sigs.treino="";renderTreino();},
+  pkback(){S.tr.pick=false;S.tr.built=false;S.tr.swap=null;S.sigs.treino="";renderTreino();},
   pkg(b){S.tr.g=b.dataset.g;pkRefresh();},
   async pickex(b){const e=exByKey(b.dataset.k),pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!e||!pl)return;
     S.tr.pick=false;S.tr.built=false;S.sigs.treino="";
+    if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;await mut(S.sb.from("plan_exercises").update({ex_key:e.k,ex_name:e.n}).eq("id",id),["plans"],"Trocado por "+e.n+".");S.sigs.treino="";renderTreino();window.scrollTo({top:0});return;}
     await mut(S.sb.from("plan_exercises").insert({plan_id:pl.id,ex_key:e.k,ex_name:e.n,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:e.g==="Cardio"?1:3,reps:e.g==="Cardio"?20:12,rest_s:60}),["plans"],e.n+" adicionado.");renderTreino();},
   async pkcustom(){const n=$("#pk-custom").value.trim(),pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!n||!pl){toast("Escreva o nome do exercício.");return;}
     S.tr.pick=false;S.tr.built=false;S.sigs.treino="";
+    if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;await mut(S.sb.from("plan_exercises").update({ex_key:null,ex_name:n}).eq("id",id),["plans"],"Trocado por "+n+".");S.sigs.treino="";renderTreino();return;}
     await mut(S.sb.from("plan_exercises").insert({plan_id:pl.id,ex_key:null,ex_name:n,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:3,reps:12,rest_s:60}),["plans"],n+" adicionado.");renderTreino();},
   async exdel(b){await mut(S.sb.from("plan_exercises").delete().eq("id",b.dataset.id),["plans"]);},
   async exup(b){await moveEx(b.dataset.id,-1);},
@@ -1225,7 +1232,7 @@ Object.assign(ACT,{
   async delplan(b){if(S.confirmDel!==b.dataset.id){armConfirm(b.dataset.id);return;}S.confirmDel=null;S.tr.plan=null;S.tr.edit=false;S.sigs.treino="";
     await mut(S.sb.from("workout_plans").delete().eq("id",b.dataset.id),["plans","wsched"],"Treino apagado.");},
   async addset(b){
-    const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>x.id===b.dataset.id);if(!ex)return;
+    const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
     const kgv=parseFloat(String($("#kg-"+ex.id).value).replace(",",".")),reps=parseInt($("#rp-"+ex.id).value,10);
     if(!(reps>0)){toast("Informe as repetições.");return;}
     const kg=isFinite(kgv)&&kgv>=0?kgv:0,no=S.sets.filter(s=>s.person===S.sel&&s.date===todayStr()&&skey(s)===skey(ex)).length+1;
@@ -1247,7 +1254,7 @@ Object.assign(ACT,{
 });
 async function moveEx(id,dir){
   const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!pl)return;
-  const i=pl.exs.findIndex(x=>x.id===id),j=i+dir;if(i<0||j<0||j>=pl.exs.length)return;
+  const i=pl.exs.findIndex(x=>String(x.id)===String(id)),j=i+dir;if(i<0||j<0||j>=pl.exs.length)return;
   const a=pl.exs[i],b=pl.exs[j];let pa=a.pos||i+1,pb=b.pos||j+1;if(pa===pb)pb=pa+dir;
   try{await q(S.sb.from("plan_exercises").update({position:pb}).eq("id",a.id));await q(S.sb.from("plan_exercises").update({position:pa}).eq("id",b.id));}catch(e){console.error(e);toast("Não consegui mudar a ordem.");return;}
   await load("plans");
@@ -1351,11 +1358,14 @@ function trSession(pl){
   let h="";
   if(edit)h+=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="tredit">← Voltar</button><span class="muted small">Editando</span></div>
     <div class="card"><label class="label" for="plname">Nome do treino</label><input type="text" id="plname" value="${esc(pl.name)}" data-chg="plname" data-id="${esc(pl.id)}"><div><button class="btn ghost sm" type="button" data-act="delplan" data-id="${esc(pl.id)}">${S.confirmDel===pl.id?"Confirmar: apagar este treino":"Apagar treino"}</button></div></div>`;
-  else h+=`<div class="card" style="position:sticky;top:0;z-index:5"><div class="row spread"><div><div class="muted small">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar treino</button></div></div></div>`;
+  else h+=`<div class="card" style="position:sticky;top:var(--abh,0px);z-index:5"><div class="row spread"><div><div class="muted small">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar treino</button></div></div></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios.</p></div>`;
   pl.exs.forEach((ex,i)=>{
     const ts=S.sets.filter(s=>s.person===p&&s.date===today&&skey(s)===skey(ex)).sort((a,b)=>a.no-b.no),meta=exByKey(ex.key),lt=lastTime(p,ex.key,ex.name,today),fin=ts.length>=ex.sets;
-    h+=`<article class="ex${fin&&!edit?" fin":""}"><div class="row spread" style="flex-wrap:nowrap;align-items:flex-start"><h3>${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}</div>${exImg(ex.key)}`;
+    const open=!edit&&String(S.tr.open)===String(ex.id);
+    h+=`<article class="ex${fin&&!edit?" fin":""}"><div class="row spread" style="flex-wrap:nowrap;align-items:flex-start"><h3 class="grow">${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}${edit?"":`<button class="x" type="button" data-act="exmenu" data-id="${esc(ex.id)}" aria-expanded="${open}" aria-label="Opções de ${esc(ex.name)}" style="font-size:22px">${open?"✕":"⋯"}</button>`}</div>`;
+    if(open)h+=exLiveEdit(pl,ex,i,ts.length);
+    h+=exImg(ex.key);
     if(edit){
       const lb=t=>`<label class="grow" style="font-size:13px;color:var(--ink2)">${t[0]}<input type="number" inputmode="numeric" min="${t[3]}" max="${t[4]}"${t[5]?` step="${t[5]}"`:""} value="${ex[t[1]]}" data-chg="exedit" data-f="${t[2]}" data-id="${esc(ex.id)}"></label>`;
       h+=`<div class="row" style="gap:8px">${lb(["Séries","sets","sets",1,20])}${lb(["Repetições","reps","reps",1,99])}${lb(["Descanso (s)","rest","rest_s",0,600,5])}</div>
@@ -1365,14 +1375,51 @@ function trSession(pl){
       const kgv=S.draft["kg-"+ex.id]!=null?S.draft["kg-"+ex.id]:(last?String(last.kg).replace(".",","):""),rpv=S.draft["rp-"+ex.id]!=null?S.draft["rp-"+ex.id]:(last?last.reps:ex.reps);
       h+=`<p class="muted small tnum">Meta: ${ex.sets} × ${ex.reps} · descanso ${ex.rest} s</p>`;
       if(lt)h+=`<p class="muted small tnum">Última vez (${fmtDM(lt.date)}): ${lt.sets.map(s=>kgTxt(s.kg)+" kg × "+s.reps).join(" · ")}</p>`;
-      if(ts.length)h+=`<div>${ts.map(s=>`<div class="hset"><span class="setc tnum">${s.no}</span><span class="grow tnum"><b>${kgTxt(s.kg)} kg × ${s.reps}</b></span><button class="x" type="button" data-act="delset" data-id="${esc(s.id)}" aria-label="Apagar série ${s.no}">×</button></div>`).join("")}</div>`;
+      if(ts.length)h+=`<div>${ts.map(s=>String(S.tr.eset)===String(s.id)?`<div class="hset" style="flex-wrap:wrap;align-items:flex-end"><span class="setc tnum">${s.no}</span><label class="grow" style="font-size:13px;color:var(--ink2);flex:1 1 90px">Peso (kg)<input type="text" inputmode="decimal" id="es-kg" value="${esc(String(s.kg).replace(".",","))}"></label><label class="grow" style="font-size:13px;color:var(--ink2);flex:1 1 90px">Repetições<input type="number" inputmode="numeric" id="es-rp" value="${esc(s.reps)}"></label><div class="row" style="gap:6px"><button class="btn sm" type="button" data-act="setsave" data-id="${esc(s.id)}">Salvar</button><button class="btn ghost sm" type="button" data-act="setcancel">Cancelar</button></div></div>`
+        :`<div class="hset"><span class="setc tnum">${s.no}</span><button type="button" class="grow tnum" data-act="seted" data-id="${esc(s.id)}" style="background:transparent;border:0;text-align:left;padding:0;min-height:44px" aria-label="Corrigir série ${s.no}: ${kgTxt(s.kg)} kg, ${s.reps} repetições"><b>${kgTxt(s.kg)} kg × ${s.reps}</b> <span class="muted small">editar</span></button><button class="x" type="button" data-act="delset" data-id="${esc(s.id)}" aria-label="Apagar série ${s.no}">${S.confirmDel==="set"+s.id?"Apagar?":"×"}</button></div>`).join("")}</div>`;
       h+=`<div class="row" style="align-items:flex-end;gap:8px"><label class="grow" style="font-size:13px;color:var(--ink2)">Peso (kg)<input type="text" inputmode="decimal" id="kg-${esc(ex.id)}" value="${esc(kgv)}" placeholder="0"></label><label class="grow" style="font-size:13px;color:var(--ink2)">Repetições<input type="number" inputmode="numeric" id="rp-${esc(ex.id)}" value="${esc(rpv)}"></label><button class="btn" type="button" data-act="addset" data-id="${esc(ex.id)}">Série ${ts.length+1}</button></div>`;
     }
     h+=`</article>`;
   });
   if(edit)h+=`<div><button class="btn" type="button" data-act="addex">Adicionar exercício</button></div>`;
+  else h+=`<button class="btn ghost bigbtn" type="button" data-act="addex">+ Adicionar exercício</button><p class="muted small">No menu ⋯ de cada exercício você muda séries, repetições e descanso, troca, reordena ou remove. As mudanças ficam salvas no treino para as próximas vezes.</p>`;
   return h;
 }
+/* painel de edição de um exercício durante o treino (estilo Gym Day) */
+function exLiveEdit(pl,ex,i,done){
+  const st=(lab,f,v,unit)=>`<div class="stepper"><span class="muted small">${lab}</span><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" type="button" data-act="exstep" data-id="${esc(ex.id)}" data-f="${f}" data-d="-1" aria-label="Diminuir ${lab.toLowerCase()}">−</button><b class="tnum" style="min-width:42px;text-align:center">${v}${unit||""}</b><button class="btn ghost sm" type="button" data-act="exstep" data-id="${esc(ex.id)}" data-f="${f}" data-d="1" aria-label="Aumentar ${lab.toLowerCase()}">+</button></div></div>`;
+  const rm=S.confirmDel==="rm"+ex.id;
+  return `<div class="exedit">
+    <div class="steppers">${st("Séries","sets",ex.sets)}${st("Repetições","reps",ex.reps)}${st("Descanso","rest_s",ex.rest," s")}</div>
+    <div class="row" style="gap:8px">
+      <button class="btn ghost sm" type="button" data-act="exswap" data-id="${esc(ex.id)}">⇄ Trocar</button>
+      <button class="btn ghost sm" type="button" data-act="exup" data-id="${esc(ex.id)}"${i===0?" disabled":""} aria-label="Subir ${esc(ex.name)}">↑</button>
+      <button class="btn ghost sm" type="button" data-act="exdown" data-id="${esc(ex.id)}"${i===pl.exs.length-1?" disabled":""} aria-label="Descer ${esc(ex.name)}">↓</button>
+      <button class="btn ghost sm" type="button" data-act="exrm" data-id="${esc(ex.id)}" style="${rm?"border-color:var(--bad);color:var(--bad)":""}">${rm?"Confirmar remoção":"Remover"}</button>
+    </div>
+    ${rm&&done?`<p class="small late">As ${done} série${done===1?"":"s"} já feita${done===1?"":"s"} hoje continua${done===1?"":"m"} no histórico.</p>`:""}
+  </div>`;
+}
+const EXLIM={sets:[1,20,1],reps:[1,99,1],rest_s:[0,600,15]};
+/* redesenha o treino mesmo se o cursor estiver num campo (ex.: depois de salvar a correção de uma série) */
+function trRefresh(){const a=document.activeElement;if(a&&a!==document.body&&$("#treino-body").contains(a))a.blur();S.sigs.treino="";renderTreino();}
+Object.assign(ACT,{
+  exmenu(b){S.tr.open=String(S.tr.open)===b.dataset.id?null:b.dataset.id;S.tr.eset=null;trRefresh();},
+  async exstep(b){const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
+    const f=b.dataset.f,[mn,mx,step]=EXLIM[f],cur=f==="rest_s"?ex.rest:ex[f],n=Math.max(mn,Math.min(mx,cur+step*(+b.dataset.d)));if(n===cur)return;
+    if(f==="rest_s")ex.rest=n;else ex[f]=n;S.sigs.treino="";renderTreino();
+    await mut(S.sb.from("plan_exercises").update({[f]:n}).eq("id",ex.id),["plans"]);S.sigs.treino="";renderTreino();},
+  exswap(b){S.tr.swap=b.dataset.id;S.tr.pick=true;S.tr.built=false;S.tr.q="";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
+  exrm(b){const id=b.dataset.id;if(S.confirmDel!=="rm"+id){armConfirm("rm"+id);S.sigs.treino="";return;}S.confirmDel=null;S.tr.open=null;
+    mut(S.sb.from("plan_exercises").delete().eq("id",id),["plans"],"Exercício removido do treino.").then(()=>{S.sigs.treino="";renderTreino();});},
+  seted(b){S.tr.eset=b.dataset.id;S.sigs.treino="";renderTreino();const k=$("#es-kg");if(k){k.focus();k.select();}},
+  setcancel(){S.tr.eset=null;trRefresh();},
+  async setsave(b){const kgv=parseFloat(String($("#es-kg").value).replace(",",".")),reps=parseInt($("#es-rp").value,10);
+    if(!(reps>0)){toast("Informe as repetições.");return;}const kg=isFinite(kgv)&&kgv>=0?kgv:0;
+    if(await mut(S.sb.from("workout_sets").update({kg,reps}).eq("id",b.dataset.id),["sets"],"Série corrigida.")){S.tr.eset=null;trRefresh();}},
+  delset(b){const id=b.dataset.id;if(S.confirmDel!=="set"+id){armConfirm("set"+id);S.sigs.treino="";return;}S.confirmDel=null;
+    mut(S.sb.from("workout_sets").delete().eq("id",id),["sets"],"Série apagada.").then(()=>{S.sigs.treino="";renderTreino();});}
+});
 /* ----- detalhe do exercício ----- */
 function exvHTML(){
   const x=S.exv,p=S.sel,rows=mySets().filter(s=>skey(s)===x.k),meta=x.key&&exByKey(x.key);
@@ -1491,7 +1538,7 @@ Object.assign(ACT,{
     if(act){const ok=await mut(S.sb.from("workout_sessions").update({ended_at:new Date().toISOString()}).eq("id",act.id),["sessions"],"Treino finalizado. Bom trabalho!");if(!ok)return;}
     endRest(false);S.tr.plan=null;S.tr.mode="view";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   async addset(b){
-    const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>x.id===b.dataset.id);if(!ex)return;
+    const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
     const kgv=parseFloat(String($("#kg-"+ex.id).value).replace(",",".")),reps=parseInt($("#rp-"+ex.id).value,10);
     if(!(reps>0)){toast("Informe as repetições.");return;}
     const kg=isFinite(kgv)&&kgv>=0?kgv:0,no=S.sets.filter(s=>s.person===S.sel&&s.date===todayStr()&&skey(s)===skey(ex)).length+1;
@@ -2217,6 +2264,8 @@ $("#sf-cat").innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join("");
 function fillPick(){const sig=allRecipes().map(r=>r.id).join("|");if(S.pickSig===sig)return;S.pickSig=sig;const cur=$("#lf-pick").value;$("#lf-pick").innerHTML=`<option value="">Escolher uma receita…</option>`+allRecipes().map(r=>`<option value="${esc(r.id)}">${esc(r.name)} (${r.kcal} kcal)</option>`).join("");$("#lf-pick").value=cur;}
 
 window.addEventListener("scroll",()=>{const a=document.querySelector(".appbar");if(a)a.classList.toggle("scrolled",window.scrollY>4);},{passive:true});
+/* altura do cabeçalho fixo, para o que gruda logo abaixo dele (cronômetro do treino) */
+{const ab=document.querySelector(".appbar");if(ab&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--abh",ab.offsetHeight+"px")).observe(ab);}
 async function start(){
   if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
   const C=window.APP_CONFIG||{};
