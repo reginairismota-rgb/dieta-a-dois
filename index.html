@@ -538,8 +538,9 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
   <section class="tab" id="tab-forc" aria-label="Orçamento">
     <div class="card fin-need" hidden></div>
     <div class="hero" id="fo-top"></div>
-    <div class="card"><div class="row spread"><h2>Categorias do casal</h2></div>
-      <p class="muted small">Limite mensal de cada categoria para os gastos do casal. Deixe vazio para não ter limite.</p>
+    <div class="card" id="fo-fix"></div>
+    <div class="card"><div class="row spread"><h2>Gastos por categoria</h2></div>
+      <p class="muted small">Gastos do casal e os só seus, incluindo as contas fixas do mês. Defina um limite mensal se quiser; deixe vazio para não ter limite.</p>
       <div id="fo-cats" class="macros"></div>
       <form class="f" id="fcf"><label>Nova categoria<input type="text" id="fcf-name" placeholder="Ex.: Pets" autocomplete="off" required></label><button class="btn ghost" type="submit">Adicionar</button></form>
     </div>
@@ -1926,7 +1927,7 @@ async function finLoad(){
     F.cats=cats.map(r=>({id:r.id,name:r.name,pos:r.position,limit:r.monthly_limit==null?null:Number(r.monthly_limit)}));
     F.exp=exp.map(r=>({id:r.id,date:r.date,desc:r.description,amount:Number(r.amount),cat:r.category_id,paid_by:r.paid_by,scope:r.scope,share_a:r.share_a==null?null:Number(r.share_a),bill:r.bill_id}));
     F.setl=setl.map(r=>({id:r.id,date:r.date,from:r.from_person,to:r.to_person,amount:Number(r.amount),note:r.note||""}));
-    F.bills=bills.map(r=>({id:r.id,name:r.name,amount:Number(r.amount),day:r.due_day,cat:r.category_id,scope:r.scope,remind:r.remind_days,active:r.active}));
+    F.bills=bills.map(r=>({id:r.id,name:r.name,amount:Number(r.amount),day:r.due_day,cat:r.category_id,scope:r.scope,remind:r.remind_days,active:r.active,from:String(r.created_at||"2000-01").slice(0,7)}));
     F.pays=pays.map(r=>({id:r.id,bill:r.bill_id,month:r.month,exp:r.expense_id}));
     F.goals=goals.map(r=>({id:r.id,name:r.name,target:Number(r.target),deadline:r.deadline,archived:r.archived}));
     F.moves=moves.map(r=>({id:r.id,goal:r.goal_id,person:r.person,date:r.date,amount:Number(r.amount)}));
@@ -1948,11 +1949,17 @@ function balanceA(){
   return Math.round(n*100)/100;
 }
 function debt(){const n=balanceA();if(Math.abs(n)<0.01)return null;return n>0?{from:"b",to:"a",amount:n}:{from:"a",to:"b",amount:-n};}
+/* contas fixas que valem no mês m (cadastradas até aquele mês) */
+function monthBills(m){return visBills().filter(b=>b.from<=m);}
 function monthSummary(m){
   const me=S.sel,ex=visExp().filter(e=>e.date.slice(0,7)===m);
   const casal=ex.filter(e=>e.scope==="casal"),mine=ex.filter(e=>e.scope===me);
   const casalTot=sum(casal),myPart=sum(casal.map(e=>e.amount*shareOf(e,me))),mineTot=sum(mine),inc=incomeOf(me);
-  return{ex,casal,mine,casalTot,myPart,mineTot,inc,incAll:incomeOf("a")+incomeOf("b"),myLeft:inc-myPart-mineTot};
+  /* contas fixas ainda não pagas entram como previstas; as pagas já viraram gasto lançado */
+  const fix=monthBills(m).filter(b=>!billPay(b,m)),fixCasal=fix.filter(b=>b.scope==="casal"),fixMine=fix.filter(b=>b.scope===me);
+  const fixCasalTot=sum(fixCasal),fixMyPart=fixCasalTot*(me==="a"?propShareA():1-propShareA()),fixMineTot=sum(fixMine);
+  const myTot=myPart+fixMyPart+mineTot+fixMineTot;
+  return{ex,casal,mine,casalTot,myPart,mineTot,inc,incAll:incomeOf("a")+incomeOf("b"),fix,fixCasalTot,fixMyPart,fixMineTot,myTot,myLeft:inc-myTot};
 }
 function varTxt(cur,prev){if(!prev)return "";const v=Math.round((cur-prev)/prev*100);if(!v)return `<span class="muted small">igual ao mês anterior</span>`;return `<span class="small ${v>0?"late":"good"}" title="Mês anterior: ${esc(brl(prev))}">${v>0?"▲":"▼"} ${Math.abs(v)}% vs mês anterior</span>`;}
 function visBills(){return S.fin.bills.filter(b=>b.active&&(b.scope==="casal"||b.scope===S.sel));}
@@ -2008,14 +2015,21 @@ function renderFin(){
   const left=sm.myLeft;
   setHTML($("#fo-top"),"fotop",monthNav()+`<div class="tiles">
     <div class="tile"><span class="muted small">Sua renda</span><b class="tnum">${brl(sm.inc)}</b></div>
-    <div class="tile hl"><span class="muted small">Sua sobra</span><b class="tnum ${left<0?"late":""}">${brl(left)}</b>${sm.inc?`<span class="muted small">${Math.round((sm.myPart+sm.mineTot)/sm.inc*100)}% comprometido</span>`:""}</div>
-    <div class="tile"><span class="muted small">Sua parte no casal</span><b class="tnum">${brl(sm.myPart)}</b></div>
-    <div class="tile"><span class="muted small">Gastos só seus</span><b class="tnum">${brl(sm.mineTot)}</b></div></div>
-    <p class="muted small">Renda do casal ${brl(sm.incAll)} · gastos do casal ${brl(sm.casalTot)} · sobra do casal ${brl(sm.incAll-sm.casalTot)} (sem contar os gastos só de cada um).</p>`);
-  const spent={};sm.casal.forEach(e=>{spent[e.cat||0]=(spent[e.cat||0]||0)+e.amount;});
-  const pspent={};prev.casal.forEach(e=>{pspent[e.cat||0]=(pspent[e.cat||0]||0)+e.amount;});
+    <div class="tile hl"><span class="muted small">Sua sobra</span><b class="tnum ${left<0?"late":""}">${brl(left)}</b>${sm.inc?`<span class="muted small">${Math.round(sm.myTot/sm.inc*100)}% comprometido</span>`:""}</div>
+    <div class="tile"><span class="muted small">Sua parte no casal</span><b class="tnum">${brl(sm.myPart+sm.fixMyPart)}</b>${sm.fixMyPart>0.004?`<span class="muted small">inclui ${brl(sm.fixMyPart)} de contas a pagar</span>`:""}</div>
+    <div class="tile"><span class="muted small">Gastos só seus</span><b class="tnum">${brl(sm.mineTot+sm.fixMineTot)}</b>${sm.fixMineTot>0.004?`<span class="muted small">inclui ${brl(sm.fixMineTot)} de contas a pagar</span>`:""}</div></div>
+    <p class="muted small">Renda do casal ${brl(sm.incAll)} · gastos do casal ${brl(sm.casalTot+sm.fixCasalTot)} · sobra do casal ${brl(sm.incAll-sm.casalTot-sm.fixCasalTot)} (sem contar os gastos só de cada um). As contas fixas ainda não pagas já entram nas contas como previstas.</p>`);
+  const fixAll=monthBills(m).slice().sort((a,b)=>a.day-b.day);
+  const fixRow=b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp),v=pe?pe.amount:b.amount,part=b.scope==="casal"?(pe?v*shareOf(pe,me):v*(me==="a"?propShareA():1-propShareA())):v;
+    return `<li><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(b.name)} ${b.scope==="casal"?"":'<span class="badge">só seu</span>'}</b><span class="muted small">dia ${b.day} · ${esc(catName(b.cat))} · <span class="${pay?"good":"late"}">${pay?"paga":"a pagar"}</span>${b.scope==="casal"?" · sua parte "+brl(part):""}</span></span><span class="tnum" style="white-space:nowrap">${brl(v)}</span></li>`;};
+  const fixTot=sum(fixAll.map(b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp);return pe?pe.amount:b.amount;}));
+  setHTML($("#fo-fix"),"fofix",`<div class="row spread"><h2>Gastos fixos do mês</h2><span class="tnum"><b>${brl(fixTot)}</b></span></div>`+(fixAll.length?`<ul class="clean">${fixAll.map(fixRow).join("")}</ul><p class="muted small">Do casal e os só seus. Cadastre ou marque como paga na aba Contas.</p>`:`<p class="empty">Nenhuma conta fixa. Cadastre aluguel, luz, internet etc. na aba Contas.</p><div><button class="btn ghost sm" type="button" data-act="tab" data-tab="fcontas">Ir para Contas</button></div>`));
+  const spent={},pend={},pspent={};
+  sm.ex.forEach(e=>{spent[e.cat||0]=(spent[e.cat||0]||0)+e.amount;});
+  sm.fix.forEach(b=>{if(b.scope!=="casal"&&b.scope!==me)return;spent[b.cat||0]=(spent[b.cat||0]||0)+b.amount;pend[b.cat||0]=(pend[b.cat||0]||0)+b.amount;});
+  prev.ex.forEach(e=>{pspent[e.cat||0]=(pspent[e.cat||0]||0)+e.amount;});prev.fix.forEach(b=>{pspent[b.cat||0]=(pspent[b.cat||0]||0)+b.amount;});
   const catRow=c=>{const v=spent[c.id]||0,lim=c.limit,over=lim&&v>lim;
-    return `<div class="macro"><div class="row" style="gap:8px"><span class="grow"><b>${esc(c.name)}</b> <span class="tnum">${brl(v)}</span>${lim?`<span class="muted small"> de ${brl(lim)}</span>`:""}</span>
+    return `<div class="macro"><div class="row" style="gap:8px"><span class="grow"><b>${esc(c.name)}</b> <span class="tnum">${brl(v)}</span>${lim?`<span class="muted small"> de ${brl(lim)}</span>`:""}${pend[c.id]?`<span class="muted small"> · ${brl(pend[c.id])} a pagar</span>`:""}</span>
       <input type="text" inputmode="decimal" style="width:110px;min-height:36px;padding:6px 10px;font-size:14px" placeholder="Limite" value="${lim?esc(String(lim).replace(".",",")):""}" data-chg="flimit" data-id="${c.id}" aria-label="Limite de ${esc(c.name)}">
       <button class="x" type="button" data-act="fdelcat" data-id="${c.id}" aria-label="Apagar categoria ${esc(c.name)}">${S.confirmDel==="c"+c.id?"Apagar?":"×"}</button></div>
       <div class="bar${over?" over":""}"><span style="width:${lim?Math.min(100,v/lim*100).toFixed(0):0}%"></span></div>
