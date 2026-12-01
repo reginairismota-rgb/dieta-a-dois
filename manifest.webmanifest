@@ -1,6 +1,6 @@
 {
-  "name": "Dieta a Dois",
-  "short_name": "Dieta a Dois",
+  "name": "A Dois",
+  "short_name": "A Dois",
   "description": "Peso, refeições, receitas e lista de compras do casal.",
   "start_url": "./",
   "scope": "./",

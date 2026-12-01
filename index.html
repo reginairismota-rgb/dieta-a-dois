@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#09090B">
-<title>Dieta a Dois</title>
+<title>A Dois</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -288,16 +288,16 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
 </head>
 <body class="pa">
 
-<div id="boot" class="center"><h1>Dieta a <span class="acc">Dois</span></h1><p class="muted">Carregando…</p></div>
+<div id="boot" class="center"><h1>A <span class="acc">Dois</span></h1><p class="muted">Carregando…</p></div>
 
 <div id="need" class="center" hidden>
-  <h1>Dieta a <span class="acc">Dois</span></h1>
+  <h1>A <span class="acc">Dois</span></h1>
   <div class="card"><h2>Falta a configuração</h2>
   <p>O arquivo <b>config.js</b> ainda não tem o endereço e a chave do seu Supabase. Siga a etapa de configuração do guia de instalação e depois recarregue esta página.</p></div>
 </div>
 
 <div id="auth" class="center" hidden>
-  <h1>Dieta a <span class="acc">Dois</span></h1>
+  <h1>A <span class="acc">Dois</span></h1>
   <div class="card">
     <h2>Entrar</h2>
     <form class="f" id="loginf">
@@ -319,7 +319,7 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
 <div class="page">
   <div class="appbar">
     <header class="top">
-      <h1>Dieta a <span class="acc">Dois</span></h1>
+      <h1>A <span class="acc">Dois</span></h1>
       <div class="who" id="who"></div>
     </header>
     <nav class="subtabs" id="subnav" aria-label="Seções" hidden></nav>
@@ -1053,7 +1053,7 @@ const ACT={
   delmeal(b){const row=b.closest(".mrow");if(row.dataset.id)S.delIds.push(row.dataset.id);row.remove();S.dirtyMeals=true;},
   async copytopic(){const t=S.people[S.sel].topic;if(!t)return;try{await navigator.clipboard.writeText(t);toast("Código copiado.");}catch(e){toast("Toque e segure no código para copiar.");}},
   async testnotif(){const t=S.people[S.sel].topic;if(!t){toast("Sem código de aviso.");return;}
-    try{await fetch("https://ntfy.sh/"+encodeURIComponent(t)+"?title="+encodeURIComponent("Dieta a Dois")+"&tags=white_check_mark",{method:"POST",mode:"no-cors",body:"Teste: se você viu isto, os avisos estão funcionando."});toast("Teste enviado. Olhe as notificações do celular.");}catch(e){toast("Sem conexão para enviar o teste.");}},
+    try{await fetch("https://ntfy.sh/"+encodeURIComponent(t)+"?title="+encodeURIComponent("A Dois")+"&tags=white_check_mark",{method:"POST",mode:"no-cors",body:"Teste: se você viu isto, os avisos estão funcionando."});toast("Teste enviado. Olhe as notificações do celular.");}catch(e){toast("Sem conexão para enviar o teste.");}},
   async install(){if(!S.installEvt)return;S.installEvt.prompt();try{await S.installEvt.userChoice;}catch(e){}S.installEvt=null;renderAjustes();},
   async logout(){try{await S.sb.auth.signOut();}catch(e){}S.me=null;try{localStorage.removeItem("dad-me");}catch(e){}showAuth();}
 };
@@ -2273,7 +2273,7 @@ async function start(){
   if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
   const C=window.APP_CONFIG||{};
   if(!C.SUPABASE_URL||!C.SUPABASE_ANON_KEY||/COLE|xxxx/i.test(C.SUPABASE_URL+C.SUPABASE_ANON_KEY)){show("need");return;}
-  if(!window.supabase){$("#boot").innerHTML="<h1>Dieta a <span class='acc'>Dois</span></h1><p class='muted'>Sem internet para carregar o app. Conecte e abra de novo.</p>";return;}
+  if(!window.supabase){$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>Sem internet para carregar o app. Conecte e abra de novo.</p>";return;}
   S.sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
   const {data}=await S.sb.auth.getSession();
   if(!data.session){showAuth();return;}
