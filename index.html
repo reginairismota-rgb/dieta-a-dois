@@ -256,6 +256,14 @@ h2{font-size:18px}
 .plancard::after{content:"";position:absolute;right:-18px;top:-18px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.08)}
 .plancard b{font-family:var(--font-display);font-size:19px;line-height:1.15;position:relative;z-index:1;overflow-wrap:anywhere}
 .plancard span{position:relative;z-index:1;font-size:13px;opacity:.9}
+.pcwrap{position:relative;min-width:0}
+.pcwrap .plancard{width:100%;height:100%}
+.kebab{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.35);color:#fff;fill:currentColor;cursor:pointer}
+.kebab:active,.kebab[aria-expanded="true"]{background:rgba(0,0,0,.6)}
+.pcmenu{position:absolute;top:48px;right:8px;z-index:3;min-width:170px;display:flex;flex-direction:column;padding:6px;border-radius:14px;background:#1c1c20;border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.pcmenu button{border:0;background:none;color:inherit;text-align:left;padding:12px 12px;border-radius:10px;font:inherit;font-size:15px;cursor:pointer}
+.pcmenu button:active{background:rgba(255,255,255,.08)}
+.pcmenu .danger{color:#ff6b6b}
 .plancard .dia{align-self:flex-start;background:rgba(0,0,0,.45);border-radius:99px;padding:2px 10px;font-weight:600;margin-bottom:6px}
 .exrow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid #24242a;border-radius:14px;padding:10px}
 .exrow img,.exrow .ph{width:60px;height:60px;border-radius:10px;object-fit:cover;background:#fff;flex:none}
@@ -1226,7 +1234,9 @@ Object.assign(ACT,{
   async exdel(b){await mut(S.sb.from("plan_exercises").delete().eq("id",b.dataset.id),["plans"]);},
   async exup(b){await moveEx(b.dataset.id,-1);},
   async exdown(b){await moveEx(b.dataset.id,1);},
-  async delplan(b){if(S.confirmDel!==b.dataset.id){armConfirm(b.dataset.id);return;}S.confirmDel=null;S.tr.plan=null;S.tr.edit=false;S.sigs.treino="";
+  plmenu(b){const id=b.dataset.id;S.tr.menu=S.tr.menu===id?null:id;S.confirmDel=null;S.sigs.treino="";renderTreino();},
+  pledit(b){S.tr.menu=null;S.tr.plan=b.dataset.id;S.tr.edit=true;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
+  async delplan(b){if(S.confirmDel!==b.dataset.id){armConfirm(b.dataset.id);return;}S.confirmDel=null;S.tr.menu=null;S.tr.plan=null;S.tr.edit=false;S.sigs.treino="";
     await mut(S.sb.from("workout_plans").delete().eq("id",b.dataset.id),["plans","wsched"],"Treino apagado.");},
   async addset(b){
     const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
@@ -1334,7 +1344,10 @@ function trList(){
   h+=`<div class="sec"><h2>Meus treinos</h2><span class="muted small">${plans.length}</span></div>`;
   if(plans.length)h+=`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">`+plans.map((pl,i)=>{
     const first=pl.exs[0],col=MCOL[grpOfKey(first&&first.key)]||"#555",ld=mine.filter(s=>s.plan===pl.id).reduce((m,s)=>s.date>m?s.date:m,"");
-    return `<button type="button" class="plancard" data-act="openplan" data-id="${esc(pl.id)}" style="--pc:${col}"><span class="dia">Dia ${i+1}</span><b>${esc(pl.name)}</b><span>${pl.exs.length} exercício${pl.exs.length===1?"":"s"}</span><span>${ld?"Último: "+fmtDM(ld):"Ainda não feito"}</span></button>`;}).join("")+`</div>`;
+    const open=S.tr.menu===pl.id,cf=S.confirmDel===pl.id;
+    return `<div class="pcwrap" data-pc="${esc(pl.id)}"><button type="button" class="plancard" data-act="openplan" data-id="${esc(pl.id)}" style="--pc:${col}"><span class="dia">Dia ${i+1}</span><b>${esc(pl.name)}</b><span>${pl.exs.length} exercício${pl.exs.length===1?"":"s"}</span><span>${ld?"Último: "+fmtDM(ld):"Ainda não feito"}</span></button>
+      <button type="button" class="kebab" data-act="plmenu" data-id="${esc(pl.id)}" aria-label="Opções do treino ${esc(pl.name)}" aria-expanded="${open}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+      ${open?`<div class="pcmenu" role="menu"><button type="button" role="menuitem" data-act="pledit" data-id="${esc(pl.id)}">Editar treino</button><button type="button" role="menuitem" class="danger" data-act="delplan" data-id="${esc(pl.id)}">${cf?"Toque de novo para excluir":"Excluir treino"}</button></div>`:""}</div>`;}).join("")+`</div>`;
   else h+=`<div class="card"><p class="empty">Nenhum treino ainda. Crie o primeiro abaixo (ex.: Treino A, pernas) ou importe um arquivo CSV.</p></div>`;
   h+=`<div class="card"><form class="f" id="np-form"><label style="flex-basis:100%">Novo treino<input type="text" id="np-name" placeholder="Ex.: Treino A, pernas e glúteos" autocomplete="off" required></label><button class="btn" type="submit">Criar treino</button></form>
     <div class="row" style="margin-top:12px"><label class="btn ghost sm">Importar CSV<input type="file" class="csvin" data-auto="plano" multiple hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="treino">Baixar modelo</button>${plans.length?`<button class="btn ghost sm" type="button" data-act="bkcsv" data-k="fichas">Exportar</button>`:""}</div>
@@ -1991,6 +2004,7 @@ document.addEventListener("change",e=>{if(e.target.closest("#cf")){calcSave({age
 const RMAC={"brownie-aveia":[14,5],"bolo-caneca-cacau":[20,11],"mousse-mamao-cacau":[22,4],"arroz-doce":[34,5],"maca-assada":[29,3],"bolo-laranja":[21,4],"pizza-pao":[33,11],"pizza-frigideira":[48,17],"hamburguer-caseiro":[28,15],"escondidinho":[40,20],"panqueca-frango":[22,20],"nuggets-assados":[14,16],"yakisoba":[55,15],"tapioca-frango":[34,10]};
 function allRecipes(){return RECIPES.map(r=>({...r,carb:(RMAC[r.id]||[0,0])[0],fat:(RMAC[r.id]||[0,0])[1]})).concat(S.custom||[]);}
 
+document.addEventListener("click",e=>{if(S.tr.menu){const w=e.target.closest(".pcwrap");if(!w||w.dataset.pc!==S.tr.menu){S.tr.menu=null;S.confirmDel=null;S.sigs.treino="";renderTreino();}}},true);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const f=ACT[b.dataset.act];if(f)f(b);});
 document.addEventListener("change",async e=>{const c=e.target.closest("[data-shop]");if(!c)return;
   const on=c.checked;await mut(S.sb.from("shopping").update({bought:on,bought_by:on?S.me:null,bought_at:on?new Date().toISOString():null}).eq("id",c.dataset.shop),["shopping"]);});
