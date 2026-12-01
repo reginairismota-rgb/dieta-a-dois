@@ -518,6 +518,7 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
         <label>Data<input type="date" id="ff-date" required></label>
         <label style="flex-basis:100%">Descrição<input type="text" id="ff-desc" placeholder="Ex.: mercado da semana" autocomplete="off" required></label>
         <label>Categoria<select id="ff-cat"></select></label>
+        <div class="row newcat" id="ff-nc" hidden style="flex-basis:100%;gap:8px;flex-wrap:nowrap"><input type="text" id="ff-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria" style="flex:1 1 auto"><button class="btn sm" type="button" data-act="fnewcat" data-f="ff">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="ff" aria-label="Cancelar nova categoria">×</button></div>
         <label>De quem é<select id="ff-scope"><option value="casal">Do casal</option><option value="me">Só meu</option></select></label>
         <label id="ff-paid-l">Quem pagou<select id="ff-paid"></select></label>
         <details id="ff-split" style="flex-basis:100%"><summary>Divisão deste gasto</summary>
@@ -564,6 +565,7 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
         <label>Valor (R$)<input type="text" id="fbf-amt" inputmode="decimal" placeholder="Ex.: 1.500,00" autocomplete="off" required></label>
         <label>Vence no dia<input type="number" id="fbf-day" inputmode="numeric" min="1" max="31" required></label>
         <label>Categoria<select id="fbf-cat"></select></label>
+        <div class="row newcat" id="fbf-nc" hidden style="flex-basis:100%;gap:8px;flex-wrap:nowrap"><input type="text" id="fbf-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria" style="flex:1 1 auto"><button class="btn sm" type="button" data-act="fnewcat" data-f="fbf">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="fbf" aria-label="Cancelar nova categoria">×</button></div>
         <label>De quem é<select id="fbf-scope"><option value="casal">Do casal</option><option value="me">Só minha</option></select></label>
         <label>Avisar antes<select id="fbf-rem"><option value="1">1 dia</option><option value="3" selected>3 dias</option><option value="5">5 dias</option><option value="7">7 dias</option><option value="0">Só no dia</option></select></label>
         <button class="btn" type="submit">Salvar conta</button>
@@ -1979,7 +1981,7 @@ function renderFin(){
   if(!F.ok)return;
   const me=S.sel,m=F.month,sm=monthSummary(m),prev=monthSummary(monthAdd(m,-1));
   const catOpts=[["","Sem categoria"]].concat(F.cats.map(c=>[c.id,c.name]));
-  fillSelect($("#ff-cat"),catOpts);fillSelect($("#fbf-cat"),catOpts);
+  const catOptsNew=catOpts.concat([["__new","+ Nova categoria…"]]);fillSelect($("#ff-cat"),catOptsNew);fillSelect($("#fbf-cat"),catOptsNew);
   fillSelect($("#ff-paid"),[["a",pname("a")],["b",pname("b")]]);
   if(!$("#ff-paid").dataset.set){$("#ff-paid").value=me;$("#ff-paid").dataset.set="1";}
   fillSelect($("#ff-share"),shareOpts());
@@ -2055,8 +2057,19 @@ function renderHojeFin(){
 }
 
 /* ações */
+const catVal=id=>{const v=$("#"+id).value;return v&&v!=="__new"?+v:null;};
+async function finNewCat(f){
+  const inp=$("#"+f+"-nc-in"),n=inp.value.trim();if(!n){toast("Digite o nome da categoria.");inp.focus();return;}
+  if(S.fin.cats.some(c=>norm(c.name)===norm(n))){const c=S.fin.cats.find(c=>norm(c.name)===norm(n));$("#"+f+"-cat").value=c.id;$("#"+f+"-nc").hidden=true;inp.value="";toast("Essa categoria já existe e foi escolhida.");return;}
+  try{const c=await q(S.sb.from("fin_categories").insert({name:n,position:S.fin.cats.length+1}).select().single());
+    await load("fin");renderFin();$("#"+f+"-cat").value=c.id;$("#"+f+"-nc").hidden=true;inp.value="";toast("Categoria “"+n+"” criada.");}
+  catch(e){console.error(e);toast(e&&e.code==="23505"?"Essa categoria já existe.":"Não consegui criar a categoria. Confira a internet.");}
+}
+document.addEventListener("keydown",e=>{const i=e.target;if(e.key==="Enter"&&i.id&&/-nc-in$/.test(i.id)){e.preventDefault();finNewCat(i.id.replace("-nc-in",""));}});
 async function finDel(key,run){if(S.confirmDel!==key){armConfirm(key);return false;}S.confirmDel=null;return run();}
 Object.assign(ACT,{
+  fnewcat(b){finNewCat(b.dataset.f);},
+  fnewcatx(b){const f=b.dataset.f;$("#"+f+"-nc").hidden=true;$("#"+f+"-nc-in").value="";$("#"+f+"-cat").value="";},
   fmonth(b){const k=+b.dataset.k;S.fin.month=k?monthAdd(S.fin.month,k):curMonth();renderAll();},
   fdelexp(b){const e=S.fin.exp.find(x=>x.id===+b.dataset.id);if(!e)return;
     finDel("e"+e.id,async()=>{if(e.bill)await q(S.sb.from("fin_bill_payments").delete().eq("expense_id",e.id)).catch(()=>{});await mut(S.sb.from("fin_expenses").delete().eq("id",e.id),["fin"],"Gasto apagado.");});},
@@ -2084,6 +2097,7 @@ Object.assign(ACT,{
 document.addEventListener("change",async e=>{
   const t=e.target;
   if(t.id==="ff-scope"||t.id==="ff-share"){renderFin();return;}
+  if(t.id==="ff-cat"||t.id==="fbf-cat"){const f=t.id.replace("-cat",""),row=$("#"+f+"-nc");row.hidden=t.value!=="__new";if(!row.hidden)$("#"+f+"-nc-in").focus();return;}
   const c=t.closest("[data-chg]");if(!c)return;const k=c.dataset.chg;
   if(k==="flimit"){const raw=String(c.value).trim(),v=raw?money(raw):null;if(raw&&!v){toast("Confira o valor do limite.");return;}await mut(S.sb.from("fin_categories").update({monthly_limit:v}).eq("id",+c.dataset.id),["fin"],v?"Limite salvo.":"Limite removido.");}
   else if(k==="fincact"){await mut(S.sb.from("fin_income").update({active:c.checked}).eq("id",+c.dataset.id),["fin"]);}
@@ -2097,7 +2111,7 @@ document.addEventListener("submit",async e=>{
       if(sh==="50")sa=.5;else if(sh==="a")sa=1;else if(sh==="b")sa=0;
       else if(sh==="pct"){const p=parseFloat($("#ff-pct").value);if(!(p>=0&&p<=100)){toast("A parte deve ficar entre 0 e 100%.");return;}sa=p/100;}
       else sa=propShareA();}
-    const row={date,description:desc,amount:amt,category_id:$("#ff-cat").value?+$("#ff-cat").value:null,paid_by:casal?$("#ff-paid").value:S.sel,scope:casal?"casal":S.sel,share_a:casal?r4(sa):null};
+    const row={date,description:desc,amount:amt,category_id:catVal("ff-cat"),paid_by:casal?$("#ff-paid").value:S.sel,scope:casal?"casal":S.sel,share_a:casal?r4(sa):null};
     if(await mut(S.sb.from("fin_expenses").insert(row),["fin"],"Gasto lançado.")){$("#ff-amt").value="";$("#ff-desc").value="";$("#ff-share").value="prop";$("#ff-paid").value=S.sel;if(date.slice(0,7)!==S.fin.month){S.fin.month=date.slice(0,7);renderAll();}}
   }else if(id==="fsf"){const d=debt(),v=money($("#fs-amt").value);if(!d)return;if(!v){toast("Confira o valor.");return;}
     await mut(S.sb.from("fin_settlements").insert({date:todayStr(),from_person:d.from,to_person:d.to,amount:v}),["fin"],"Acerto registrado.");
@@ -2107,7 +2121,7 @@ document.addEventListener("submit",async e=>{
     if(await mut(S.sb.from("fin_income").insert({person:S.sel,name:n,amount:v}),["fin"],"Renda salva.")){$("#fif-name").value="";$("#fif-amt").value="";}
   }else if(id==="fbf"){const n=$("#fbf-name").value.trim(),v=money($("#fbf-amt").value),d=parseInt($("#fbf-day").value,10);
     if(!n||!v||!(d>=1&&d<=31)){toast("Confira o nome, o valor e o dia.");return;}
-    if(await mut(S.sb.from("fin_bills").insert({name:n,amount:v,due_day:d,category_id:$("#fbf-cat").value?+$("#fbf-cat").value:null,scope:$("#fbf-scope").value==="casal"?"casal":S.sel,remind_days:+$("#fbf-rem").value}),["fin"],"Conta salva.")){$("#fbf-name").value="";$("#fbf-amt").value="";$("#fbf-day").value="";}
+    if(await mut(S.sb.from("fin_bills").insert({name:n,amount:v,due_day:d,category_id:catVal("fbf-cat"),scope:$("#fbf-scope").value==="casal"?"casal":S.sel,remind_days:+$("#fbf-rem").value}),["fin"],"Conta salva.")){$("#fbf-name").value="";$("#fbf-amt").value="";$("#fbf-day").value="";}
   }else if(id==="fgf"){const n=$("#fgf-name").value.trim(),v=money($("#fgf-amt").value);if(!n||!v){toast("Confira o nome e o valor.");return;}
     if(await mut(S.sb.from("fin_goals").insert({name:n,target:v,deadline:$("#fgf-date").value||null}),["fin"],"Meta criada.")){$("#fgf-name").value="";$("#fgf-amt").value="";$("#fgf-date").value="";}
   }
