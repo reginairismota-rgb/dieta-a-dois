@@ -132,7 +132,48 @@ function renderReceitas(){
   $("#rcp-list").innerHTML=all.map(rcpCard).join("")||`<p class="empty">Todas as receitas foram escondidas pela lista de itens que não entram.</p>`;
   $("#rcp-count").textContent=all.length+" receitas";
 }
+/* ---------- lista de compras a partir da dieta padrão ---------- */
+const COOK=/\b(cozid[oa]s?|grelhad[oa]s?|assad[oa]s?|frit[oa]s?|crus?|cruas?|refogad[oa]s?|picad[oa]s?|ralad[oa]s?|desfiad[oa]s?|em cubos|sem pele|sem casca|no vapor)\b/gi;
+function shopName(food){let n=String(food).replace(COOK,"").replace(/\s{2,}/g," ").replace(/[\s,(-]+$/,"").trim();return n?n[0].toUpperCase()+n.slice(1):String(food);}
+const UNIT_SING={unidades:"unidade",un:"unidade",und:"unidade",unid:"unidade",fatias:"fatia",colheres:"colher",xicaras:"xícara","xícaras":"xícara",copos:"copo",potes:"pote",porcoes:"porção","porções":"porção",ovos:"unidade",ovo:"unidade",conchas:"concha",pedacos:"pedaço","pedaços":"pedaço",latas:"lata",scoops:"scoop"};
+const UNIT_PL={"colher":"colheres","porção":"porções"};
+/* "150 g" → {v:150,u:"g"}; "2 unidades" → {v:2,u:"unidade"}; sem número → 1 porção */
+function parseQty(q){const s=String(q||"").toLowerCase().replace(/(\d),(\d)/g,"$1.$2");
+  let m=s.match(/(\d+(?:\.\d+)?)\s*(kg|g|gr|gramas?|ml|l|litros?)(?![a-zà-ú])/);
+  if(m){let v=+m[1],u=m[2];if(u==="kg"){v*=1000;u="g";}else if(/^l/.test(u)){v*=1000;u="ml";}else if(u!=="ml")u="g";return{v,u};}
+  m=s.match(/(\d+(?:\.\d+)?)\s*([a-zà-ú]+)/);if(m)return{v:+m[1],u:UNIT_SING[m[2]]||m[2]};
+  m=s.match(/(\d+(?:\.\d+)?)/);if(m)return{v:+m[1],u:"unidade"};
+  return{v:1,u:"porção"};}
+function fmtQty(v,u){
+  if(u==="g"||u==="ml"){const big=u==="g"?"kg":"L";if(v>=1000)return String(Math.round(v/100)/10).replace(".",",")+" "+big;return Math.max(10,Math.round(v/10)*10)+" "+u;}
+  const n=Math.round(v*10)/10;return String(n).replace(".",",")+" "+(n>1?(UNIT_PL[u]||(u.endsWith("s")?u:u+"s")):u);}
+const FOODCAT={"Carnes e ovos":"Proteínas","Laticínios":"Laticínios","Frios":"Laticínios","Grãos":"Grãos e massas","Massas":"Grãos e massas","Pães":"Grãos e massas","Legumes":"Verduras e legumes","Frutas":"Frutas"};
+function shopCat(food){const f=foodFind(food);if(f&&FOODCAT[f[5]])return FOODCAT[f[5]];
+  const n=norm(food);if(/frango|carne|peixe|ovo|atum|patinho|file|tilapia|porco|linguica|peito de peru/.test(n))return "Proteínas";
+  if(/leite|queijo|iogurte|requeijao|manteiga|ricota/.test(n))return "Laticínios";
+  if(/arroz|feijao|macarrao|pao|aveia|tapioca|cuscuz|farinha|lentilha|grao|milho|torrada|biscoito/.test(n))return "Grãos e massas";
+  if(/banana|maca|mamao|laranja|uva|morango|abacaxi|manga|melancia|melao|pera|kiwi|abacate/.test(n))return "Frutas";
+  if(/alface|tomate|cenoura|brocolis|abobora|batata|cebola|pepino|couve|espinafre|beterraba|vagem|repolho|legume|salada/.test(n))return "Verduras e legumes";
+  return "Outros";}
+/* soma a dieta de quem foi escolhido pelos dias pedidos */
+function dietShopping(days,who){
+  const people=who==="eu"?[S.sel]:["a","b"],acc=new Map();
+  for(const p of people)for(const it of (S.diet[p]||[])){const name=shopName(it.food),id=slug(name),q=parseQty(it.qty);
+    const e=acc.get(id)||{id,name,food:it.food,units:{}};e.units[q.u]=(e.units[q.u]||0)+q.v*days;acc.set(id,e);}
+  return [...acc.values()].map(e=>{const cur=S.shop[e.id];
+    return{...e,cat:shopCat(e.food),qty:Object.entries(e.units).map(([u,v])=>fmtQty(v,u)).join(" + "),state:cur?(cur.bought?"comprado":"na lista"):"novo"};})
+    .sort((a,b)=>CATS.indexOf(a.cat)-CATS.indexOf(b.cat)||a.name.localeCompare(b.name,"pt-BR"));}
+function renderFromDiet(){const el=$("#fd-body");if(!el)return;const fd=S.fd=S.fd||{days:7,who:"casal",off:{}};
+  const has=["a","b"].some(p=>(S.diet[p]||[]).length);
+  if(!has){el.innerHTML=`<p class="empty">Nenhum de vocês tem dieta padrão ainda. Crie em Dieta, Refeições, “Minha dieta padrão”.</p>`;return;}
+  const list=dietShopping(fd.days,fd.who),chk=i=>fd.off[i.id]!=null?!fd.off[i.id]:i.state!=="na lista",n=list.filter(chk).length;
+  el.innerHTML=`<div class="row" style="gap:8px 16px"><div class="pills" role="group" aria-label="Para quantos dias">${[3,7,14].map(d=>`<button type="button" class="pill" data-act="fddays" data-d="${d}" aria-pressed="${fd.days===d}">${d} dias</button>`).join("")}</div>
+    <div class="pills" role="group" aria-label="Dieta de quem">${[["casal","Os dois"],["eu","Só eu"]].map(([k,t])=>`<button type="button" class="pill" data-act="fdwho" data-w="${k}" aria-pressed="${fd.who===k}">${t}</button>`).join("")}</div></div>
+    ${list.length?`<div>${list.map(i=>`<div class="item"><input type="checkbox" id="fd-${esc(i.id)}" data-fd="${esc(i.id)}"${chk(i)?" checked":""}><label class="txt" for="fd-${esc(i.id)}"><span class="nm">${esc(i.name)}</span><span class="q">${esc(i.qty)} · ${esc(i.cat)}${i.state==="na lista"?" · já está na lista":i.state==="comprado"?" · comprado antes, volta para a lista":""}</span></label></div>`).join("")}</div>
+    <div><button class="btn" type="button" data-act="fdadd"${n?"":" disabled"}>${n?`Adicionar ${n} ${n===1?"item":"itens"} à lista`:"Nada marcado"}</button></div>`:`<p class="empty">${fd.who==="eu"?"Sua dieta padrão está vazia.":"A dieta padrão está vazia."}</p>`}`;}
+document.addEventListener("change",e=>{const c=e.target.closest("[data-fd]");if(!c)return;S.fd.off[c.dataset.fd]=!c.checked;renderFromDiet();const n=document.getElementById("fd-"+c.dataset.fd);if(n)n.focus();});
 function renderCompras(){
+  renderFromDiet();
   const items=Object.entries(S.shop).map(([id,v])=>({id,...v}));
   const done=items.filter(i=>i.bought).length;
   $("#shop-count").textContent=items.length?done+" de "+items.length+" comprados":"";
@@ -181,6 +222,11 @@ const ACT={
   async applykcal(b){if(await mut(S.sb.from("people").update({kcal:+b.dataset.k}).eq("id",S.sel),["people"],"Meta ajustada para "+b.dataset.k+" kcal."));},
   async delavoid(b){const a=S.people[S.sel].avoid.slice();a.splice(+b.dataset.i,1);await mut(S.sb.from("people").update({avoid:a}).eq("id",S.sel),["people"]);},
   async ate(b){const r=allRecipes().find(x=>x.id===b.dataset.id);if(!r)return;await omut({table:"meal_log",op:"insert",loader:"log",row:{person:S.sel,date:todayStr(),slot_id:null,name:r.name,kcal:r.kcal,protein:r.prot,carbs:r.carb||0,fat:r.fat||0,eaten_at:nowHM()}},"Registrado para "+S.people[S.sel].name+".");},
+  fddays(b){S.fd.days=+b.dataset.d;renderFromDiet();},
+  fdwho(b){S.fd.who=b.dataset.w;S.fd.off={};renderFromDiet();},
+  async fdadd(){const fd=S.fd,list=dietShopping(fd.days,fd.who).filter(i=>fd.off[i.id]!=null?!fd.off[i.id]:i.state!=="na lista");if(!list.length)return;
+    const rows=list.map(i=>({id:i.id,name:i.name,qty:i.qty,cat:i.cat,note:"Pela dieta, "+fd.days+" dias",bought:false,bought_by:null,bought_at:null}));
+    if(await mut(S.sb.from("shopping").upsert(rows,{onConflict:oc("id")}),["shopping"],rows.length+(rows.length===1?" item adicionado":" itens adicionados")+" pela dieta.")){S.fd.off={};S.filter="faltam";renderCompras();}},
   async tolist(b){const r=allRecipes().find(x=>x.id===b.dataset.id);if(!r)return;
     const rows=r.ing.filter(i=>!S.shop[slug(i.n)]).map(i=>({id:slug(i.n),name:i.n,qty:i.q,cat:CATS.includes(i.cat)?i.cat:"Outros",note:"Para: "+r.name,bought:false}));
     const had=r.ing.length-rows.length;

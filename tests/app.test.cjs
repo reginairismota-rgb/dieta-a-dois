@@ -187,3 +187,35 @@ test("alimentos e calculadora: sem o script novo, continuam no celular", async (
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("lista de compras montada pela dieta padrão", async () => {
+  const D = (id, person, meal, food, qty) => ({ id, person, meal, food, qty, kcal: 100, protein: 1, carbs: 1, fat: 1, position: id });
+  const db = { ...baseDb(),
+    diet_plan: [D(1, "a", "Almoço", "Arroz branco cozido", "100 g"), D(2, "a", "Jantar", "Arroz branco cozido", "80 g"),
+      D(3, "a", "Café da manhã", "Ovo cozido", "2 unidades"), D(4, "a", "Café da manhã", "Pão de forma", "2 fatias"),
+      D(5, "b", "Almoço", "Peito de frango grelhado", "0,2 kg"), D(6, "b", "Lanche", "Leite", "200 ml"), D(7, "b", "Lanche", "Banana", "1")],
+    shopping: [{ id: "leite", name: "Leite", qty: "2 L", cat: "Laticínios", note: "", bought: false },
+               { id: "banana", name: "Banana", qty: "6", cat: "Frutas", note: "", bought: true, bought_by: "a" }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"compras"}' } });
+  try {
+    const { page, mock } = app;
+    const rows = () => page.evaluate(() => [...document.querySelectorAll("#fd-body .item")].map((e) => e.querySelector(".nm").textContent + " | " + e.querySelector(".q").textContent + " | " + (e.querySelector("input").checked ? "x" : " ")));
+    assert.deepEqual(await rows(), [
+      "Ovo | 14 unidades · Proteínas | x",
+      "Peito de frango | 1,4 kg · Proteínas | x",
+      "Leite | 1,4 L · Laticínios · já está na lista |  ",
+      "Arroz branco | 1,3 kg · Grãos e massas | x",
+      "Pão de forma | 14 fatias · Grãos e massas | x",
+      "Banana | 7 unidades · Frutas · comprado antes, volta para a lista | x"]);
+    await page.click('[data-act=fddays][data-d="3"]');
+    await page.click('[data-act=fdwho][data-w="eu"]');
+    assert.deepEqual((await rows()).map((r) => r.split(" | ")[0] + " " + r.split(" | ")[1].split(" · ")[0]), ["Ovo 6 unidades", "Arroz branco 540 g", "Pão de forma 6 fatias"]);
+    await page.uncheck("#fd-ovo");
+    assert.equal(await page.textContent("[data-act=fdadd]"), "Adicionar 2 itens à lista");
+    await page.click("[data-act=fdadd]");
+    await page.waitForFunction(() => S.shop["arroz-branco"]);
+    assert.deepEqual(mock.state.writes.at(-1).rows.map((r) => r.name + " " + r.qty), ["Arroz branco 540 g", "Pão de forma 6 fatias"]);
+    assert.equal(db.shopping.find((r) => r.id === "arroz-branco").note, "Pela dieta, 3 dias");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
