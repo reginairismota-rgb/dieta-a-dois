@@ -292,6 +292,11 @@ h2{font-size:18px}
 input[type=file]{width:100%;font-size:14px;color:var(--ink2)}
 textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;width:100%;min-height:120px}
 .chartwrap svg{max-width:100%}
+/* registro rápido */
+.recent{display:flex;flex-direction:column;gap:8px}
+.recent .pills{flex-wrap:wrap;overflow:visible}
+.recent .pill{display:inline-flex;flex-direction:column;align-items:flex-start;text-align:left;line-height:1.2;padding:8px 14px;max-width:100%}
+.recent .pill small{font-size:12px;color:var(--ink2);font-weight:500}
 /* sem internet */
 .netpill{margin-left:auto;margin-right:8px;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--warn);background:transparent;color:var(--warn);font-size:13px;font-weight:600}
 .netpill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
@@ -394,6 +399,7 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
     </div>
     <div class="card">
       <h2>Registrar o que comi</h2>
+      <div id="recent"></div>
       <div><button type="button" class="btn ghost sm" data-act="plate">Montar prato (calcula calorias e macros)</button></div>
       <div id="plate" class="card" hidden style="background:var(--surface2)">
         <label style="display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)">Buscar alimento<input type="text" id="pl-q" placeholder="Ex.: arroz, frango, banana" autocomplete="off"></label>
@@ -979,7 +985,7 @@ function applyPending(){
   S.weights=S.weights.filter(x=>!x.pend);S.logAll=S.logAll.filter(x=>!x.pend);S.sets=S.sets.filter(x=>!x.pend);S.sessions=S.sessions.filter(x=>!x.pend);
   for(const o of OQ){const r=o.row,id="tmp-"+o.qid;
     if(o.table==="weights"){S.weights=S.weights.filter(w=>!(w.person===r.person&&w.date===r.date));S.weights.push({person:r.person,date:r.date,kg:Number(r.kg),pend:true});}
-    else if(o.table==="meal_log")S.logAll.push({id,person:r.person,date:r.date,slot_id:r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein)||0,carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5),pend:true});
+    else if(o.table==="meal_log")S.logAll.push({id,person:r.person,date:r.date,slot_id:r.slot_id==null||r.slot_id===""?null:isNaN(+r.slot_id)?r.slot_id:+r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein)||0,carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5),pend:true});
     else if(o.table==="workout_sets")S.sets.push({id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at,pend:true});
     else if(o.table==="workout_sessions"){
       if(o.op==="insert")S.sessions.push({id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:null,pend:true});
@@ -1038,6 +1044,23 @@ function fillSlotSelect(){
   sel.innerHTML=`<option value="">Fora do plano</option>`+slots.map(s=>`<option value="${esc(s.id)}">${esc(s.name)} (${s.time})</option>`).join("");
   if(slots.some(s=>s.id===cur))sel.value=cur;
 }
+/* ---------- registro rápido de refeições ---------- */
+const sameId=(a,b)=>a!=null&&b!=null&&String(a)===String(b);
+/* o último dia (até 14 dias atrás, sem contar hoje) em que a pessoa registrou esta refeição */
+function lastSlotDay(p,slId){const today=todayStr(),min=dayStr(dayNum(today)-14);let best=null;
+  for(const x of S.logAll)if(x.person===p&&sameId(x.slot_id,slId)&&x.date<today&&x.date>=min&&(!best||x.date>best))best=x.date;
+  return best?{date:best,items:S.logAll.filter(x=>x.person===p&&sameId(x.slot_id,slId)&&x.date===best)}:null;}
+const repLabel=d=>d===dayStr(dayNum(todayStr())-1)?"Igual a ontem":"Repetir "+fmtDM(d);
+const repTitle=r=>r.items.map(x=>x.name+" ("+Math.round(x.kcal)+" kcal)").join(" + ");
+/* o que a pessoa mais come: últimos 30 dias, por quantidade de vezes e depois pela mais recente */
+function recentFoods(p){const min=dayStr(dayNum(todayStr())-30),m=new Map();
+  for(const x of S.logAll){if(x.person!==p||x.date<min||!x.name)continue;const k=norm(x.name)+"|"+Math.round(x.kcal);
+    const c=m.get(k)||{x,n:0,last:""};c.n++;if(x.date>=c.last){c.last=x.date;c.x=x;}m.set(k,c);}
+  return [...m.values()].sort((a,b)=>b.n-a.n||(a.last<b.last?1:a.last>b.last?-1:0)).slice(0,8).map(c=>c.x);}
+const shortName=n=>{n=String(n);return n.length>38?n.slice(0,36)+"…":n;};
+const logRow=(x,slot)=>({person:S.sel,date:todayStr(),slot_id:slot==null?null:slot,name:x.name,kcal:Math.round(x.kcal),protein:r1(x.prot||0),carbs:r1(x.carb||0),fat:r1(x.fat||0),eaten_at:nowHM()});
+function renderRecent(){const p=S.sel,list=recentFoods(p);S.recent=list;
+  $("#recent").innerHTML=list.length?`<div class="recent"><span class="label">Comer de novo · um toque registra agora</span><div class="pills">${list.map((x,i)=>`<button type="button" class="pill" data-act="relog" data-i="${i}" aria-label="Registrar agora: ${esc(x.name)}, ${Math.round(x.kcal)} kcal"><span>${esc(shortName(x.name))}</span><small class="tnum">${Math.round(x.kcal)} kcal · P ${Math.round(x.prot||0)}</small></button>`).join("")}</div></div>`:"";}
 function renderHoje(){
   const p=S.sel,per=S.people[p],s=stats(p),t=totals(p);
   {const tp=typeFor(p,todayStr());$("#today-label").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})+(tp?" · "+tp.name:"");}
@@ -1065,13 +1088,19 @@ function renderHoje(){
     const done=t.e.filter(x=>x.slot_id===sl.id);done.forEach(x=>used.add(x.id));
     const late=!done.length&&diffMin(now,sl.time)>30;
     return `<li class="slot"><div class="grow"><div class="nm">${esc(sl.name)}</div>
-      <div class="muted small tnum">horário ${esc(sl.time)}${sl.remind?" · com lembrete":" · sem lembrete"}${late?' · <span class="late">atrasada</span>':""}</div>${(()=>{const it=dietOf(p,sl.name);if(!it.length)return "";const tt=dietSum(it);return `<div class="muted small" style="margin-top:4px">Plano: ${esc(dietTxt(it))} · <span class="tnum">${Math.round(tt.kcal)} kcal</span></div>`;})()}${done.map(x=>entry(x,sl)).join("")}</div>
-      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${dietOf(p,sl.name).length&&!done.length?`<button class="btn sm" type="button" data-act="ateplan" data-id="${esc(sl.id)}">Comi o plano</button><button class="btn sm ghost" type="button" data-act="regslot" data-id="${esc(sl.id)}">Outra coisa</button>`:`<button class="btn sm${done.length?" ghost":""}" type="button" data-act="regslot" data-id="${esc(sl.id)}">${done.length?"Outra":"Registrar"}</button>`}</div></li>`;}).join(""):`<li class="empty">Nenhuma refeição no plano. Crie em Ajustes, Horários das refeições.</li>`;
+      <div class="muted small tnum">horário ${esc(sl.time)}${sl.remind?" · com lembrete":" · sem lembrete"}${late?' · <span class="late">atrasada</span>':""}</div>${(()=>{const it=dietOf(p,sl.name);if(!it.length)return "";const tt=dietSum(it);return `<div class="muted small" style="margin-top:4px">Plano: ${esc(dietTxt(it))} · <span class="tnum">${Math.round(tt.kcal)} kcal</span></div>`;})()}${(()=>{if(done.length)return "";const rp=lastSlotDay(p,sl.id);if(!rp)return "";const kc=rp.items.reduce((a,x)=>a+x.kcal,0);
+        return `<div class="muted small" style="margin-top:4px">${rp.date===dayStr(dayNum(todayStr())-1)?"Ontem":"Em "+fmtDM(rp.date)}: ${esc(shortName(rp.items.map(x=>x.name).join(" + ")))} · <span class="tnum">${Math.round(kc)} kcal</span></div>`;})()}${done.map(x=>entry(x,sl)).join("")}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">${(()=>{
+        if(done.length)return `<button class="btn sm ghost" type="button" data-act="regslot" data-id="${esc(sl.id)}">Outra</button>`;
+        const plan=dietOf(p,sl.name).length,rp=lastSlotDay(p,sl.id);
+        const repBtn=rp?`<button class="btn sm${plan?" ghost":""}" type="button" data-act="repslot" data-id="${esc(sl.id)}" title="${esc(repTitle(rp))}" aria-label="${esc(repLabel(rp.date))}: ${esc(repTitle(rp))}">${repLabel(rp.date)}</button>`:"";
+        return (plan?`<button class="btn sm" type="button" data-act="ateplan" data-id="${esc(sl.id)}">Comi o plano</button>`:"")+repBtn+`<button class="btn sm ghost" type="button" data-act="regslot" data-id="${esc(sl.id)}">${plan||rp?"Outra coisa":"Registrar"}</button>`;})()}</div></li>`;}).join(""):`<li class="empty">Nenhuma refeição no plano. Crie em Ajustes, Horários das refeições.</li>`;
   const extra=t.e.filter(x=>!used.has(x.id));
   $("#extra").innerHTML=extra.length?`<h3 class="label" style="margin:8px 0 0">Fora do plano</h3>${extra.map(x=>entry(x,null)).join("")}`:"";
-  fillSlotSelect();
+  fillSlotSelect();renderRecent();
   {const nx=slots.filter(sl=>!t.e.some(x=>x.slot_id===sl.id)&&diffMin(sl.time,now)>=-30).slice(0,3);
-   $("#hoje-next").innerHTML=`<div class="row spread"><h2>Próximas refeições</h2><button class="btn ghost sm" type="button" data-act="grp" data-g="dieta">Ver todas</button></div>`+(nx.length?`<ul class="clean">${nx.map(sl=>`<li><span><b class="tnum">${esc(sl.time)}</b> ${esc(sl.name)}</span>${dietOf(p,sl.name).length?`<button class="btn sm" type="button" data-act="ateplan" data-id="${esc(sl.id)}">Comi o plano</button>`:`<button class="btn sm" type="button" data-act="regslot" data-id="${esc(sl.id)}">Registrar</button>`}</li>`).join("")}</ul>`:`<p class="empty">Nada pendente por hoje.</p>`);}
+   $("#hoje-next").innerHTML=`<div class="row spread"><h2>Próximas refeições</h2><button class="btn ghost sm" type="button" data-act="grp" data-g="dieta">Ver todas</button></div>`+(nx.length?`<ul class="clean">${nx.map(sl=>`<li><span><b class="tnum">${esc(sl.time)}</b> ${esc(sl.name)}</span>${(()=>{if(dietOf(p,sl.name).length)return `<button class="btn sm" type="button" data-act="ateplan" data-id="${esc(sl.id)}">Comi o plano</button>`;const rp=lastSlotDay(p,sl.id);
+     return rp?`<button class="btn sm" type="button" data-act="repslot" data-id="${esc(sl.id)}" aria-label="${esc(repLabel(rp.date))}: ${esc(repTitle(rp))}">${repLabel(rp.date)}</button>`:`<button class="btn sm" type="button" data-act="regslot" data-id="${esc(sl.id)}">Registrar</button>`;})()}</li>`).join("")}</ul>`:`<p class="empty">Nada pendente por hoje.</p>`);}
 }
 function niceTicks(lo,hi){const r=hi-lo;return r<=6?1:r<=14?2:r<=35?5:10;}
 function renderPeso(){
@@ -1858,6 +1887,14 @@ const CSVMODEL={
 };
 Object.assign(ACT,{
   csvmodel(b){const k=b.dataset.k,rows=CSVMODEL[k];if(!rows)return;download("modelo-"+k+".csv","﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");toast("Modelo baixado. Abra no Excel ou Planilhas, troque pelos seus dados e salve como CSV.",5000);},
+  /* repete o que foi registrado nesta refeição no último dia */
+  async repslot(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id),rp=sl&&lastSlotDay(S.sel,sl.id);if(!rp)return;
+    for(let i=0;i<rp.items.length;i++){const last=i===rp.items.length-1;
+      const ok=await omut({table:"meal_log",op:"insert",loader:"log",row:logRow(rp.items[i],sl.id)},last?sl.name+" registrado igual a "+(rp.date===dayStr(dayNum(todayStr())-1)?"ontem":fmtDM(rp.date))+".":null);if(!ok)return;}},
+  /* um toque nas comidas frequentes: registra agora, na refeição de origem se ela ainda não foi feita hoje */
+  async relog(b){const x=(S.recent||[])[+b.dataset.i];if(!x)return;
+    const sl=x.slot_id!=null&&(S.meals[S.sel]||[]).find(m=>sameId(m.id,x.slot_id)),free=sl&&!S.log.some(y=>y.person===S.sel&&sameId(y.slot_id,sl.id));
+    await omut({table:"meal_log",op:"insert",loader:"log",row:logRow(x,free?sl.id:null)},"Registrado: "+shortName(x.name)+(free?" ("+sl.name+")":"")+".");},
   async ateplan(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;const it=dietOf(S.sel,sl.name);if(!it.length)return;const t=dietSum(it);
     await omut({table:"meal_log",op:"insert",loader:"log",row:{person:S.sel,date:todayStr(),slot_id:sl.id,name:dietTxt(it),kcal:Math.round(t.kcal),protein:r1(t.prot),carbs:r1(t.carb),fat:r1(t.fat),eaten_at:nowHM()}},sl.name+" registrado conforme o plano.");},
   async dtdel(b){await mut(S.sb.from("diet_plan").delete().eq("id",b.dataset.id),["diet"]);},
