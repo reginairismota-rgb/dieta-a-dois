@@ -131,7 +131,17 @@ const EXLIM={sets:[1,20,1],reps:[1,99,1],rest_s:[0,600,15]};
 /* redesenha o treino mesmo se o cursor estiver num campo (ex.: depois de salvar a correção de uma série) */
 function trRefresh(){const a=document.activeElement;if(a&&a!==document.body&&$("#treino-body").contains(a))a.blur();S.sigs.treino="";renderTreino();}
 Object.assign(ACT,{
-  exmenu(b){S.tr.open=String(S.tr.open)===b.dataset.id?null:b.dataset.id;S.tr.eset=null;trRefresh();},
+  /* abre/fecha o painel direto no exercício tocado, sem depender de redesenhar a tela toda */
+  exmenu(b){const id=b.dataset.id,opening=String(S.tr.open)!==id;S.tr.open=opening?id:null;S.tr.eset=null;S.sigs.treino="";
+    const pl=(S.plans[S.sel]||[]).find(x=>String(x.id)===String(S.tr.plan)),i=pl?pl.exs.findIndex(x=>String(x.id)===id):-1,art=b.closest("article.ex"),hd=b.parentElement;
+    if(i<0||!art||!hd){trRefresh();return;}
+    const body=$("#treino-body");
+    body.querySelectorAll(".exedit").forEach(e=>e.remove());
+    body.querySelectorAll("[data-act=exmenu]").forEach(x=>{x.textContent="⋯";x.setAttribute("aria-expanded","false");});
+    if(!opening)return;
+    const ex=pl.exs[i],done=S.sets.filter(s=>s.person===S.sel&&s.date===todayStr()&&skey(s)===skey(ex)).length;
+    hd.insertAdjacentHTML("afterend",exLiveEdit(pl,ex,i,done));
+    b.textContent="✕";b.setAttribute("aria-expanded","true");},
   async exstep(b){const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
     const f=b.dataset.f,[mn,mx,step]=EXLIM[f],cur=f==="rest_s"?ex.rest:ex[f],n=Math.max(mn,Math.min(mx,cur+step*(+b.dataset.d)));if(n===cur)return;
     if(f==="rest_s")ex.rest=n;else ex[f]=n;S.sigs.treino="";renderTreino();

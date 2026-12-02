@@ -183,10 +183,6 @@ Object.assign(ACT,{
   calday(b){S.cal.sel=b.dataset.d;renderAgenda();},
   async setover(b){await mut(S.sb.from("day_overrides").upsert({person:S.sel,date:S.cal.sel,day_type_id:b.dataset.t},{onConflict:oc("person,date")}),["over"],"Dia alterado só nesta data.");},
   async clearover(){await mut(S.sb.from("day_overrides").delete().eq("person",S.sel).eq("date",S.cal.sel),["over"],"Voltou ao padrão da semana.");},
-  gotreino(b){S.tab="treino";S.tr.plan=b.dataset.id||null;S.tr.edit=false;S.tr.pick=false;S.tr.built=false;store();renderAll();window.scrollTo({top:0});},
-  openplan(b){S.tr.plan=b.dataset.id;S.tr.edit=false;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
-  trback(){S.tr.plan=null;S.tr.edit=false;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
-  tredit(){S.tr.edit=!S.tr.edit;S.sigs.treino="";renderTreino();},
   addex(){S.tr.pick=true;S.tr.built=false;S.tr.q="";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
   pkback(){S.tr.pick=false;S.tr.built=false;S.tr.swap=null;S.sigs.treino="";renderTreino();},
   pkg(b){S.tr.g=b.dataset.g;pkRefresh();},
@@ -205,17 +201,6 @@ Object.assign(ACT,{
   pledit(b){S.tr.menu=null;S.tr.plan=b.dataset.id;S.tr.edit=true;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   async delplan(b){if(S.confirmDel!==b.dataset.id){armConfirm(b.dataset.id);return;}S.confirmDel=null;S.tr.menu=null;S.tr.plan=null;S.tr.edit=false;S.sigs.treino="";
     await mut(S.sb.from("workout_plans").delete().eq("id",b.dataset.id),["plans","wsched"],"Treino apagado.");},
-  async addset(b){
-    const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
-    const kgv=parseFloat(String($("#kg-"+ex.id).value).replace(",",".")),reps=parseInt($("#rp-"+ex.id).value,10);
-    if(!(reps>0)){toast("Informe as repetições.");return;}
-    const kg=isFinite(kgv)&&kgv>=0?kgv:0,no=S.sets.filter(s=>s.person===S.sel&&s.date===todayStr()&&skey(s)===skey(ex)).length+1;
-    unlockAudio();
-    const ok=await omut({table:"workout_sets",op:"insert",loader:"sets",row:{person:S.sel,date:todayStr(),plan_id:pl.id,ex_key:ex.key,ex_name:ex.name,set_no:no,reps,kg,created_at:new Date().toISOString()}});
-    if(ok){delete S.draft["kg-"+ex.id];delete S.draft["rp-"+ex.id];S.sigs.treino="";renderTreino();
-      if(no>=ex.sets)toast(ex.name+": todas as séries feitas!");
-      startRest(ex.rest);}},
-  async delset(b){const rr=()=>{S.sigs.treino="";renderTreino();};if(delPending(b.dataset.id,"Série apagada.",rr))return;await delUndo("workout_sets",{id:b.dataset.id},["sets"],"Série apagada.",rr);},
   freerest(b){startRest(+b.dataset.s);},
   restadd(){if(S.rest){S.rest.end+=15000;S.rest.total+=15;tickRest();}},
   restskip(){endRest(false);},

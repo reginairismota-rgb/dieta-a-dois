@@ -295,19 +295,27 @@ test("notificação direta: ativar, testar e desativar neste celular", async () 
 
 test("treino em andamento: o menu ⋯ do exercício abre e muda as séries", async () => {
   const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
-    plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 }],
+    plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 },
+      { id: "e2", plan_id: "p1", position: 2, ex_key: null, ex_name: "Remada", sets: 3, reps: 10, rest_s: 60 }],
     workout_sets: [{ id: 1, person: "a", date: day(0), plan_id: "p1", ex_key: null, ex_name: "Supino", set_no: 1, reps: 10, kg: 40, created_at: day(0) + "T10:00:00Z" }] };
   const app = await openApp(server, { db });
   try {
     const { page } = app;
     await page.evaluate(() => { S.tab = "planos"; S.exv = null; S.tr.plan = "p1"; renderAll(); });
     await page.click("[data-act=trstart]");
+    await page.focus("#kg-e1"); // com o teclado aberto no peso
     await page.click("[data-act=exmenu][data-id=e1]");
     await page.waitForSelector(".exedit");
     assert.match(await page.textContent(".exedit"), /já feita hoje continua no histórico/);
     assert.ok(await page.isVisible("[data-act=exswap][data-id=e1]"), "o botão Trocar aparece");
     await page.click("[data-act=exstep][data-f=sets][data-d='1']");
     await page.waitForFunction(() => S.plans[S.sel][0].exs[0].sets === 4);
+    await page.click("[data-act=exmenu][data-id=e2]");
+    assert.equal(await page.locator(".exedit").count(), 1, "abrir outro fecha o primeiro");
+    assert.ok(await page.isVisible("[data-act=exswap][data-id=e2]"));
+    assert.equal(await page.textContent("[data-act=exmenu][data-id=e1]"), "⋯");
+    await page.click("[data-act=exmenu][data-id=e2]");
+    assert.equal(await page.locator(".exedit").count(), 0, "tocar de novo fecha");
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
@@ -349,6 +357,7 @@ test("botão voltar do celular: fecha um nível por vez e só sai do app no Iní
     await page.evaluate(() => { S.tab = "planos"; renderAll(); });
     await page.evaluate(() => ACT.openplan({ dataset: { id: "p1" } }));
     await page.click("[data-act=trstart]");
+    await page.focus("#kg-e1"); // com o teclado aberto no peso
     await page.click("[data-act=exmenu][data-id=e1]");
     await page.waitForSelector(".exedit");
     await page.goBack();
@@ -378,5 +387,16 @@ test("mostra a versão do app em Ajustes, igual à do service worker", async () 
     await page.evaluate(() => { S.tab = "ajustes"; renderAll(); });
     assert.equal(await page.textContent("#appver"), cache, "APP_VERSION (js/nucleo.js) igual ao CACHE do sw.js");
     assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("erro num botão aparece na tela em vez de sumir", async () => {
+  const app = await openApp(server, { db: baseDb() });
+  try {
+    const { page } = app;
+    await page.evaluate(() => { ACT.zzfalha = () => { throw new Error("falhou de propósito"); };
+      const b = document.createElement("button"); b.dataset.act = "zzfalha"; b.id = "zz"; document.body.appendChild(b); });
+    await page.click("#zz");
+    assert.match(await page.textContent("#toast"), /Erro \(zzfalha\): falhou de propósito/);
   } finally { await app.close(); }
 });

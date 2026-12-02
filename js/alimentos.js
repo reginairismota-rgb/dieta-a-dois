@@ -117,7 +117,12 @@ const RMAC={"brownie-aveia":[14,5],"bolo-caneca-cacau":[20,11],"mousse-mamao-cac
 function allRecipes(){return RECIPES.map(r=>({...r,carb:(RMAC[r.id]||[0,0])[0],fat:(RMAC[r.id]||[0,0])[1]})).concat(S.custom||[]);}
 
 document.addEventListener("click",e=>{if(S.tr.menu){const w=e.target.closest(".pcwrap");if(!w||w.dataset.pc!==S.tr.menu){S.tr.menu=null;S.confirmDel=null;S.sigs.treino="";renderTreino();}}},true);
-document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const f=ACT[b.dataset.act];if(f)f(b);});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const f=ACT[b.dataset.act];if(!f)return;
+  try{const r=f(b);if(r&&r.catch)r.catch(er=>showErr(er,b.dataset.act));}catch(er){showErr(er,b.dataset.act);}});
+/* erros que antes sumiam em silêncio aparecem na tela, para dar para contar o que houve */
+function showErr(er,where){console.error(er);toast("Erro"+(where?" ("+where+")":"")+": "+((er&&er.message)||er),8000);}
+window.addEventListener("error",e=>{if(!e.error||/ResizeObserver|Script error/i.test(e.message||""))return;showErr(e.error);});
+window.addEventListener("unhandledrejection",e=>showErr(e.reason));
 document.addEventListener("change",async e=>{const c=e.target.closest("[data-shop]");if(!c)return;
   const on=c.checked;await omut({table:"shopping",op:"update",loader:"shopping",row:{bought:on,bought_by:on?S.me:null,bought_at:on?new Date().toISOString():null},eq:{id:c.dataset.shop}});});
 document.addEventListener("input",e=>{if(e.target.closest("#mf"))S.dirtyMeals=true;});
