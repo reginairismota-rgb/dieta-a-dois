@@ -292,6 +292,21 @@ h2{font-size:18px}
 input[type=file]{width:100%;font-size:14px;color:var(--ink2)}
 textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;width:100%;min-height:120px}
 .chartwrap svg{max-width:100%}
+/* desfazer e confirmação */
+#toast:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;width:max-content;min-width:min(320px,calc(100vw - 32px))}
+#toast span{flex:1;text-align:left}
+#toast .undo{flex:none;background:transparent;color:inherit;border:1.5px solid currentColor;border-radius:8px;padding:4px 12px;min-height:36px;font-weight:700}
+.armed{color:var(--bad)!important;border-color:var(--bad)!important}
+/* dados dos gráficos e acessibilidade */
+.sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.cdata>summary{font-size:14px;color:var(--ink2);font-weight:500}
+.cdata table{width:100%;border-collapse:collapse;font-size:14px}
+.cdata th,.cdata td{padding:6px 4px;border-top:1px solid var(--line);text-align:left;font-weight:400}
+.cdata thead th{color:var(--ink2);font-size:12px;text-transform:uppercase;letter-spacing:.05em;border-top:0}
+.cdata td{text-align:right}
+/* índice dos ajustes */
+#tab-ajustes .card,#rc-import{scroll-margin-top:calc(var(--abh,110px) + 12px)}
+#aj-index .pills{flex-wrap:wrap;overflow:visible}
 /* registro rápido */
 .recent{display:flex;flex-direction:column;gap:8px}
 .recent .pills{flex-wrap:wrap;overflow:visible}
@@ -507,13 +522,6 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
       <input type="file" id="im-file" class="csvin" data-prev="#im-prev">
       <div id="im-prev"></div>
     </div>
-    <div class="card" id="rc-import"><h2>Importar receitas</h2>
-      <p class="muted small">Peça receitas ao Claude e cole aqui o que ele devolver. Toque em “Copiar pedido pronto”, cole na conversa com o Claude, e depois cole a resposta (só a lista) no campo abaixo.</p>
-      <div><button class="btn ghost sm" type="button" data-act="rccopy">Copiar pedido pronto</button></div>
-      <textarea id="rc-json" placeholder="Cole aqui a lista de receitas (formato JSON)" spellcheck="false"></textarea>
-      <div class="row"><button class="btn" type="button" data-act="rcimport">Importar receitas</button><button class="btn ghost" type="button" data-act="rcclear">Limpar</button></div>
-      <p class="muted small" id="rc-msg" role="status"></p>
-    </div>
   </section>
 
   <!-- NÓS -->
@@ -556,7 +564,14 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
         <button type="button" data-act="rtype" data-t="doce" aria-pressed="false">Doces</button>
         <button type="button" data-act="rtype" data-t="salgado" aria-pressed="false">Salgadas</button>
       </div></div>
-    <div class="card"><h3>Quer receitas novas?</h3><p class="muted small">Peça ao Claude e importe em Mais, Backup, Importar receitas.</p><div><button class="btn ghost sm" type="button" data-act="goimport">Importar receitas</button></div></div>
+    <div class="card" id="rc-import"><details id="rc-box"><summary>Quer receitas novas? Importe do Claude</summary>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">
+      <p class="muted small">Peça receitas ao Claude e cole aqui o que ele devolver. Toque em “Copiar pedido pronto”, cole na conversa com o Claude, e depois cole a resposta (só a lista) no campo abaixo.</p>
+      <div><button class="btn ghost sm" type="button" data-act="rccopy">Copiar pedido pronto</button></div>
+      <textarea id="rc-json" placeholder="Cole aqui a lista de receitas (formato JSON)" spellcheck="false"></textarea>
+      <div class="row"><button class="btn" type="button" data-act="rcimport">Importar receitas</button><button class="btn ghost" type="button" data-act="rcclear">Limpar</button></div>
+      <p class="muted small" id="rc-msg" role="status"></p>
+      </div></details></div>
     <p class="muted small" id="rcp-count"></p>
     <div class="cards" id="rcp-list"></div>
   </section>
@@ -670,7 +685,8 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
 
   <!-- AJUSTES -->
   <section class="tab" id="tab-ajustes" aria-label="Ajustes">
-    <div class="card">
+    <nav class="card" id="aj-index" aria-label="Seções dos ajustes"><span class="label">Ir para</span><div class="pills"><button type="button" class="pill" data-act="ajgo" data-to="aj-perfil">Perfil e meta</button><button type="button" class="pill" data-act="ajgo" data-to="aj-refeicoes">Refeições</button><button type="button" class="pill" data-act="ajgo" data-to="aj-dias">Tipos de dia</button><button type="button" class="pill" data-act="ajgo" data-to="aj-treino">Treino</button><button type="button" class="pill" data-act="ajgo" data-to="aj-avisos">Avisos</button><button type="button" class="pill" data-act="ajgo" data-to="couple-card">Casal</button><button type="button" class="pill" data-act="ajgo" data-to="aj-celular">Este celular</button></div></nav>
+    <div class="card" id="aj-perfil">
       <h2>Perfil e metas</h2>
       <form class="f" id="pf">
         <label style="flex-basis:100%">Nome<input type="text" id="pf-name" required></label>
@@ -684,14 +700,6 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
       </form>
     </div>
     <div class="card">
-      <h2>Horários das refeições</h2>
-      <p class="muted small">O horário padrão é a hora do lembrete. Se você já registrou a refeição naquele dia, o lembrete não toca.</p>
-      <form id="mf" style="display:flex;flex-direction:column;gap:10px">
-        <div id="mealrows" style="display:flex;flex-direction:column;gap:10px"></div>
-        <div class="row"><button class="btn ghost" type="button" data-act="addmeal">Adicionar refeição</button><button class="btn" type="submit">Salvar horários</button></div>
-      </form>
-    </div>
-    <div class="card">
       <h2>Calcular minha meta diária</h2>
       <p class="muted small">Estimativa pela fórmula de Mifflin-St Jeor, com o seu peso atual e a altura do perfil.</p>
       <form class="f" id="cf" onsubmit="return false">
@@ -702,7 +710,15 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
       </form>
       <div id="cf-out" style="display:flex;flex-direction:column;gap:10px"></div>
     </div>
-    <div class="card">
+    <div class="card" id="aj-refeicoes">
+      <h2>Horários das refeições</h2>
+      <p class="muted small">O horário padrão é a hora do lembrete. Se você já registrou a refeição naquele dia, o lembrete não toca.</p>
+      <form id="mf" style="display:flex;flex-direction:column;gap:10px">
+        <div id="mealrows" style="display:flex;flex-direction:column;gap:10px"></div>
+        <div class="row"><button class="btn ghost" type="button" data-act="addmeal">Adicionar refeição</button><button class="btn" type="submit">Salvar horários</button></div>
+      </form>
+    </div>
+    <div class="card" id="aj-dias">
       <h2>Tipos de dia</h2>
       <p class="muted small">Crie tipos como “Faculdade” ou “Em casa”. Cada tipo pode ter horários de refeição próprios (mais abaixo).</p>
       <div id="dt-list"></div>
@@ -719,13 +735,13 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
       <div class="seg" id="mt-types" role="group" aria-label="Tipo de dia" style="flex-wrap:wrap"></div>
       <div id="mt-rows" style="display:flex;flex-direction:column;gap:10px"></div>
     </div>
-    <div class="card">
+    <div class="card" id="aj-treino">
       <h2>Lembretes de treino</h2>
       <p class="muted small">Escolha o dia da semana, a hora e (se quiser) qual treino. O aviso não toca se você já registrou séries naquele dia.</p>
       <div id="ws-rows"></div>
       <div><button class="btn ghost" type="button" data-act="addws">Adicionar lembrete</button></div>
     </div>
-    <div class="card">
+    <div class="card" id="aj-avisos">
       <h2>Avisos no celular</h2>
       <p class="muted small">Os lembretes e os avisos de compra chegam pelo app <b>ntfy</b> (grátis na Play Store), assim como os avisos de contas a pagar. Abra o ntfy, toque em + e cole este código:</p>
       <div class="code" id="topic">—</div>
@@ -739,7 +755,7 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
       <h2>Nosso casal</h2>
       <div id="couple-body"></div>
     </div>
-    <div class="card">
+    <div class="card" id="aj-celular">
       <h2>Este celular</h2>
       <p class="muted small">Este celular está no espaço de <b id="meName"></b>.</p>
       <div class="row">
@@ -1121,7 +1137,7 @@ function renderPeso(){
     if(ws.length>1)g+=`<polyline class="l${q2}" points="${ws.map(x=>X(dayNum(x.date)).toFixed(1)+","+Y(x.kg).toFixed(1)).join(" ")}"/>`;
     ws.forEach((x,i)=>{g+=`<circle class="c${q2}" cx="${X(dayNum(x.date)).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="${i===ws.length-1?5.5:3.5}"/>`;});
     const e=ws[ws.length-1];g+=`<text class="val v${q2}" x="${(X(dayNum(e.date))+9).toFixed(1)}" y="${(Y(e.kg)+4).toFixed(1)}">${f1(e.kg)}</text>`;
-    $("#chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso em quilos ao longo do tempo">${g}</svg>`;
+    $("#chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc("Gráfico do peso. "+wSummary(S.sel,ws)+" Todos os registros estão no Histórico, abaixo.")}">${g}</svg>`;
     $("#legend").innerHTML=`<span><i class="dot-${S.sel}"></i>${esc(S.people[S.sel].name)}</span><span class="muted">linha tracejada: meta</span>`;
   }
   const c=coach(S.sel);
@@ -1185,14 +1201,16 @@ function renderAjustes(){
 const ACT={
   grp(b){const g=b.dataset.g;S.exv=null;S.tab=g==="hoje"?"hoje":(S.subs[g]||GROUPS[g][0][0]);if(S.tab==="compras")S.dot=false;store();renderAll();window.scrollTo({top:0});},
   tab(b){S.exv=null;S.tab=b.dataset.tab;if(S.tab==="compras")S.dot=false;store();renderAll();window.scrollTo({top:0});},
-  goimport(){S.tab="backup";store();renderAll();window.scrollTo({top:0});setTimeout(()=>{const e=$("#rc-import");if(e)e.scrollIntoView({behavior:"smooth"});},50);},
+  goimport(){S.tab="receitas";store();renderAll();const d=$("#rc-box");if(d)d.open=true;setTimeout(()=>{const e=$("#rc-import");if(e)e.scrollIntoView({behavior:"smooth"});},50);},
+  ajgo(b){const e=document.getElementById(b.dataset.to);if(e)e.scrollIntoView({behavior:"smooth",block:"start"});},
   filter(b){S.filter=b.dataset.f;renderCompras();},
   both(){S.both=!S.both;store();renderReceitas();},
   rtype(b){S.rtype=b.dataset.t;renderReceitas();},
   async delw(b){const d=b.dataset.d,i=OQ.findIndex(o=>o.table==="weights"&&o.row.person===S.sel&&o.row.date===d);
-    if(i>=0){OQ.splice(i,1);oqSave();applyPending();sched();toast("Peso ainda não enviado foi removido.");return;}
-    await mut(S.sb.from("weights").delete().eq("person",S.sel).eq("date",d),["weights"]);},
-  async dellog(b){if(pendEdit(b.dataset.id,(o,i)=>OQ.splice(i,1)))return;await mut(S.sb.from("meal_log").delete().eq("id",b.dataset.id),["log"]);},
+    if(i>=0){const op=OQ.splice(i,1)[0];oqSave();applyPending();sched();toastUndo("Peso de "+fmtDM(d)+" removido.",()=>{OQ.push(op);oqSave();applyPending();sched();});return;}
+    await delUndo("weights",{person:S.sel,date:d},["weights"],"Peso de "+fmtDM(d)+" apagado.");},
+  async dellog(b){const x=S.logAll.find(y=>String(y.id)===b.dataset.id),msg=(x?x.name:"Refeição")+" removida.";
+    if(delPending(b.dataset.id,msg))return;await delUndo("meal_log",{id:b.dataset.id},["log"],msg);},
   regslot(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;S.tab="refeicoes";renderAll();$("#lf-slot").value=sl.id;$("#lf-carb").value="";$("#lf-fat").value="";$("#lf-time").value=nowHM();$("#lf-name").value=sl.name;$("#lf-kcal").value="";$("#lf-prot").value="";
     {const it=dietOf(S.sel,sl.name);if(it.length){const t=dietSum(it);$("#lf-name").value=dietTxt(it);$("#lf-kcal").value=Math.round(t.kcal);$("#lf-prot").value=r1(t.prot);$("#lf-carb").value=r1(t.carb);$("#lf-fat").value=r1(t.fat);toast("Preenchi com o plano. Mude o que comeu diferente e registre.");}}$("#lf").scrollIntoView({behavior:"smooth",block:"center"});$("#lf-kcal").focus({preventScroll:true});},
   async applykcal(b){if(await mut(S.sb.from("people").update({kcal:+b.dataset.k}).eq("id",S.sel),["people"],"Meta ajustada para "+b.dataset.k+" kcal."));},
@@ -1203,7 +1221,7 @@ const ACT={
     const had=r.ing.length-rows.length;
     if(!rows.length){toast("Tudo já estava na lista.");return;}
     await mut(S.sb.from("shopping").upsert(rows,{onConflict:oc("id"),ignoreDuplicates:true}),["shopping"],rows.length+" item(ns) novo(s) na lista"+(had?", "+had+" já estava(m) lá":"")+".");},
-  async delitem(b){await mut(S.sb.from("shopping").delete().eq("id",b.dataset.id),["shopping"]);},
+  async delitem(b){const it=S.shop[b.dataset.id];await delUndo("shopping",{id:b.dataset.id},["shopping"],(it?it.name:"Item")+" saiu da lista.");},
   async genlist(){await mut(S.sb.from("shopping").upsert(DEFAULT_SHOP.map(x=>({id:slug(x[0]),name:x[0],qty:x[1],cat:x[2],note:x[3]||"",bought:false})),{onConflict:oc("id"),ignoreDuplicates:true}),["shopping"],"Lista criada.");},
   async newweek(){
     if(!S.confirmWeek){S.confirmWeek=true;renderCompras();setTimeout(()=>{S.confirmWeek=false;renderCompras();},4000);return;}
@@ -1317,7 +1335,7 @@ function drawChart(series){
     ws.forEach((x,i)=>{g+=`<circle class="c${p}" cx="${X(dayNum(x.date)).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="${i===ws.length-1?5.5:3.5}"/>`;});
     if(ws.length){const e=ws[ws.length-1];g+=`<text class="val v${p}" x="${(X(dayNum(e.date))+9).toFixed(1)}" y="${(Y(e.kg)+4).toFixed(1)}">${f1(e.kg)}</text>`;}
   });
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso dos dois em quilos ao longo do tempo">${g}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc("Gráfico do peso dos dois. "+series.map(x=>wSummary(x.p,x.ws)).join(" "))}">${g}</svg>`;
 }
 function renderNos(){
   const el=$("#nos-chart");if(!el)return;
@@ -1364,7 +1382,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.rest)ti
 /* ----- ajustes: tipos de dia, semana, horários por tipo, lembretes de treino ----- */
 function renderAjustes2(){
   const p=S.sel,types=S.dayTypes[p]||[],meals=S.meals[p]||[],plans=S.plans[p]||[];
-  setHTML($("#dt-list"),"dt",types.map(t=>`<div class="dtrow"><input type="text" value="${esc(t.name)}" data-chg="dtname" data-id="${esc(t.id)}" aria-label="Nome do tipo de dia"><button class="btn ghost sm" type="button" data-act="deltype" data-id="${esc(t.id)}">${S.confirmDel===t.id?"Confirmar":"Apagar"}</button></div>`).join("")||`<p class="empty">Nenhum tipo ainda.</p>`);
+  setHTML($("#dt-list"),"dt",types.map(t=>`<div class="dtrow"><input type="text" value="${esc(t.name)}" data-chg="dtname" data-id="${esc(t.id)}" aria-label="Nome do tipo de dia"><button class="btn ghost sm${armCls(t.id)}" type="button" data-act="deltype" data-id="${esc(t.id)}">${armTxt(t.id,"Apagar")}</button></div>`).join("")||`<p class="empty">Nenhum tipo ainda.</p>`);
   const opt=cur=>`<option value="">—</option>`+types.map(t=>`<option value="${esc(t.id)}"${t.id===cur?" selected":""}>${esc(t.name)}</option>`).join("");
   setHTML($("#wk-grid"),"wk",[1,2,3,4,5,6,0].map(d=>`<label>${DOW[d]}<select data-chg="wk" data-dow="${d}">${opt((S.week[p]||{})[d])}</select></label>`).join(""));
   if(!types.some(t=>t.id===S.mtType))S.mtType=types.length?types[0].id:null;
@@ -1375,7 +1393,31 @@ function renderAjustes2(){
   setHTML($("#ws-rows"),"ws",(S.wsched[p]||[]).map(w=>`<div class="wsrow"><select data-chg="ws" data-f="dow" data-id="${esc(w.id)}" aria-label="Dia da semana">${dopt(w.dow)}</select><input type="time" value="${esc(w.time)}" data-chg="ws" data-f="time" data-id="${esc(w.id)}" aria-label="Hora"><select data-chg="ws" data-f="plan_id" data-id="${esc(w.id)}" aria-label="Treino"><option value="">Qualquer treino</option>${plans.map(pl=>`<option value="${esc(pl.id)}"${pl.id===w.plan?" selected":""}>${esc(pl.name)}</option>`).join("")}</select><label class="sw"><input type="checkbox" data-chg="ws" data-f="remind" data-id="${esc(w.id)}"${w.remind?" checked":""}><span>Lembrar</span></label><button class="x" type="button" data-act="delws" data-id="${esc(w.id)}" aria-label="Remover lembrete">×</button></div>`).join("")||`<p class="empty">Nenhum lembrete de treino.</p>`);
 }
 
-function armConfirm(id){S.confirmDel=id;renderAll();setTimeout(()=>{if(S.confirmDel===id){S.confirmDel=null;renderAll();}},4000);}
+function armConfirm(id){S.confirmDel=id;renderAll();toast("Toque de novo para confirmar.",2500);setTimeout(()=>{if(S.confirmDel===id){S.confirmDel=null;S.sigs.treino="";renderAll();}},4000);}
+/* padrão de exclusão:
+   - itens simples: apagam com um toque e o aviso traz "Desfazer";
+   - o que leva outras coisas junto (treino inteiro, tipo de dia, categoria, meta): pedem um segundo toque. */
+const armTxt=(key,normal,x)=>S.confirmDel!=null&&String(S.confirmDel)===String(key)?(x?"Apagar?":"Toque de novo para apagar"):normal;
+const armCls=key=>S.confirmDel!=null&&String(S.confirmDel)===String(key)?" armed":"";
+function toastUndo(t,fn){const el=$("#toast");el.textContent="";const sp=document.createElement("span");sp.textContent=t;
+  const bt=document.createElement("button");bt.type="button";bt.className="undo";bt.textContent="Desfazer";let used=false;
+  bt.addEventListener("click",async()=>{if(used)return;used=true;clearTimeout(tt);el.hidden=true;await fn();});
+  el.append(sp,bt);el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{el.hidden=true;},7000);}
+/* apaga e guarda o que foi apagado (o servidor devolve as linhas); "Desfazer" insere de volta */
+async function delUndo(table,eq,loaders,msg,after){
+  const bb=busyBtn;busyBtn=null;if(bb){bb.disabled=true;bb.setAttribute("aria-busy","true");}
+  let rows;
+  try{let b=S.sb.from(table).delete();Object.keys(eq).forEach(k=>{b=b.eq(k,eq[k]);});rows=await q(b.select());}
+  catch(e){console.error(e);toast(saveErr(e));return false;}
+  finally{if(bb){bb.disabled=false;bb.removeAttribute("aria-busy");}}
+  await load(...loaders);if(after)after();
+  if(!rows||!rows.length){toast(msg);return true;}
+  toastUndo(msg,async()=>{const back=rows.map(r=>{const o={...r};if(typeof o.id==="number")delete o.id;return o;});
+    if(await mut(S.sb.from(table).insert(back),loaders,"Desfeito.")&&after)after();});
+  return true;}
+/* item ainda na fila (feito sem internet): tira da fila, e "Desfazer" devolve */
+function delPending(id,msg,after){let op=null;if(!pendEdit(id,(o,i)=>{op=OQ.splice(i,1)[0];}))return false;if(after)after();
+  if(op)toastUndo(msg,()=>{OQ.push(op);oqSave();applyPending();sched();if(after)after();});return true;}
 Object.assign(ACT,{
   async calprev(){let{y,m}=S.cal;m--;if(m<0){m=11;y--;}S.cal.y=y;S.cal.m=m;await ensureMonth(y,m);renderAgenda();},
   calnext(){let{y,m}=S.cal;m++;if(m>11){m=0;y++;}S.cal.y=y;S.cal.m=m;renderAgenda();},
@@ -1398,7 +1440,7 @@ Object.assign(ACT,{
     S.tr.pick=false;S.tr.built=false;S.sigs.treino="";
     if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;await mut(S.sb.from("plan_exercises").update({ex_key:null,ex_name:n}).eq("id",id),["plans"],"Trocado por "+n+".");S.sigs.treino="";renderTreino();return;}
     await mut(S.sb.from("plan_exercises").insert({plan_id:pl.id,ex_key:null,ex_name:n,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:3,reps:12,rest_s:60}),["plans"],n+" adicionado.");renderTreino();},
-  async exdel(b){await mut(S.sb.from("plan_exercises").delete().eq("id",b.dataset.id),["plans"]);},
+  async exdel(b){await delUndo("plan_exercises",{id:b.dataset.id},["plans"],"Exercício removido do treino.",()=>{S.sigs.treino="";renderTreino();});},
   async exup(b){await moveEx(b.dataset.id,-1);},
   async exdown(b){await moveEx(b.dataset.id,1);},
   plmenu(b){const id=b.dataset.id;S.tr.menu=S.tr.menu===id?null:id;S.confirmDel=null;S.sigs.treino="";renderTreino();},
@@ -1415,7 +1457,7 @@ Object.assign(ACT,{
     if(ok){delete S.draft["kg-"+ex.id];delete S.draft["rp-"+ex.id];S.sigs.treino="";renderTreino();
       if(no>=ex.sets)toast(ex.name+": todas as séries feitas!");
       startRest(ex.rest);}},
-  async delset(b){if(pendEdit(b.dataset.id,(o,i)=>OQ.splice(i,1)))return;await mut(S.sb.from("workout_sets").delete().eq("id",b.dataset.id),["sets"]);},
+  async delset(b){const rr=()=>{S.sigs.treino="";renderTreino();};if(delPending(b.dataset.id,"Série apagada.",rr))return;await delUndo("workout_sets",{id:b.dataset.id},["sets"],"Série apagada.",rr);},
   freerest(b){startRest(+b.dataset.s);},
   restadd(){if(S.rest){S.rest.end+=15000;S.rest.total+=15;tickRest();}},
   restskip(){endRest(false);},
@@ -1424,7 +1466,7 @@ Object.assign(ACT,{
   async deltype(b){if(S.confirmDel!==b.dataset.id){armConfirm(b.dataset.id);return;}S.confirmDel=null;
     await mut(S.sb.from("day_types").delete().eq("id",b.dataset.id),["dayTypes","mealTimes","week","over"],"Tipo apagado.");},
   async addws(){const pl=(S.plans[S.sel]||[])[0];await mut(S.sb.from("workout_schedule").insert({person:S.sel,dow:dowOf(todayStr()),time:"18:00",plan_id:pl?pl.id:null,remind:true}),["wsched"],"Lembrete criado. Ajuste o dia e a hora.");},
-  async delws(b){await mut(S.sb.from("workout_schedule").delete().eq("id",b.dataset.id),["wsched"]);}
+  async delws(b){await delUndo("workout_schedule",{id:b.dataset.id},["wsched"],"Lembrete removido.");}
 });
 async function moveEx(id,dir){
   const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!pl)return;
@@ -1457,7 +1499,7 @@ document.addEventListener("submit",async e=>{
 });
 
 /* ---------- v4: navegação, treino (estilo Gym Day), histórico, estatísticas, backup ---------- */
-const GROUPS={hoje:[["hoje","Início"]],dieta:[["refeicoes","Refeições"],["receitas","Receitas"],["compras","Compras"],["peso","Corpo"]],treino:[["planos","Treinos"],["historico","Histórico"],["sttreinos","Estatísticas"]],fin:[["fgastos","Gastos"],["forc","Orçamento"],["fcontas","Contas"],["fmetas","Metas"]],mais:[["agenda","Agenda"],["nos","Nós"],["ajustes","Ajustes"],["backup","Backup"]]};
+const GROUPS={hoje:[["hoje","Início"]],dieta:[["refeicoes","Refeições"],["receitas","Receitas"],["compras","Compras"],["peso","Corpo"]],treino:[["planos","Treinos"],["historico","Histórico"],["sttreinos","Estatísticas"]],fin:[["fgastos","Gastos"],["forc","Orçamento"],["fcontas","Contas"],["fmetas","Metas"]],mais:[["agenda","Agenda"],["nos","Nós"],["ajustes","Ajustes"],["backup","Dados"]]};
 const grpOf=t=>Object.keys(GROUPS).find(g=>GROUPS[g].some(x=>x[0]===t))||"hoje";
 const MCOL={"Pernas":"#F97316","Glúteos":"#EC4899","Panturrilha":"#EAB308","Peito":"#EF4444","Costas":"#3B82F6","Ombros":"#8B5CF6","Bíceps":"#14B8A6","Tríceps":"#22C55E","Abdômen":"#06B6D4","Cardio":"#94A3B8","Outros":"#64748B"};
 const grpOfKey=(key)=>{const e=key&&exByKey(key);return e?e.g:"Outros";};
@@ -1474,16 +1516,20 @@ function planName(id){const pl=(S.plans[S.sel]||[]).find(x=>x.id===id);return pl
 
 /* ----- gráficos em SVG ----- */
 const TX='style="fill:var(--ink2);font-size:16px"';
-function barsSVG(items,fmt){
+/* resumo em texto para leitores de tela e tabela "Ver os dados" embaixo dos gráficos */
+function wSummary(p,ws){const n=S.people[p].name;if(!ws.length)return n+": sem peso registrado.";const a=ws[0],e=ws[ws.length-1],g=S.people[p].goal,d=e.kg-a.kg;
+  return n+": "+ws.length+" registro"+(ws.length>1?"s":"")+" de peso, de "+f1(a.kg)+" kg em "+fmtDM(a.date)+" a "+f1(e.kg)+" kg em "+fmtDM(e.date)+(ws.length>1&&d?" ("+(d<0?"menos ":"mais ")+f1(Math.abs(d))+" kg)":"")+(g?". Meta: "+f1(g)+" kg":"")+".";}
+const dataTable=(cap,head,rows)=>`<details class="cdata"><summary>Ver os dados</summary><table><caption class="sr">${esc(cap)}</caption><thead><tr>${head.map(h=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>i?`<td class="tnum">${esc(c)}</td>`:`<th scope="row">${esc(c)}</th>`).join("")}</tr>`).join("")}</tbody></table></details>`;
+function barsSVG(items,fmt,desc){
   const W=640,H=230,L=46,R=10,T=18,B=28,mx=Math.max(1,...items.map(i=>i.v)),bw=(W-L-R)/items.length;let g="";
   [0,.5,1].forEach(f=>{const y=T+(1-f)*(H-T-B);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" style="stroke:var(--line)"/><text x="${L-6}" y="${y+4}" text-anchor="end" ${TX}>${fmt(mx*f)}</text>`;});
   const step=Math.ceil(items.length/8);
   items.forEach((it,i)=>{const h=it.v/mx*(H-T-B),x=L+i*bw+bw*.15,w=bw*.7;
     g+=`<rect x="${x.toFixed(1)}" y="${(H-B-h).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(h,it.v>0?2:0).toFixed(1)}" rx="3" style="fill:var(--me)"/>`;
     if(i%step===0)g+=`<text x="${(x+w/2).toFixed(1)}" y="${H-8}" text-anchor="middle" ${TX}>${esc(it.l)}</text>`;});
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de barras">${g}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(desc||"Gráfico de barras")}">${g}</svg>`;
 }
-function lineSVG(pts,fmt){
+function lineSVG(pts,fmt,desc){
   const W=640,H=240,L=50,R=16,T=14,B=28,ys=pts.map(p=>p.y),mn=Math.min(...ys),mx=Math.max(...ys);
   let lo=Math.floor(mn*.9),hi=Math.ceil(mx*1.05);if(hi-lo<4)hi=lo+4;
   const d0=pts[0].d,d1=pts[pts.length-1].d,span=Math.max(1,d1-d0);
@@ -1493,12 +1539,12 @@ function lineSVG(pts,fmt){
   if(pts.length>1){g+=`<polygon points="${X(d0).toFixed(1)},${H-B} ${path.join(" ")} ${X(d1).toFixed(1)},${H-B}" style="fill:var(--me);opacity:.16"/><polyline points="${path.join(" ")}" style="fill:none;stroke:var(--me);stroke-width:2.5;stroke-linejoin:round"/>`;}
   pts.forEach((p,i)=>{g+=`<circle cx="${X(p.d).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${i===pts.length-1?5:3}" style="fill:var(--me)"/>`;});
   g+=`<text x="${L}" y="${H-8}" ${TX}>${fmtDM(dayStr(d0))}</text>`;if(pts.length>1)g+=`<text x="${W-R}" y="${H-8}" text-anchor="end" ${TX}>${fmtDM(dayStr(d1))}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução da carga estimada">${g}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(desc||"Evolução da carga estimada")}">${g}</svg>`;
 }
 function donutSVG(parts,center){
   const total=parts.reduce((a,x)=>a+x.v,0)||1,r=62,C=2*Math.PI*r;let off=0,g="";
   parts.forEach(x=>{const len=x.v/total*C;g+=`<circle cx="90" cy="90" r="${r}" fill="none" stroke-width="30" style="stroke:${x.c}" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)"/>`;off+=len;});
-  return `<svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Séries por músculo" style="display:block;margin:0 auto">${g}<text x="90" y="88" text-anchor="middle" style="fill:var(--ink);font-size:26px;font-weight:700">${center}</text><text x="90" y="106" text-anchor="middle" ${TX}>séries</text></svg>`;
+  return `<svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="${esc("Séries por músculo, "+center+" no total: "+parts.map(x=>x.g+" "+x.v).join(", ")+".")}" style="display:block;margin:0 auto">${g}<text x="90" y="88" text-anchor="middle" style="fill:var(--ink);font-size:26px;font-weight:700">${center}</text><text x="90" y="106" text-anchor="middle" ${TX}>séries</text></svg>`;
 }
 
 /* ----- tela Treinos ----- */
@@ -1511,10 +1557,10 @@ function trList(){
   h+=`<div class="sec"><h2>Meus treinos</h2><span class="muted small">${plans.length}</span></div>`;
   if(plans.length)h+=`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">`+plans.map((pl,i)=>{
     const first=pl.exs[0],col=MCOL[grpOfKey(first&&first.key)]||"#555",ld=mine.filter(s=>s.plan===pl.id).reduce((m,s)=>s.date>m?s.date:m,"");
-    const open=S.tr.menu===pl.id,cf=S.confirmDel===pl.id;
+    const open=S.tr.menu===pl.id,cf=S.confirmDel!=null&&String(S.confirmDel)===String(pl.id);
     return `<div class="pcwrap" data-pc="${esc(pl.id)}"><button type="button" class="plancard" data-act="openplan" data-id="${esc(pl.id)}" style="--pc:${col}"><span class="dia">Dia ${i+1}</span><b>${esc(pl.name)}</b><span>${pl.exs.length} exercício${pl.exs.length===1?"":"s"}</span><span>${ld?"Último: "+fmtDM(ld):"Ainda não feito"}</span></button>
       <button type="button" class="kebab" data-act="plmenu" data-id="${esc(pl.id)}" aria-label="Opções do treino ${esc(pl.name)}" aria-expanded="${open}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
-      ${open?`<div class="pcmenu" role="menu"><button type="button" role="menuitem" data-act="pledit" data-id="${esc(pl.id)}">Editar treino</button><button type="button" role="menuitem" class="danger" data-act="delplan" data-id="${esc(pl.id)}">${cf?"Toque de novo para excluir":"Excluir treino"}</button></div>`:""}</div>`;}).join("")+`</div>`;
+      ${open?`<div class="pcmenu" role="menu"><button type="button" role="menuitem" data-act="pledit" data-id="${esc(pl.id)}">Editar treino</button><button type="button" role="menuitem" class="danger" data-act="delplan" data-id="${esc(pl.id)}">${cf?"Toque de novo para apagar":"Apagar treino"}</button></div>`:""}</div>`;}).join("")+`</div>`;
   else h+=`<div class="card"><p class="empty">Nenhum treino ainda. Crie o primeiro abaixo (ex.: Treino A, pernas) ou importe um arquivo CSV.</p></div>`;
   h+=`<div class="card"><form class="f" id="np-form"><label style="flex-basis:100%">Novo treino<input type="text" id="np-name" placeholder="Ex.: Treino A, pernas e glúteos" autocomplete="off" required></label><button class="btn" type="submit">Criar treino</button></form>
     <div class="row" style="margin-top:12px"><label class="btn ghost sm">Importar CSV<input type="file" class="csvin" data-auto="plano" multiple hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="treino">Baixar modelo</button>${plans.length?`<button class="btn ghost sm" type="button" data-act="bkcsv" data-k="fichas">Exportar</button>`:""}</div>
@@ -1536,7 +1582,7 @@ function trSession(pl){
   const p=S.sel,today=todayStr(),edit=S.tr.edit,act=activeSess(pl.id);
   let h="";
   if(edit)h+=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="tredit">← Voltar</button><span class="muted small">Editando</span></div>
-    <div class="card"><label class="label" for="plname">Nome do treino</label><input type="text" id="plname" value="${esc(pl.name)}" data-chg="plname" data-id="${esc(pl.id)}"><div><button class="btn ghost sm" type="button" data-act="delplan" data-id="${esc(pl.id)}">${S.confirmDel===pl.id?"Confirmar: apagar este treino":"Apagar treino"}</button></div></div>`;
+    <div class="card"><label class="label" for="plname">Nome do treino</label><input type="text" id="plname" value="${esc(pl.name)}" data-chg="plname" data-id="${esc(pl.id)}"><div><button class="btn ghost sm${armCls(pl.id)}" type="button" data-act="delplan" data-id="${esc(pl.id)}">${armTxt(pl.id,"Apagar treino")}</button></div></div>`;
   else h+=`<div class="card" style="position:sticky;top:var(--abh,0px);z-index:5"><div class="row spread"><div><div class="muted small">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar treino</button></div></div></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios.</p></div>`;
   pl.exs.forEach((ex,i)=>{
@@ -1555,7 +1601,7 @@ function trSession(pl){
       h+=`<p class="muted small tnum">Meta: ${ex.sets} × ${ex.reps} · descanso ${ex.rest} s</p>`;
       if(lt)h+=`<p class="muted small tnum">Última vez (${fmtDM(lt.date)}): ${lt.sets.map(s=>kgTxt(s.kg)+" kg × "+s.reps).join(" · ")}</p>`;
       if(ts.length)h+=`<div>${ts.map(s=>String(S.tr.eset)===String(s.id)?`<div class="hset" style="flex-wrap:wrap;align-items:flex-end"><span class="setc tnum">${s.no}</span><label class="grow" style="font-size:13px;color:var(--ink2);flex:1 1 90px">Peso (kg)<input type="text" inputmode="decimal" id="es-kg" value="${esc(String(s.kg).replace(".",","))}"></label><label class="grow" style="font-size:13px;color:var(--ink2);flex:1 1 90px">Repetições<input type="number" inputmode="numeric" id="es-rp" value="${esc(s.reps)}"></label><div class="row" style="gap:6px"><button class="btn sm" type="button" data-act="setsave" data-id="${esc(s.id)}">Salvar</button><button class="btn ghost sm" type="button" data-act="setcancel">Cancelar</button></div></div>`
-        :`<div class="hset"><span class="setc tnum">${s.no}</span><button type="button" class="grow tnum" data-act="seted" data-id="${esc(s.id)}" style="background:transparent;border:0;text-align:left;padding:0;min-height:44px" aria-label="Corrigir série ${s.no}: ${kgTxt(s.kg)} kg, ${s.reps} repetições"><b>${kgTxt(s.kg)} kg × ${s.reps}</b> <span class="muted small">editar</span>${pendTag(s)}</button><button class="x" type="button" data-act="delset" data-id="${esc(s.id)}" aria-label="Apagar série ${s.no}">${S.confirmDel==="set"+s.id?"Apagar?":"×"}</button></div>`).join("")}</div>`;
+        :`<div class="hset"><span class="setc tnum">${s.no}</span><button type="button" class="grow tnum" data-act="seted" data-id="${esc(s.id)}" style="background:transparent;border:0;text-align:left;padding:0;min-height:44px" aria-label="Corrigir série ${s.no}: ${kgTxt(s.kg)} kg, ${s.reps} repetições"><b>${kgTxt(s.kg)} kg × ${s.reps}</b> <span class="muted small">editar</span>${pendTag(s)}</button><button class="x" type="button" data-act="delset" data-id="${esc(s.id)}" aria-label="Apagar série ${s.no}">×</button></div>`).join("")}</div>`;
       h+=`<div class="row" style="align-items:flex-end;gap:8px"><label class="grow" style="font-size:13px;color:var(--ink2)">Peso (kg)<input type="text" inputmode="decimal" id="kg-${esc(ex.id)}" value="${esc(kgv)}" placeholder="0"></label><label class="grow" style="font-size:13px;color:var(--ink2)">Repetições<input type="number" inputmode="numeric" id="rp-${esc(ex.id)}" value="${esc(rpv)}"></label><button class="btn" type="button" data-act="addset" data-id="${esc(ex.id)}">Série ${ts.length+1}</button></div>`;
     }
     h+=`</article>`;
@@ -1567,14 +1613,13 @@ function trSession(pl){
 /* painel de edição de um exercício durante o treino (estilo Gym Day) */
 function exLiveEdit(pl,ex,i,done){
   const st=(lab,f,v,unit)=>`<div class="stepper"><span class="muted small">${lab}</span><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" type="button" data-act="exstep" data-id="${esc(ex.id)}" data-f="${f}" data-d="-1" aria-label="Diminuir ${lab.toLowerCase()}">−</button><b class="tnum" style="min-width:42px;text-align:center">${v}${unit||""}</b><button class="btn ghost sm" type="button" data-act="exstep" data-id="${esc(ex.id)}" data-f="${f}" data-d="1" aria-label="Aumentar ${lab.toLowerCase()}">+</button></div></div>`;
-  const rm=S.confirmDel==="rm"+ex.id;
   return `<div class="exedit">
     <div class="steppers">${st("Séries","sets",ex.sets)}${st("Repetições","reps",ex.reps)}${st("Descanso","rest_s",ex.rest," s")}</div>
     <div class="row" style="gap:8px">
       <button class="btn ghost sm" type="button" data-act="exswap" data-id="${esc(ex.id)}">⇄ Trocar</button>
       <button class="btn ghost sm" type="button" data-act="exup" data-id="${esc(ex.id)}"${i===0?" disabled":""} aria-label="Subir ${esc(ex.name)}">↑</button>
       <button class="btn ghost sm" type="button" data-act="exdown" data-id="${esc(ex.id)}"${i===pl.exs.length-1?" disabled":""} aria-label="Descer ${esc(ex.name)}">↓</button>
-      <button class="btn ghost sm" type="button" data-act="exrm" data-id="${esc(ex.id)}" style="${rm?"border-color:var(--bad);color:var(--bad)":""}">${rm?"Confirmar remoção":"Remover"}</button>
+      <button class="btn ghost sm" type="button" data-act="exrm" data-id="${esc(ex.id)}" style="">Remover</button>
     </div>
     ${rm&&done?`<p class="small late">As ${done} série${done===1?"":"s"} já feita${done===1?"":"s"} hoje continua${done===1?"":"m"} no histórico.</p>`:""}
   </div>`;
@@ -1589,17 +1634,15 @@ Object.assign(ACT,{
     if(f==="rest_s")ex.rest=n;else ex[f]=n;S.sigs.treino="";renderTreino();
     await mut(S.sb.from("plan_exercises").update({[f]:n}).eq("id",ex.id),["plans"]);S.sigs.treino="";renderTreino();},
   exswap(b){S.tr.swap=b.dataset.id;S.tr.pick=true;S.tr.built=false;S.tr.q="";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
-  exrm(b){const id=b.dataset.id;if(S.confirmDel!=="rm"+id){armConfirm("rm"+id);S.sigs.treino="";return;}S.confirmDel=null;S.tr.open=null;
-    mut(S.sb.from("plan_exercises").delete().eq("id",id),["plans"],"Exercício removido do treino.").then(()=>{S.sigs.treino="";renderTreino();});},
+  exrm(b){const id=b.dataset.id;S.tr.open=null;delUndo("plan_exercises",{id},["plans"],"Exercício removido do treino.",()=>{S.sigs.treino="";renderTreino();});},
   seted(b){S.tr.eset=b.dataset.id;S.sigs.treino="";renderTreino();const k=$("#es-kg");if(k){k.focus();k.select();}},
   setcancel(){S.tr.eset=null;trRefresh();},
   async setsave(b){const kgv=parseFloat(String($("#es-kg").value).replace(",",".")),reps=parseInt($("#es-rp").value,10);
     if(!(reps>0)){toast("Informe as repetições.");return;}const kg=isFinite(kgv)&&kgv>=0?kgv:0;
     if(pendEdit(b.dataset.id,o=>{o.row.kg=kg;o.row.reps=reps;})){S.tr.eset=null;trRefresh();toast("Série corrigida.");return;}
     if(await mut(S.sb.from("workout_sets").update({kg,reps}).eq("id",b.dataset.id),["sets"],"Série corrigida.")){S.tr.eset=null;trRefresh();}},
-  delset(b){const id=b.dataset.id;if(S.confirmDel!=="set"+id){armConfirm("set"+id);S.sigs.treino="";return;}S.confirmDel=null;
-    if(pendEdit(id,(o,i)=>OQ.splice(i,1))){S.sigs.treino="";renderTreino();toast("Série apagada.");return;}
-    mut(S.sb.from("workout_sets").delete().eq("id",id),["sets"],"Série apagada.").then(()=>{S.sigs.treino="";renderTreino();});}
+  delset(b){const id=b.dataset.id,rr=()=>{S.sigs.treino="";renderTreino();};
+    if(delPending(id,"Série apagada.",rr))return;delUndo("workout_sets",{id},["sets"],"Série apagada.",rr);}
 });
 /* ----- detalhe do exercício ----- */
 function exvHTML(){
@@ -1623,7 +1666,9 @@ function exvHTML(){
     const ds=dates.filter(d=>d>=a),pts=ds.map(d=>({d:dayNum(d),y:Math.max(...byDate[d].map(s=>e1rm(s.kg,s.reps)))}));
     const bb=ds.length?rows.filter(s=>s.date>=a).reduce((m,s)=>s.kg>(m?m.kg:-1)?s:m,null):null;
     h+=`<div class="pills">${[["90","90 dias"],["mes","Mês"],["ano","Ano"],["todos","Todos"]].map(([k,n])=>`<button type="button" class="pill" data-act="exvper" data-p="${k}" aria-pressed="${per===k}">${n}</button>`).join("")}</div>
-    <div class="card chartwrap"><h3>1RM estimado (kg)</h3>${pts.length?lineSVG(pts,v=>String(Math.round(v))):`<p class="empty">Sem séries neste período.</p>`}</div>
+    <div class="card chartwrap"><h3>1RM estimado (kg)</h3>${pts.length?(()=>{const best=pts.reduce((m,x)=>x.y>m.y?x:m,pts[0]),a=pts[0],e=pts[pts.length-1];
+      const desc=`1RM estimado de ${x.name}: ${pts.length} treino${pts.length>1?"s":""}, de ${Math.round(a.y)} kg em ${fmtDM(dayStr(a.d))} a ${Math.round(e.y)} kg em ${fmtDM(dayStr(e.d))}. Maior: ${Math.round(best.y)} kg em ${fmtDM(dayStr(best.d))}.`;
+      return lineSVG(pts,v=>String(Math.round(v)),desc)+dataTable("1RM estimado por treino",["Data","1RM (kg)"],pts.slice().reverse().map(x=>[fmtDM(dayStr(x.d)),String(Math.round(x.y))]));})():`<p class="empty">Sem séries neste período.</p>`}</div>
     <div class="tiles"><div class="tile hl"><span class="muted small">Peso mais pesado</span><b class="tnum">${bb?kgTxt(bb.kg)+" kg":"—"}</b>${bb?`<span class="muted small">${fmtDM(bb.date)}</span>`:""}</div><div class="tile"><span class="muted small">Treinos no período</span><b class="tnum">${ds.length}</b></div></div>`;
   }
   return h;
@@ -1699,7 +1744,9 @@ function renderStTreinos(){
   const nav=per==="todos"?"":`<div class="mnav"><button class="btn ghost sm" type="button" data-act="stoff" data-d="-1" aria-label="Período anterior">‹</button><b class="cap">${esc(R.label)}</b><button class="btn ghost sm" type="button" data-act="stoff" data-d="1" aria-label="Próximo período"${S.st.off>=0?" disabled":""}>›</button></div>`;
   const html=`<div class="pills">${[["semana","Semana"],["mes","Mês"],["ano","Ano"],["todos","Todos"]].map(([k,n])=>`<button type="button" class="pill" data-act="stper" data-p="${k}" aria-pressed="${per===k}">${n}</button>`).join("")}</div>${nav}
    <div class="tiles"><div class="tile hl"><span class="muted small">Sessões</span><b class="tnum">${days.size}</b></div><div class="tile"><span class="muted small">Tempo total</span><b class="tnum">${tot?(Math.round(tot/6)/10).toString().replace(".",",")+" h":"0 h"}</b></div><div class="tile"><span class="muted small">Duração média</span><b class="tnum">${withDur?fmtDur(tot/withDur):"—"}</b></div><div class="tile"><span class="muted small">Séries concluídas</span><b class="tnum">${sets.length}</b></div></div>
-   <div class="card chartwrap"><div class="pills">${[["volume","Volume (kg)"],["reps","Repetições"],["duracao","Duração"]].map(([k,n])=>`<button type="button" class="pill" data-act="stmet" data-m="${k}" aria-pressed="${mt===k}">${n}</button>`).join("")}</div>${buckets.length?barsSVG(buckets,fmtB):`<p class="empty">Sem dados neste período.</p>`}</div>
+   <div class="card chartwrap"><div class="pills">${[["volume","Volume (kg)"],["reps","Repetições"],["duracao","Duração"]].map(([k,n])=>`<button type="button" class="pill" data-act="stmet" data-m="${k}" aria-pressed="${mt===k}">${n}</button>`).join("")}</div>${buckets.length?(()=>{const mn={volume:"Volume em kg",reps:"Repetições",duracao:"Duração dos treinos"}[mt],tot=buckets.reduce((a,x)=>a+x.v,0),top=buckets.reduce((m,x)=>x.v>m.v?x:m,buckets[0]);
+      const desc=`${mn} por ${per==="semana"?"dia":per==="mes"?"dia":"mês"}, ${R.label}: total ${fmtB(tot)}`+(top.v>0?`; maior em ${top.l}, ${fmtB(top.v)}.`:".");
+      return barsSVG(buckets,fmtB,desc)+dataTable(mn+", "+R.label,[per==="semana"||per==="mes"?"Dia":"Mês",mn],buckets.filter(x=>x.v>0).map(x=>[x.l,fmtB(x.v)]));})():`<p class="empty">Sem dados neste período.</p>`}</div>
    <div class="card"><h3>Séries por músculo</h3>${parts.length?donutSVG(parts,sets.length)+`<div class="legend2" style="margin-top:12px">${parts.map(x=>`<div style="--c:${x.c}"><span><b>${esc(x.g)}</b><span class="muted small tnum">${x.v} série${x.v>1?"s":""} · ${Math.round(x.v/sets.length*100)}%</span></span></div>`).join("")}</div>`:`<p class="empty">Sem séries neste período.</p>`}</div>
    <div class="card"><h3>Exercícios mais feitos</h3>${exs.length?exs.map(e=>`<button type="button" class="exrow" style="margin-top:8px" data-act="openex" data-k="${esc(e.k)}" data-key="${esc(e.key)}" data-n="${esc(e.n)}">${exThumb(e.key)}<span class="t"><b>${esc(e.n)}</b><span class="muted small tnum">${e.c} série${e.c>1?"s":""}</span></span></button>`).join(""):`<p class="empty">Nada registrado neste período.</p>`}</div>`;
   if(S.sigs.st===html)return;S.sigs.st=html;el.innerHTML=html;
@@ -1738,7 +1785,7 @@ Object.assign(ACT,{
   stper(b){S.st.per=b.dataset.p;S.st.off=0;renderStTreinos();},
   stoff(b){S.st.off=Math.min(0,S.st.off+(+b.dataset.d));renderStTreinos();},
   stmet(b){S.st.metric=b.dataset.m;renderStTreinos();},
-  async delrcp(b){await mut(S.sb.from("recipes_custom").delete().eq("id",b.dataset.id),["custom"],"Receita apagada.");}
+  async delrcp(b){await delUndo("recipes_custom",{id:b.dataset.id},["custom"],"Receita apagada.");}
 });
 
 /* ----- Backup e importação ----- */
@@ -1877,7 +1924,7 @@ function renderDiet(){
     else{const tot=dietSum(all),k=S.people[p].kcal;
       h=groups.map(g=>{const t=dietSum(g.it);return `<div style="margin-top:10px"><div class="row spread"><b>${esc(g.n)}</b><span class="muted small tnum">${Math.round(t.kcal)} kcal</span></div>${g.known?"":`<p class="muted small">Essa refeição não está nos seus horários. Crie em Mais, Ajustes com o mesmo nome.</p>`}
         <ul class="clean">${g.it.map(x=>`<li><span>${esc(x.food)}${x.qty?` <span class="muted">${esc(x.qty)}</span>`:""}<br><span class="muted small tnum">${macroTxt(x)}</span></span><button class="x" type="button" data-act="dtdel" data-id="${esc(x.id)}" aria-label="Tirar ${esc(x.food)} da dieta">×</button></li>`).join("")}</ul></div>`;}).join("")
-        +`<p class="tnum" style="margin-top:12px"><b>Total do dia:</b> ${macroTxt(tot)}${k?` <span class="muted small">(meta ${k} kcal)</span>`:""}</p><div><button class="btn ghost sm" type="button" data-act="dtclear">Apagar a dieta padrão</button></div>`;}
+        +`<p class="tnum" style="margin-top:12px"><b>Total do dia:</b> ${macroTxt(tot)}${k?` <span class="muted small">(meta ${k} kcal)</span>`:""}</p><div><button class="btn ghost sm${armCls("dtclear")}" type="button" data-act="dtclear">${armTxt("dtclear","Apagar a dieta padrão")}</button></div>`;}
   }
   if(S.dietSig===h)return;S.dietSig=h;el.innerHTML=h;
 }
@@ -1897,9 +1944,9 @@ Object.assign(ACT,{
     await omut({table:"meal_log",op:"insert",loader:"log",row:logRow(x,free?sl.id:null)},"Registrado: "+shortName(x.name)+(free?" ("+sl.name+")":"")+".");},
   async ateplan(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;const it=dietOf(S.sel,sl.name);if(!it.length)return;const t=dietSum(it);
     await omut({table:"meal_log",op:"insert",loader:"log",row:{person:S.sel,date:todayStr(),slot_id:sl.id,name:dietTxt(it),kcal:Math.round(t.kcal),protein:r1(t.prot),carbs:r1(t.carb),fat:r1(t.fat),eaten_at:nowHM()}},sl.name+" registrado conforme o plano.");},
-  async dtdel(b){await mut(S.sb.from("diet_plan").delete().eq("id",b.dataset.id),["diet"]);},
-  async dtclear(){if(!confirm("Apagar toda a dieta padrão de "+S.people[S.sel].name+"? O que você já registrou como comido não é apagado."))return;
-    await mut(S.sb.from("diet_plan").delete().eq("person",S.sel),["diet"],"Dieta padrão apagada.");}
+  async dtdel(b){await delUndo("diet_plan",{id:b.dataset.id},["diet"],"Alimento tirado da dieta.");},
+  async dtclear(){if(S.confirmDel!=="dtclear"){armConfirm("dtclear");return;}S.confirmDel=null;
+    await delUndo("diet_plan",{person:S.sel},["diet"],"Dieta padrão apagada. O que já foi registrado como comido continua.");}
 });
 $("#df").addEventListener("submit",async e=>{e.preventDefault();if(!S.dietOk){toast("Rode o dieta_padrao.sql no Supabase primeiro.");return;}
   const meal=$("#df-meal").value,food=$("#df-food").value.trim(),qty=$("#df-qty").value.trim();if(!meal||!food){toast("Escolha a refeição e escreva o alimento.");return;}
@@ -1947,7 +1994,7 @@ async function autoImport(files,want){
     try{a=analyseCSV(await readText(file));}catch(err){console.error(err);a={err:"Não consegui ler esse arquivo como CSV."};}
     if(a.err){ok=false;out.push(nm+a.err);continue;}
     if(a.kind==="treino"&&want==="plano")a=histToPlans(a);
-    if(a.kind!=="plano"&&a.kind!=="dieta"){ok=false;out.push(nm+"Esse arquivo é um histórico de "+(a.kind==="peso"?"peso":"treinos feitos")+", não uma ficha. Importe em Mais, Backup, Importar de outro app.");continue;}
+    if(a.kind!=="plano"&&a.kind!=="dieta"){ok=false;out.push(nm+"Esse arquivo é um histórico de "+(a.kind==="peso"?"peso":"treinos feitos")+", não uma ficha. Importe em Mais, Dados, Importar de outro app.");continue;}
     if(a.kind==="dieta"){
       if(!S.dietOk){ok=false;out.push(nm+"Para importar a dieta, rode o arquivo dieta_padrao.sql no Supabase uma vez.");continue;}
       const rep=(S.diet[p]||[]).filter(x=>a.meals.some(m=>norm(m.name)===norm(x.meal))).length;
@@ -2324,10 +2371,10 @@ function renderFin(){
     <p class="muted small">Soma de todos os gastos do casal, já descontada a parte de cada um e os acertos feitos.</p>
     <form class="f" id="fsf"><label>Valor do acerto (R$)<input type="text" id="fs-amt" inputmode="decimal" value="${esc(String(d.amount.toFixed(2)).replace(".",","))}" autocomplete="off"></label><button class="btn" type="submit">Registrar que ${esc(pname(d.from))} pagou</button></form>`
     :`<p class="good">Tudo acertado entre vocês.</p>`)+
-    (ls.length?`<details><summary>Últimos acertos</summary><ul class="clean">${ls.map(s=>`<li><span class="small"><span class="tnum">${fmtDM(s.date)}</span> · ${esc(pname(s.from))} pagou ${brl(s.amount)} para ${esc(pname(s.to))}</span><button class="x" type="button" data-act="fdelsetl" data-id="${s.id}" aria-label="Apagar acerto">${S.confirmDel==="s"+s.id?"Apagar?":"×"}</button></li>`).join("")}</ul></details>`:""));
+    (ls.length?`<details><summary>Últimos acertos</summary><ul class="clean">${ls.map(s=>`<li><span class="small"><span class="tnum">${fmtDM(s.date)}</span> · ${esc(pname(s.from))} pagou ${brl(s.amount)} para ${esc(pname(s.to))}</span><button class="x" type="button" data-act="fdelsetl" data-id="${s.id}" aria-label="Apagar acerto">×</button></li>`).join("")}</ul></details>`:""));
   const byDay={};sm.ex.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id).forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e);});
   const expRow=e=>{const who=e.scope==="casal"?`pago por ${esc(pname(e.paid_by))} · sua parte ${brl(e.amount*shareOf(e,me))}`:`<span class="badge">só seu</span>`;
-    return `<li><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(e.desc)}</b><span class="muted small">${esc(catName(e.cat))} · ${who}</span></span><span class="tnum" style="white-space:nowrap">${brl(e.amount)}</span><button class="x" type="button" data-act="fdelexp" data-id="${e.id}" aria-label="Apagar ${esc(e.desc)}">${S.confirmDel==="e"+e.id?"Apagar?":"×"}</button></li>`;};
+    return `<li><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(e.desc)}</b><span class="muted small">${esc(catName(e.cat))} · ${who}</span></span><span class="tnum" style="white-space:nowrap">${brl(e.amount)}</span><button class="x${armCls("e"+e.id)}" type="button" data-act="fdelexp" data-id="${e.id}" aria-label="Apagar ${esc(e.desc)}">${armTxt("e"+e.id,"×",1)}</button></li>`;};
   setHTML($("#fg-list"),"fglist",`<div class="row spread"><h2>Lançamentos</h2><span class="muted small">${sm.ex.length} no mês</span></div>`+(sm.ex.length?Object.keys(byDay).map(k=>`<div class="grp"><h3 class="cap">${esc(new Date(k+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"short"}))}</h3><ul class="clean">${byDay[k].map(expRow).join("")}</ul></div>`).join(""):`<p class="empty">Nenhum gasto neste mês.</p>`));
 
   /* Orçamento */
@@ -2350,14 +2397,14 @@ function renderFin(){
   const catRow=c=>{const v=spent[c.id]||0,lim=c.limit,over=lim&&v>lim;
     return `<div class="macro"><div class="row" style="gap:8px"><span class="grow"><b>${esc(c.name)}</b> <span class="tnum">${brl(v)}</span>${lim?`<span class="muted small"> de ${brl(lim)}</span>`:""}${pend[c.id]?`<span class="muted small"> · ${brl(pend[c.id])} a pagar</span>`:""}</span>
       <input type="text" inputmode="decimal" style="width:110px;min-height:44px;padding:6px 10px" placeholder="Limite" value="${lim?esc(String(lim).replace(".",",")):""}" data-chg="flimit" data-id="${c.id}" aria-label="Limite de ${esc(c.name)}">
-      <button class="x" type="button" data-act="fdelcat" data-id="${c.id}" aria-label="Apagar categoria ${esc(c.name)}">${S.confirmDel==="c"+c.id?"Apagar?":"×"}</button></div>
+      <button class="x${armCls("c"+c.id)}" type="button" data-act="fdelcat" data-id="${c.id}" aria-label="Apagar categoria ${esc(c.name)}">${armTxt("c"+c.id,"×",1)}</button></div>
       <div class="bar${over?" over":""}"><span style="width:${lim?Math.min(100,v/lim*100).toFixed(0):0}%"></span></div>
       ${over?`<span class="small late">Passou ${brl(v-lim)} do limite</span>`:varTxt(v,pspent[c.id]||0)}</div>`;};
   const unc=spent[0]?`<p class="muted small">Sem categoria: ${brl(spent[0])}</p>`:"";
   setHTML($("#fo-cats"),"focats",F.cats.map(catRow).join("")+unc);
   setHTML($("#fo-inc"),"foinc",["a","b"].map(p=>{const list=F.income.filter(i=>i.person===p);
     return `<li style="flex-direction:column;align-items:stretch;gap:4px"><div class="row spread"><b><i class="dot-${p}" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px"></i>${esc(pname(p))}</b><b class="tnum">${brl(incomeOf(p))}</b></div>
-      ${p===me?list.map(i=>`<div class="row spread small"><label class="sw"><input type="checkbox" data-chg="fincact" data-id="${i.id}" ${i.active?"checked":""}><span>${esc(i.name)} · ${brl(i.amount)}</span></label><button class="x" type="button" data-act="fdelinc" data-id="${i.id}" aria-label="Apagar ${esc(i.name)}">${S.confirmDel==="i"+i.id?"Apagar?":"×"}</button></div>`).join("")||`<span class="muted small">Cadastre sua renda abaixo.</span>`:(list.length?"":`<span class="muted small">${esc(pname(p))} ainda não cadastrou a renda.</span>`)}</li>`;}).join(""));
+      ${p===me?list.map(i=>`<div class="row spread small"><label class="sw"><input type="checkbox" data-chg="fincact" data-id="${i.id}" ${i.active?"checked":""}><span>${esc(i.name)} · ${brl(i.amount)}</span></label><button class="x" type="button" data-act="fdelinc" data-id="${i.id}" aria-label="Apagar ${esc(i.name)}">×</button></div>`).join("")||`<span class="muted small">Cadastre sua renda abaixo.</span>`:(list.length?"":`<span class="muted small">${esc(pname(p))} ainda não cadastrou a renda.</span>`)}</li>`;}).join(""));
 
   /* Contas */
   const bills=visBills();
@@ -2365,7 +2412,7 @@ function renderFin(){
     return `<li style="flex-wrap:wrap"><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(b.name)} ${b.scope!=="casal"?'<span class="badge">só sua</span>':""}</b><span class="small"><span class="tnum muted">dia ${b.day} · ${brl(pe?pe.amount:b.amount)}</span> · <span class="${st.cls}">${esc(st.txt)}</span></span></span>
       ${st.paid?`<button class="btn ghost sm" type="button" data-act="funpay" data-id="${b.id}">${S.confirmDel==="u"+b.id?"Desfazer?":"Desfazer"}</button>`
       :`<input type="text" inputmode="decimal" style="width:100px;min-height:44px;padding:6px 10px" value="${esc(b.amount.toFixed(2).replace(".",","))}" data-billamt="${b.id}" aria-label="Valor pago de ${esc(b.name)}"><button class="btn sm" type="button" data-act="fpay" data-id="${b.id}">Paguei</button>`}
-      <button class="x" type="button" data-act="fdelbill" data-id="${b.id}" aria-label="Apagar conta ${esc(b.name)}">${S.confirmDel==="b"+b.id?"Apagar?":"×"}</button></li>`;};
+      <button class="x" type="button" data-act="fdelbill" data-id="${b.id}" aria-label="Apagar conta ${esc(b.name)}">×</button></li>`;};
   const open=bills.filter(b=>!billPay(b,m)),tot=sum(bills.map(b=>b.amount)),openTot=sum(open.map(b=>b.amount));
   setHTML($("#fc-list"),"fclist",monthNav()+`<div class="row spread"><h2>Contas do mês</h2><span class="muted small tnum">${bills.length-open.length} de ${bills.length} pagas</span></div>`+
     (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul><p class="muted small">“Paguei” lança o gasto automaticamente, com a divisão proporcional quando a conta é do casal.</p>`:`<p class="empty">Nenhuma conta fixa cadastrada.</p>`));
@@ -2374,7 +2421,7 @@ function renderFin(){
   const goals=F.goals.filter(g=>!g.archived);
   setHTML($("#fm-list"),"fmlist",goals.length?goals.map(g=>{const sv=goalSaved(g),pct=Math.max(0,Math.min(100,sv/g.target*100)),rest=Math.max(0,g.target-sv);
     let pace="";if(g.deadline&&rest>0){const ml=(+g.deadline.slice(0,4)-+todayStr().slice(0,4))*12+(+g.deadline.slice(5,7)-+todayStr().slice(5,7));pace=ml>0?`Para chegar até ${fmtDM(g.deadline)}/${g.deadline.slice(0,4)}: ${brl(rest/ml)} por mês (${brl(rest/ml/2)} cada).`:`O prazo (${fmtDM(g.deadline)}/${g.deadline.slice(0,4)}) já chegou.`;}
-    return `<div class="card"><div class="row spread"><h2>${esc(g.name)}</h2><button class="x" type="button" data-act="fdelgoal" data-id="${g.id}" aria-label="Apagar meta ${esc(g.name)}">${S.confirmDel==="g"+g.id?"Apagar?":"×"}</button></div>
+    return `<div class="card"><div class="row spread"><h2>${esc(g.name)}</h2><button class="x${armCls("g"+g.id)}" type="button" data-act="fdelgoal" data-id="${g.id}" aria-label="Apagar meta ${esc(g.name)}">${armTxt("g"+g.id,"×",1)}</button></div>
       <div class="row spread"><b class="tnum" style="font-family:var(--font-display);font-size:24px">${brl(sv)}</b><span class="muted small tnum">de ${brl(g.target)} · ${pct.toFixed(0)}%</span></div>
       <div class="bar"><span style="width:${pct.toFixed(0)}%"></span></div>
       <p class="small muted">${esc(pname("a"))} ${brl(goalSaved(g,"a"))} · ${esc(pname("b"))} ${brl(goalSaved(g,"b"))}${rest>0?" · faltam "+brl(rest):" · meta alcançada!"}</p>
@@ -2405,11 +2452,13 @@ Object.assign(ACT,{
   fnewcatx(b){const f=b.dataset.f;$("#"+f+"-nc").hidden=true;$("#"+f+"-nc-in").value="";$("#"+f+"-cat").value="";},
   fmonth(b){const k=+b.dataset.k;S.fin.month=k?monthAdd(S.fin.month,k):curMonth();renderAll();},
   fdelexp(b){const e=S.fin.exp.find(x=>x.id===+b.dataset.id);if(!e)return;
+    if(!e.bill){delUndo("fin_expenses",{id:e.id},["fin"],"Gasto apagado: "+e.desc+".");return;}
     finDel("e"+e.id,async()=>{if(e.bill)await q(S.sb.from("fin_bill_payments").delete().eq("expense_id",e.id)).catch(()=>{});await mut(S.sb.from("fin_expenses").delete().eq("id",e.id),["fin"],"Gasto apagado.");});},
-  fdelsetl(b){const id=+b.dataset.id;finDel("s"+id,()=>mut(S.sb.from("fin_settlements").delete().eq("id",id),["fin"],"Acerto apagado."));},
+  fdelsetl(b){delUndo("fin_settlements",{id:+b.dataset.id},["fin"],"Acerto apagado.");},
   fdelcat(b){const id=+b.dataset.id;finDel("c"+id,()=>mut(S.sb.from("fin_categories").delete().eq("id",id),["fin"],"Categoria apagada. Os gastos dela ficaram sem categoria."));},
-  fdelinc(b){const id=+b.dataset.id;finDel("i"+id,()=>mut(S.sb.from("fin_income").delete().eq("id",id),["fin"],"Renda apagada."));},
-  fdelbill(b){const id=+b.dataset.id;finDel("b"+id,()=>mut(S.sb.from("fin_bills").update({active:false}).eq("id",id),["fin"],"Conta removida. Os pagamentos já lançados continuam nos gastos."));},
+  fdelinc(b){delUndo("fin_income",{id:+b.dataset.id},["fin"],"Renda apagada.");},
+  async fdelbill(b){const id=+b.dataset.id;if(await mut(S.sb.from("fin_bills").update({active:false}).eq("id",id),["fin"]))
+    toastUndo("Conta removida. Os pagamentos já lançados continuam nos gastos.",()=>mut(S.sb.from("fin_bills").update({active:true}).eq("id",id),["fin"],"Conta de volta."));},
   fdelgoal(b){const id=+b.dataset.id;finDel("g"+id,()=>mut(S.sb.from("fin_goals").delete().eq("id",id),["fin"],"Meta apagada."));},
   async fpay(b){
     const bill=S.fin.bills.find(x=>x.id===+b.dataset.id);if(!bill)return;const m=S.fin.month;if(billPay(bill,m))return;
