@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#09090B">
+<script>/* tema antes de desenhar, para não piscar */try{document.documentElement.dataset.theme=localStorage.getItem("dad-theme")||"dark";}catch(e){document.documentElement.dataset.theme="dark";}</script>
 <title>A Dois</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -108,9 +109,9 @@
   <section class="tab" id="tab-dieta" aria-label="Plano">
     <div class="card" id="diet-card">
       <h2>Minha dieta padrão</h2>
-      <p class="muted small">O que você planeja comer em cada refeição. Aparece em Refeições de hoje com o botão “Comi o plano”. Se comer algo diferente, use “Outra coisa” e ajuste à mão.</p>
+      <p class="muted small">O que você planeja comer. Em Refeições, vira o botão “Comi o plano”.</p>
       <div class="row"><label class="btn sm">Importar dieta (CSV)<input type="file" class="csvin" data-auto="dieta" multiple hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="dieta">Baixar modelo</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="dieta">Exportar</button></div>
-      <p class="muted small">Colunas: <b>refeicao, horario, alimento, quantidade</b> e, se tiver, kcal, proteina, carboidrato, gordura. Sem as calorias eu calculo pela tabela. Refeições novas entram nos seus horários e as que já existem são trocadas pelas do arquivo.</p>
+      <details class="more"><summary>Como deve ser o arquivo</summary><p class="muted small">Colunas: <b>refeicao, horario, alimento, quantidade</b> e, se tiver, kcal, proteina, carboidrato, gordura. Sem as calorias eu calculo pela tabela. Refeições novas entram nos seus horários e as que já existem são trocadas pelas do arquivo.</p></details>
       <div id="dt-prev" role="status"></div>
       <div id="diet-body"></div>
       <details id="df-box"><summary>Adicionar alimento à dieta</summary>
@@ -124,7 +125,7 @@
           <label>Gordura (g)<input type="number" id="df-fat" inputmode="decimal" min="0" step="any"></label>
           <button class="btn" type="submit">Adicionar</button>
         </form>
-        <p class="muted small">Deixe as calorias vazias e coloque a quantidade em gramas (ex.: 150 g) que eu calculo pela tabela de alimentos, quando o alimento estiver nela.</p>
+        <p class="muted small">Sem calorias e com a quantidade em gramas (ex.: 150 g), eu calculo pela tabela.</p>
       </details>
     </div>
   </section>
@@ -156,18 +157,19 @@
   <section class="tab" id="tab-backup" aria-label="Backup">
     <button type="button" class="backbar" data-act="ajback">‹ Ajustes</button>
     <div class="card"><h2>Fazer backup</h2>
-      <p class="muted small">Guarda os seus dados em um arquivo no celular: perfil, peso, refeições registradas, treinos, séries, sessões e gastos (os do casal e os só seus). Só os do espaço de <b id="bk-name"></b>.</p>
+      <p class="muted small">Um arquivo com tudo do espaço de <b id="bk-name"></b>: perfil, peso, refeições, treinos e gastos.</p>
       <div><button class="btn" type="button" data-act="bkexport">Baixar backup (.json)</button></div>
       <div class="row"><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="treinos">Treinos (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="refeicoes">Refeições (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="peso">Peso (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="gastos">Gastos (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="fichas">Fichas de treino (CSV)</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="dieta">Dieta padrão (CSV)</button></div>
       <p class="muted small" id="bk-msg" role="status"></p>
     </div>
     <div class="card"><h2>Restaurar um backup</h2>
-      <p class="muted small">Escolha um arquivo .json gerado por este app. Os dados são somados aos que já existem e nada é apagado.</p>
+      <p class="muted small">Um .json deste app. Soma aos dados atuais, sem apagar nada.</p>
       <input type="file" id="bk-file" accept=".json,application/json">
       <div id="bk-prev"></div>
     </div>
     <div class="card"><h2>Importar de outro app</h2>
-      <p class="muted small">Aceita qualquer CSV e descobre o tipo pelas colunas (em português ou inglês): fichas de treino (treino, exercício, séries, repetições), histórico de treino (data, exercício, peso, repetições), dieta padrão (refeição, alimento, kcal) ou peso corporal (data, peso).</p>
+      <p class="muted small">Qualquer CSV: o tipo é descoberto pelas colunas.</p>
+      <details class="more"><summary>Quais colunas</summary><p class="muted small">Em português ou inglês. Fichas de treino: treino, exercício, séries, repetições. Histórico de treino: data, exercício, peso, repetições. Dieta padrão: refeição, alimento, kcal. Peso corporal: data, peso.</p></details>
       <div class="row"><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="treino">Modelo de treino</button><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="dieta">Modelo de dieta</button></div>
       <input type="file" id="im-file" class="csvin" data-prev="#im-prev">
       <div id="im-prev"></div>
@@ -217,7 +219,7 @@
       </div></div>
     <div class="card" id="rc-import"><details id="rc-box"><summary>Quer receitas novas? Importe do Claude</summary>
       <div class="stack-sm mt8">
-      <p class="muted small">Peça receitas ao Claude e cole aqui o que ele devolver. Toque em “Copiar pedido pronto”, cole na conversa com o Claude, e depois cole a resposta (só a lista) no campo abaixo.</p>
+      <p class="muted small">1. Copie o pedido e cole na conversa com o Claude. 2. Cole aqui a lista que ele devolver.</p>
       <div><button class="btn ghost sm" type="button" data-act="rccopy">Copiar pedido pronto</button></div>
       <textarea id="rc-json" placeholder="Cole aqui a lista de receitas (formato JSON)" spellcheck="false"></textarea>
       <div class="row"><button class="btn" type="button" data-act="rcimport">Importar receitas</button><button class="btn ghost" type="button" data-act="rcclear">Limpar</button></div>
@@ -244,7 +246,7 @@
     </div>
     <div class="card" id="fd-card">
       <h2>Montar pela dieta</h2>
-      <p class="muted small">Soma a dieta padrão dos próximos dias e mostra o que comprar. As quantidades são as da dieta (alimento já preparado), então confira antes de ir ao mercado.</p>
+      <p class="muted small">Soma a dieta dos próximos dias. Quantidades do alimento pronto: confira antes de ir ao mercado.</p>
       <div id="fd-body"></div>
     </div>
   </section>
@@ -263,12 +265,12 @@
     <div class="hero" id="fo-top"></div>
     <div class="card" id="fo-fix"></div>
     <div class="card"><div class="row spread"><h2>Gastos por categoria</h2></div>
-      <p class="muted small">Gastos do casal e os só seus, incluindo as contas fixas do mês. Defina um limite mensal se quiser; deixe vazio para não ter limite.</p>
+      <p class="muted small">Inclui as contas fixas. Limite mensal é opcional.</p>
       <div id="fo-cats" class="macros"></div>
       <form class="f" id="fcf"><label>Nova categoria<input type="text" id="fcf-name" placeholder="Ex.: Pets" autocomplete="off" required></label><button class="btn ghost" type="submit">Adicionar</button></form>
     </div>
     <div class="card"><h2>Renda mensal</h2>
-      <p class="muted small">O que entra todo mês. Vale para todos os meses e define a divisão proporcional dos gastos do casal.</p>
+      <p class="muted small">Define a divisão proporcional dos gastos do casal.</p>
       <ul class="clean" id="fo-inc"></ul>
       <form class="f" id="fif">
         <label>Nome<input type="text" id="fif-name" placeholder="Ex.: salário" autocomplete="off" required></label>
@@ -320,7 +322,7 @@
     </div>
     <div class="card" data-aj="refeicoes" id="aj-refeicoes">
       <h2>Horários das refeições</h2>
-      <p class="muted small">O horário padrão é a hora do lembrete. Se você já registrou a refeição naquele dia, o lembrete não toca.</p>
+      <p class="muted small">O lembrete toca no horário, se a refeição ainda não foi registrada.</p>
       <form id="mf" class="stack-sm">
         <div id="mealrows" class="stack-sm"></div>
         <div class="row"><button class="btn ghost" type="button" data-act="addmeal">Adicionar refeição</button><button class="btn" type="submit">Salvar horários</button></div>
@@ -328,30 +330,30 @@
     </div>
     <div class="card" data-aj="dias" id="aj-dias">
       <h2>Tipos de dia</h2>
-      <p class="muted small">Crie tipos como “Faculdade” ou “Em casa”. Cada tipo pode ter horários de refeição próprios (mais abaixo).</p>
+      <p class="muted small">Ex.: “Faculdade” ou “Em casa”, cada um com seus horários.</p>
       <div id="dt-list"></div>
       <form class="f" id="dtf"><label>Novo tipo<input type="text" id="dtf-name" placeholder="Ex.: Fim de semana" autocomplete="off" required></label><button class="btn ghost" type="submit">Adicionar</button></form>
     </div>
     <div class="card" data-aj="dias">
       <h2>Semana padrão</h2>
-      <p class="muted small">Escolha o tipo de cada dia da semana. Para mudar só uma data, abra a aba Agenda e toque no dia.</p>
+      <p class="muted small">Para mudar só uma data, toque no dia na Agenda.</p>
       <div class="wkgrid" id="wk-grid"></div>
     </div>
     <div class="card" data-aj="dias">
       <h2>Horários por tipo de dia</h2>
-      <p class="muted small">Se um horário ficar vazio, vale o horário padrão da refeição. É esse horário que dispara o lembrete.</p>
+      <p class="muted small">Vazio = vale o horário padrão.</p>
       <div class="seg" id="mt-types" role="group" aria-label="Tipo de dia"></div>
       <div id="mt-rows" class="stack-sm"></div>
     </div>
     <div class="card" data-aj="treino" id="aj-treino">
       <h2>Lembretes de treino</h2>
-      <p class="muted small">Escolha o dia da semana, a hora e (se quiser) qual treino. O aviso não toca se você já registrou séries naquele dia.</p>
+      <p class="muted small">Não toca se você já treinou naquele dia.</p>
       <div id="ws-rows"></div>
       <div><button class="btn ghost" type="button" data-act="addws">Adicionar lembrete</button></div>
     </div>
     <div class="card" data-aj="avisos" id="aj-avisos">
       <h2>Avisos no celular</h2>
-      <p class="muted small">Lembretes de refeição e de treino, compras e contas a pagar. Escolha como receber neste celular: pela notificação direta, pelo app ntfy ou pelos dois.</p>
+      <p class="muted small">Refeições, treinos, compras e contas. Receba pela notificação direta, pelo ntfy ou pelos dois.</p>
       <div id="push-box" class="stack-sm"></div>
       <h3>Pelo app ntfy</h3>
       <p class="muted small">Instale o <b>ntfy</b> (grátis na Play Store), toque em + e cole este código:</p>
@@ -369,6 +371,8 @@
     <div class="card" data-aj="celular" id="aj-celular">
       <h2>Este celular</h2>
       <p class="muted small">Este celular está no espaço de <b id="meName"></b>.</p>
+      <div class="row spread"><span>Aparência</span><div class="seg" id="theme-seg" role="group" aria-label="Aparência">
+        <button type="button" data-act="theme" data-t="dark" aria-pressed="false">Escuro</button><button type="button" data-act="theme" data-t="light" aria-pressed="false">Claro</button><button type="button" data-act="theme" data-t="auto" aria-pressed="false">Automático</button></div></div>
       <div class="row">
         <button class="btn ghost sm" type="button" id="installbtn" data-act="install" hidden>Instalar o app</button>
         <button class="btn ghost sm" type="button" data-act="logout">Sair da conta</button>
@@ -422,7 +426,7 @@
           <div class="mt8"><button type="button" class="btn ghost sm" data-act="plcustom">Adicionar ao prato</button></div>
         </details>
         <div class="row"><button class="btn" type="button" data-act="plateuse">Usar no registro</button><button class="btn ghost" type="button" data-act="plateclear">Limpar</button></div>
-        <p class="muted small">Valores aproximados por 100 g (ou 100 ml nos líquidos), de tabelas brasileiras de composição de alimentos. Pese o alimento já preparado (cozido).</p>
+        <p class="muted small">Valores aproximados de tabelas brasileiras. Pese o alimento já pronto.</p>
       </div>
       <form class="f" id="lf">
         <label class="full">Refeição
@@ -495,7 +499,7 @@
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head"><h2 id="sh-conta-t">Nova conta fixa</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
     <div class="sheet-body">
-      <p class="muted small">Aluguel, luz, internet, fatura do cartão… Os avisos chegam pelo ntfy alguns dias antes e no dia do vencimento.</p>
+      <p class="muted small">Você recebe um aviso antes e no dia do vencimento.</p>
       <form class="f" id="fbf">
         <label class="full">Nome<input type="text" id="fbf-name" placeholder="Ex.: aluguel" autocomplete="off" required></label>
         <label>Valor (R$)<input type="text" id="fbf-amt" inputmode="decimal" placeholder="Ex.: 1.500,00" autocomplete="off" required></label>

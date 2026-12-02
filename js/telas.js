@@ -20,6 +20,9 @@ function renderAll(){
   if(subs.length>1)$("#subnav").innerHTML=subs.map(([k,n])=>`<button type="button" data-act="tab" data-tab="${k}" aria-pressed="${cur===k}"${cur===k?' aria-current="page"':""}>${n}</button>`).join("");
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.id==="tab-"+S.tab));
   document.querySelectorAll("nav.tabs button").forEach(b=>{if(b.dataset.g===grp)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
+  /* indicadores que deslizam até o item ativo (barra de baixo e sub-abas) */
+  $("nav.tabs .in").style.setProperty("--gi",Object.keys(GROUPS).indexOf(grp));
+  {const sn=$("#subnav");sn.style.setProperty("--sn",subs.length);sn.style.setProperty("--si",Math.max(0,subs.findIndex(x=>x[0]===cur)));}
   $("nav.tabs [data-g=dieta]").classList.toggle("nw",S.dot);
 }
 /* atalho para a pesagem no Início: aparece quando faz uma semana (ou nunca) */

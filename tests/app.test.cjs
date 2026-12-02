@@ -524,3 +524,18 @@ test("gestos: arrastar apaga com Desfazer, troca de aba e puxar atualiza", async
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("aparência: tema claro escolhido em Ajustes fica salvo neste celular", async () => {
+  const app = await openApp(server, { db: baseDb(), storage: { "dad-ui": '{"tab":"ajustes","aj":"celular"}' } });
+  try {
+    const { page } = app;
+    assert.equal(await page.getAttribute("#theme-seg [data-t=dark]", "aria-pressed"), "true", "escuro é o padrão");
+    await page.click("#theme-seg [data-t=light]");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(246, 244, 245)");
+    assert.equal(await page.getAttribute('meta[name="theme-color"]', "content"), "#F6F4F5");
+    await page.reload();
+    await page.waitForSelector("#app:not([hidden])");
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light", "continua claro depois de abrir de novo");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

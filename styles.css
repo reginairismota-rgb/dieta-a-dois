@@ -15,6 +15,7 @@
   --shadow-pop:0 10px 30px rgba(0,0,0,.55);
   /* movimento */
   --ease:cubic-bezier(.2,.8,.2,1); --dur:.18s;
+  --track:rgba(255,255,255,.08); --scrim:rgba(0,0,0,.55);
   --font-display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
   --font-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
@@ -243,7 +244,7 @@ input::placeholder,textarea::placeholder{color:var(--ink3)}
 .kebab:active,.kebab[aria-expanded="true"]{background:rgba(0,0,0,.6)}
 .pcmenu{position:absolute;top:48px;right:8px;z-index:3;min-width:170px;display:flex;flex-direction:column;padding:6px;border-radius:var(--r-md);background:var(--surface2);border:1px solid rgba(255,255,255,.12);box-shadow:var(--shadow-pop)}
 .pcmenu button{border:0;background:none;color:inherit;text-align:left;padding:12px 12px;border-radius:var(--r-sm);font:inherit;font-size:15px;cursor:pointer}
-.pcmenu button:active{background:rgba(255,255,255,.08)}
+.pcmenu button:active{background:var(--line-soft)}
 .pcmenu .danger{color:var(--bad)}
 .plancard .dia{align-self:flex-start;background:rgba(0,0,0,.45);border-radius:var(--r-pill);padding:2px 10px;font-weight:600;margin-bottom:6px}
 .exrow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-md);padding:10px}
@@ -297,6 +298,21 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
 .netpill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .netpill.sync{border-color:var(--line);color:var(--ink2)}
 .pendtag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.03em;padding:1px 8px;border-radius:var(--r-pill);border:1px dashed var(--warn);color:var(--warn);white-space:nowrap}
+/* tema claro: escolhido em Ajustes › Este celular (ou automático, pelo sistema) */
+:root[data-theme=light]{color-scheme:light;
+  --bg:#F6F4F5; --surface:#FFFFFF; --surface2:#F0ECEF; --surface-end:#FBFAFA; --ink:#18161B; --ink2:#615C66; --ink3:#8F8A94;
+  --line:#DDD8DD; --line-soft:#E9E5E9; --bar-bg:rgba(246,244,245,.88);
+  --a:#D41C70; --a-soft:#FCE3EE; --b:#0B8A42; --b-soft:#DCF4E5; --on-me:#FFFFFF;
+  --ok:#14864A; --warn:#B26A00; --bad:#CF3A30; --info:#1677C2;
+  --t0:#6B66D9; --t1:#D9821E; --t2:#1E9C85; --t3:#C04BAE;
+  --track:rgba(0,0,0,.07); --scrim:rgba(20,16,24,.35); --shadow-pop:0 10px 30px rgba(30,20,40,.18);}
+@media (prefers-color-scheme:light){:root[data-theme=auto]{color-scheme:light;
+  --bg:#F6F4F5; --surface:#FFFFFF; --surface2:#F0ECEF; --surface-end:#FBFAFA; --ink:#18161B; --ink2:#615C66; --ink3:#8F8A94;
+  --line:#DDD8DD; --line-soft:#E9E5E9; --bar-bg:rgba(246,244,245,.88);
+  --a:#D41C70; --a-soft:#FCE3EE; --b:#0B8A42; --b-soft:#DCF4E5; --on-me:#FFFFFF;
+  --ok:#14864A; --warn:#B26A00; --bad:#CF3A30; --info:#1677C2;
+  --t0:#6B66D9; --t1:#D9821E; --t2:#1E9C85; --t3:#C04BAE;
+  --track:rgba(0,0,0,.07); --scrim:rgba(20,16,24,.35); --shadow-pop:0 10px 30px rgba(30,20,40,.18);}}
 /* utilitários de layout (substituem estilos soltos no HTML) */
 form.f .full,.full{flex-basis:100%}
 .stack{display:flex;flex-direction:column;gap:16px}
@@ -324,7 +340,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 html{scroll-behavior:auto}
 /* ---------- folha inferior e botão "+" ---------- */
 .sheet{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end}
-.sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.sheet-bg{position:absolute;inset:0;background:var(--scrim)}
 .sheet-panel{position:relative;width:100%;max-width:720px;margin:0 auto;max-height:88vh;max-height:88dvh;display:flex;flex-direction:column;
   background:var(--surface);border:1px solid var(--line-soft);border-bottom:0;border-radius:var(--r-xl) var(--r-xl) 0 0;box-shadow:var(--shadow-pop);
   padding:0 16px calc(16px + env(safe-area-inset-bottom,0px))}
@@ -369,7 +385,7 @@ body:has(#fab:not([hidden])) .page{padding-bottom:64px}
 .ring{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;width:92px}
 .ring svg{width:92px;height:92px;display:block}
 .ring circle{fill:none;stroke-width:8}
-.ring .trk{stroke:rgba(255,255,255,.08)}
+.ring .trk{stroke:var(--track)}
 .ring .val{stroke:var(--me);stroke-linecap:round}
 .ring.rp .val{stroke:var(--info)}
 .ring.rk.over .val{stroke:var(--warn)}
@@ -419,4 +435,16 @@ html{overscroll-behavior-y:contain}
   body[data-swdir=r] .tab.on{animation:tabinr .22s var(--ease)}
   @keyframes tabinl{from{opacity:.3;transform:translateX(40px)}}
   @keyframes tabinr{from{opacity:.3;transform:translateX(-40px)}}
+}
+/* ---------- indicadores que deslizam ---------- */
+nav.tabs .in{position:relative}
+nav.tabs .in::before{content:"";position:absolute;top:0;bottom:0;left:0;width:20%;border-radius:var(--r-sm);background:var(--me-soft);transform:translateX(calc(var(--gi,0)*100%))}
+nav.tabs button{z-index:1}
+nav.tabs button[aria-current="page"]{background:transparent}
+#subnav{position:relative}
+#subnav::after{content:"";position:absolute;left:0;bottom:0;height:3px;border-radius:3px;width:calc(100%/var(--sn,1));background:var(--me);transform:translateX(calc(var(--si,0)*100%))}
+#subnav button[aria-pressed="true"]{border-bottom-color:transparent}
+@media (prefers-reduced-motion:no-preference){
+  nav.tabs .in::before{transition:transform .28s var(--ease)}
+  #subnav::after{transition:transform .25s var(--ease)}
 }

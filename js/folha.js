@@ -41,3 +41,13 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.sheet)closeSheet(
   document.addEventListener("touchmove",e=>{if(y0==null)return;const dy=Math.max(0,e.touches[0].clientY-y0);panel.style.transform=dy?`translateY(${dy}px)`:"";},{passive:true});
   document.addEventListener("touchend",e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;panel.style.transform="";y0=null;if(dy>80)closeSheet();panel=null;});
 }
+/* ---------- aparência: escuro, claro ou automático (pelo sistema) ---------- */
+function curTheme(){return document.documentElement.dataset.theme||"dark";}
+function applyTheme(){
+  const t=curTheme(),light=t==="light"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches);
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=light?"#F6F4F5":"#09090B";
+  document.querySelectorAll("#theme-seg [data-t]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===t)));
+}
+ACT.theme=b=>{document.documentElement.dataset.theme=b.dataset.t;try{localStorage.setItem("dad-theme",b.dataset.t);}catch(e){}applyTheme();};
+try{matchMedia("(prefers-color-scheme: light)").addEventListener("change",applyTheme);}catch(e){}
+applyTheme();
