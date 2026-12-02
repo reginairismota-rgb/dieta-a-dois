@@ -99,6 +99,20 @@ O app continua funcionando sem conexão:
 - **O resto exige internet**: finanças, ajustes, receitas e itens novos na lista mostram "Sem internet: isto só pode ser salvo com conexão."
 - **Cuidado ao sair**: sair da conta com registros ainda na fila apaga esses registros. O app pede confirmação antes.
 
+## Testes
+
+Os testes abrem o app num Chromium sem interface e trocam o Supabase por um simulador em memória (`tests/helpers.cjs`). Nada é gravado no banco de verdade.
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
+
+O que é testado: todas as abas abrem sem erro; o modo sem internet (cópia local, fila e envio na ordem); o registro rápido de refeições; apagar com "Desfazer" e o segundo toque; contas de dinheiro, CSV, 1RM e os textos dos gráficos. Os testes também rodam no GitHub a cada push (`.github/workflows/testes.yml`).
+
+Ao trocar a versão do Supabase no `index.html`, troque também em `package.json`: os testes usam a versão do npm.
+
 ## Atualizando o app
 
 Os arquivos do app ficam guardados no celular pelo service worker. Ao publicar uma versão nova, aumente o número em `CACHE` no `sw.js` (ex.: `dieta-a-dois-v12` → `v13`) para os celulares descartarem a cópia antiga.

@@ -1,0 +1,136 @@
+/* Testes do A Dois no navegador (Chromium, sem interface), com o Supabase simulado.
+   Rodar: npm test */
+"use strict";
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const { startServer, openApp, day, baseDb, snapshot } = require("./helpers.cjs");
+
+let server;
+before(async () => { server = await startServer(); });
+after(() => server.close());
+
+test("abre e mostra todas as abas sem erro", async () => {
+  const db = { ...baseDb(),
+    weights: [{ person: "a", date: day(10), kg: 65 }, { person: "a", date: day(2), kg: 64 }],
+    workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
+    plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 }],
+    workout_sets: [{ id: 1, person: "a", date: day(3), plan_id: "p1", ex_key: null, ex_name: "Supino", set_no: 1, reps: 10, kg: 40, created_at: day(3) + "T10:00:00Z" }],
+    fin_categories: [{ id: 1, name: "Mercado", position: 1 }],
+    fin_expenses: [{ id: 1, date: day(0), description: "Feira", amount: 80, category_id: 1, paid_by: "a", scope: "casal" }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page } = app;
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(9, 9, 11)", "o CSS carregou");
+    const tabs = ["hoje", "refeicoes", "receitas", "compras", "peso", "planos", "historico", "sttreinos", "fgastos", "forc", "fcontas", "fmetas", "agenda", "nos", "ajustes", "backup"];
+    for (const t of tabs) {
+      const ok = await page.evaluate((x) => { S.tab = x; S.exv = null; renderAll(); const e = document.getElementById("tab-" + x); return e.classList.contains("on") && e.offsetHeight > 50; }, t);
+      assert.ok(ok, "a aba " + t + " abriu");
+    }
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("sem internet: abre com a cópia local e guarda os registros na fila", async () => {
+  const app = await openApp(server, { online: false, storage: {
+    "dad-couple-info": JSON.stringify({ multi: false, couple: null }),
+    "dad-snap-single": snapshot({ weights: [{ person: "a", date: day(7), kg: 64.2 }], shop: { leite: { name: "Leite", qty: "2 L", cat: "Laticínios", note: "", bought: false } } }) } });
+  try {
+    const { page } = app;
+    assert.ok(await page.isVisible("#app"), "o app abriu");
+    assert.match(await page.textContent("#banner"), /Sem internet: mostrando os dados salvos/);
+    await page.fill("#wf-kg", "63,8");
+    await page.click("#wf button[type=submit]");
+    await page.evaluate(() => { S.tab = "compras"; S.filter = "todos"; renderAll(); });
+    await page.check("[data-shop=leite]");
+    await page.waitForFunction(() => OQ.length === 2);
+    assert.deepEqual(await page.evaluate(() => OQ.map((o) => o.table + ":" + o.op)), ["weights:upsert", "shopping:update"]);
+    assert.equal(await page.textContent("#netpill"), "2 para enviar");
+    await page.reload();
+    await page.waitForSelector("#app:not([hidden])");
+    assert.deepEqual(await page.evaluate(() => S.weights.filter((w) => w.pend).map((w) => w.kg)), [63.8], "a fila sobrevive a recarregar");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("quando a internet volta, envia a fila na ordem", async () => {
+  const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
+    plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page, mock } = app;
+    mock.state.online = false;
+    await page.evaluate(async () => { await ACT.trstart({ dataset: { id: "p1" } }); S.tr.plan = "p1"; S.tab = "planos"; renderAll();
+      document.getElementById("kg-e1").value = "40"; document.getElementById("rp-e1").value = "10"; await ACT.addset({ dataset: { id: "e1" } }); await ACT.trfinish(); });
+    assert.deepEqual(await page.evaluate(() => OQ.map((o) => o.table + ":" + o.op)), ["workout_sessions:insert", "workout_sets:insert", "workout_sessions:update"]);
+    mock.state.online = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => OQ.length === 0);
+    assert.deepEqual(mock.state.writes.map((w) => w.method + " " + w.table), ["POST workout_sessions", "POST workout_sets", "PATCH workout_sessions"]);
+    assert.equal(mock.state.writes[1].rows[0].kg, 40);
+    assert.ok(await page.evaluate(() => document.getElementById("netpill").hidden), "a pílula some");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("registro rápido: igual a ontem e comer de novo", async () => {
+  const db = { ...baseDb(), meal_log: [
+    { id: 1, person: "a", date: day(1), slot_id: 10, name: "Pão com ovo", kcal: 320, protein: 18, carbs: 30, fat: 12, eaten_at: "07:10" },
+    { id: 2, person: "a", date: day(1), slot_id: 10, name: "Café com leite", kcal: 90, protein: 5, carbs: 8, fat: 3, eaten_at: "07:12" },
+    { id: 3, person: "a", date: day(3), slot_id: 20, name: "Marmita", kcal: 550, protein: 42, carbs: 55, fat: 14, eaten_at: "12:40" },
+    { id: 4, person: "a", date: day(5), slot_id: 20, name: "Marmita", kcal: 550, protein: 42, carbs: 55, fat: 14, eaten_at: "12:30" }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"refeicoes"}' } });
+  try {
+    const { page, mock } = app;
+    assert.equal(await page.textContent('[data-act=repslot][data-id="10"]'), "Igual a ontem");
+    assert.equal(await page.textContent("#recent .pill >> nth=0"), "Marmita550 kcal · P 42", "a mais frequente vem primeiro");
+    await page.click('[data-act=repslot][data-id="10"]');
+    await page.waitForFunction(() => S.log.length === 2);
+    assert.deepEqual(mock.state.writes.map((w) => w.rows[0].name), ["Pão com ovo", "Café com leite"]);
+    await page.click('#recent .pill:has-text("Marmita")');
+    await page.waitForFunction(() => S.log.length === 3);
+    assert.equal(mock.state.writes[2].rows[0].slot_id, 20, "entra no almoço, a refeição de origem");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("apagar com Desfazer e segundo toque no que leva outras coisas junto", async () => {
+  const db = { ...baseDb(), meal_log: [{ id: 1, person: "a", date: day(0), slot_id: 20, name: "Marmita", kcal: 550, protein: 40, carbs: 50, fat: 12, eaten_at: "12:40" }],
+    day_types: [{ id: "t1", person: "a", name: "Faculdade", position: 1 }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"refeicoes"}' } });
+  try {
+    const { page } = app;
+    await page.click("[data-act=dellog]");
+    await page.waitForSelector("#toast .undo");
+    assert.equal(await page.evaluate(() => S.log.length), 0);
+    await page.click("#toast .undo");
+    await page.waitForFunction(() => S.log.length === 1);
+    assert.equal(await page.evaluate(() => S.log[0].name), "Marmita", "voltou igual");
+    await page.evaluate(() => { S.tab = "ajustes"; renderAll(); });
+    await page.click("[data-act=deltype]");
+    assert.equal(await page.textContent("[data-act=deltype]"), "Toque de novo para apagar");
+    assert.equal(await page.evaluate(() => S.dayTypes.a.length), 1, "o primeiro toque não apaga");
+    await page.click("[data-act=deltype]");
+    await page.waitForFunction(() => S.dayTypes.a.length === 0);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("cálculos: dinheiro, CSV, 1RM e gráficos acessíveis", async () => {
+  const db = { ...baseDb(), weights: [{ person: "a", date: day(20), kg: 66 }, { person: "a", date: day(1), kg: 64.2 }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page } = app;
+    const r = await page.evaluate(() => ({
+      money: [money("1.234,56"), money("R$ 87,90"), money("12.5"), money("")],
+      csv: parseCSV('data;exercício;peso\n2026-01-02;"Supino, reto";40'),
+      kind: analyseCSV("data,exercicio,peso,repeticoes\n2026-01-02,Supino,40,10").kind,
+      rm: Math.round(e1rm(100, 5)),
+      label: (S.tab = "peso", renderAll(), document.querySelector("#chart svg").getAttribute("aria-label")) }));
+    assert.deepEqual(r.money, [1234.56, 87.9, 12.5, null]);
+    assert.deepEqual(r.csv[1], ["2026-01-02", "Supino, reto", "40"]);
+    assert.equal(r.kind, "treino", "histórico de treinos");
+    assert.equal(r.rm, 113);
+    assert.match(r.label, /Ana: 2 registros de peso, de 66,0 kg .* a 64,2 kg .*menos 1,8 kg/);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
