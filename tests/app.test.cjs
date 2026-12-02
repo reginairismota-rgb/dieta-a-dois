@@ -219,3 +219,38 @@ test("lista de compras montada pela dieta padrão", async () => {
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("relatório mensal do casal", async () => {
+  const m = day(0).slice(0, 7), prev = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+  const db = { ...baseDb(),
+    weights: [{ person: "a", date: prev + "-28", kg: 66 }, { person: "a", date: m + "-01", kg: 65.5 }, { person: "a", date: m + "-02", kg: 64.9 }],
+    meal_log: [ // Ana, meta 1800 kcal e 120 g de proteína: dia 1 na meta (1500), dia 2 acima (2000)
+      { id: 1, person: "a", date: m + "-01", slot_id: 10, name: "x", kcal: 900, protein: 70, carbs: 0, fat: 0, eaten_at: "08:00" },
+      { id: 2, person: "a", date: m + "-01", slot_id: 20, name: "y", kcal: 600, protein: 55, carbs: 0, fat: 0, eaten_at: "12:00" },
+      { id: 3, person: "a", date: m + "-02", slot_id: 20, name: "z", kcal: 2000, protein: 60, carbs: 0, fat: 0, eaten_at: "12:00" }],
+    workout_sets: [{ id: 1, person: "b", date: m + "-01", plan_id: "p", ex_key: null, ex_name: "Supino", set_no: 1, reps: 10, kg: 50, created_at: m + "-01T10:00:00Z" },
+                   { id: 2, person: "b", date: m + "-02", plan_id: "p", ex_key: null, ex_name: "Supino", set_no: 1, reps: 8, kg: 60, created_at: m + "-02T10:00:00Z" }],
+    fin_categories: [{ id: 1, name: "Mercado", position: 1 }, { id: 2, name: "Lazer", position: 2 }],
+    fin_expenses: [{ id: 1, date: m + "-01", description: "Feira", amount: 300, category_id: 1, paid_by: "a", scope: "casal" },
+                   { id: 2, date: m + "-02", description: "Cinema", amount: 100, category_id: 2, paid_by: "b", scope: "casal" },
+                   { id: 3, date: m + "-02", description: "Livro", amount: 50, category_id: 2, paid_by: "b", scope: "b" },
+                   { id: 4, date: prev + "-10", description: "Feira", amount: 500, category_id: 1, paid_by: "a", scope: "casal" }],
+    fin_goals: [{ id: 1, name: "Viagem", target: 5000, archived: false }], fin_goal_moves: [{ id: 1, goal_id: 1, person: "a", date: m + "-02", amount: 200 }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"nos"}' } });
+  try {
+    const { page } = app;
+    const text = (await page.evaluate(() => S.repText)).replace(/\u00a0/g, " "); // a moeda usa espaço não separável
+    const lines = text.split("\n");
+    assert.match(lines[0], /^A Dois · relatório de /);
+    assert.equal(lines[1], "Ana: peso 66,0 → 64,9 kg (−1,1 kg); sem treinos registrados; registrou refeições em 2 dias (média de 1.750 kcal, 1 dia na meta).");
+    assert.equal(lines[2], "Beto: treinou 2 dias (2 séries).");
+    assert.equal(lines[3], "Casal: gastou R$ 400,00 em gastos do casal (−20% que o mês anterior); mais gasto: Mercado (R$ 300,00); guardaram R$ 200,00 nas metas.");
+    assert.match(await page.textContent("#rep-body"), /Dias com a proteína da meta1 de 2/);
+    await page.click("[data-act=repm][data-d='-1']");
+    const prevText = (await page.evaluate(() => S.repText)).replace(/\u00a0/g, " ");
+    assert.match(prevText, /Ana: peso 66,0 kg \(uma pesagem\)/);
+    assert.match(prevText, /Casal: gastou R\$ 500,00/);
+    assert.ok(await page.isDisabled("[data-act=repm][data-d='1']") === false);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

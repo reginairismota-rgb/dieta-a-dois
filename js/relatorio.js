@@ -1,0 +1,78 @@
+/* A Dois · Relatório mensal do casal (aba Nós): peso, treinos e refeições de cada um e as finanças do casal.
+   Os arquivos de js/ compartilham o escopo global e são carregados em ordem pelo index.html. */
+"use strict";
+const repMonth=()=>{S.rep=S.rep||{m:curMonth()};return S.rep.m;};
+const inMonth=(d,m)=>String(d||"").slice(0,7)===m;
+const pctTxt=(a,b)=>{if(!b)return "";const p=Math.round((a-b)/b*100);return p===0?"igual ao mês anterior":(p>0?"+":"−")+Math.abs(p)+"% que o mês anterior";};
+const numBR=n=>Math.round(n).toLocaleString("pt-BR");
+const kgDiff=d=>Math.abs(d)<.05?"sem mudança":(d>0?"+":"−")+f1(Math.abs(d))+" kg";
+
+/* os números de uma pessoa no mês */
+function repPerson(p,m){
+  const ws=pw(p),inM=ws.filter(w=>inMonth(w.date,m)),before=ws.filter(w=>w.date<m+"-01");
+  const w0=before.length?before[before.length-1]:inM[0],w1=inM[inM.length-1];
+  const sets=S.sets.filter(s=>s.person===p&&inMonth(s.date,m)),sess=S.sessions.filter(s=>s.person===p&&inMonth(s.date,m));
+  const tdays=new Set(sets.map(s=>s.date).concat(sess.map(s=>s.date)));
+  const byDay={};S.logAll.filter(x=>x.person===p&&inMonth(x.date,m)).forEach(x=>{const d=byDay[x.date]=byDay[x.date]||{k:0,p:0};d.k+=x.kcal;d.p+=x.prot||0;});
+  const days=Object.values(byDay),goal=S.people[p].kcal,pg=S.people[p].protein;
+  return{name:S.people[p].name,
+    w:w1?{from:w0,to:w1,diff:w1.kg-w0.kg,one:w0===w1}:null,
+    train:{days:tdays.size,sets:sets.length,vol:sets.reduce((a,s)=>a+s.kg*s.reps,0),min:sess.reduce((a,s)=>a+durOf(s),0)},
+    food:{days:days.length,kcal:days.length?days.reduce((a,d)=>a+d.k,0)/days.length:0,prot:days.length?days.reduce((a,d)=>a+d.p,0)/days.length:0,
+      inGoal:goal?days.filter(d=>d.k>=goal*.8&&d.k<=goal*1.05).length:null,protOk:pg?days.filter(d=>d.p>=pg).length:null,goal,pg}};
+}
+/* as finanças do casal no mês */
+function repFin(m){
+  const F=S.fin;if(!F||!F.ok)return null;
+  const exp=F.exp.filter(e=>inMonth(e.date,m)),prev=F.exp.filter(e=>inMonth(e.date,monthAdd(m,-1)));
+  const casal=sum(exp.filter(e=>e.scope==="casal")),casalPrev=sum(prev.filter(e=>e.scope==="casal"));
+  const byCat={};exp.forEach(e=>{const n=catName(e.cat);byCat[n]=(byCat[n]||0)+e.amount;});
+  const bills=F.bills.filter(b=>b.active&&b.from<=m);
+  return{casal,casalPrev,total:sum(exp),own:{a:sum(exp.filter(e=>e.scope==="a")),b:sum(exp.filter(e=>e.scope==="b"))},
+    cats:Object.entries(byCat).sort((x,y)=>y[1]-x[1]).slice(0,3),
+    bills:bills.length,paid:bills.filter(b=>billPay(b,m)).length,
+    saved:sum(F.moves.filter(x=>inMonth(x.date,m)))};
+}
+function repPersonHTML(p,r){
+  const t=r.train,f=r.food,line=(lab,val)=>`<div class="row spread small" style="flex-wrap:nowrap;align-items:baseline"><span class="muted">${lab}</span><b class="tnum" style="font-weight:600;white-space:nowrap;text-align:right">${val}</b></div>`;
+  return `<div class="card"><p class="label"><i class="dot-${p}" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px"></i>${esc(r.name)}</p>
+    <h3>Peso</h3>${!r.w?`<p class="empty">Sem pesagem no mês.</p>`:r.w.one?line("Pesagem em "+fmtDM(r.w.to.date),f1(r.w.to.kg)+" kg"):line(fmtDM(r.w.from.date),f1(r.w.from.kg)+" kg")+line(fmtDM(r.w.to.date),f1(r.w.to.kg)+" kg")+line("Diferença",kgDiff(r.w.diff))}
+    <h3>Treino</h3>${t.days?line("Dias de treino",t.days)+line("Séries",t.sets)+(t.vol?line("Volume",numBR(t.vol)+" kg"):"")+(t.min?line("Tempo",fmtDur(t.min)):""):`<p class="empty">Nenhum treino registrado.</p>`}
+    <h3>Refeições</h3>${f.days?line("Dias registrados",f.days)+line("Média por dia",numBR(f.kcal)+" kcal")+(f.inGoal!=null?line("Dias na meta de kcal",f.inGoal+" de "+f.days):"")+line("Proteína média",numBR(f.prot)+" g")+(f.protOk!=null?line("Dias com a proteína da meta",f.protOk+" de "+f.days):""):`<p class="empty">Nenhuma refeição registrada.</p>`}
+  </div>`;
+}
+function repText(m,rs,fin){
+  const out=["A Dois · relatório de "+fMonthName(m)];
+  for(const r of rs){const parts=[];
+    if(r.w)parts.push(r.w.one?"peso "+f1(r.w.to.kg)+" kg (uma pesagem)":"peso "+f1(r.w.from.kg)+" → "+f1(r.w.to.kg)+" kg ("+kgDiff(r.w.diff)+")");
+    parts.push(r.train.days?"treinou "+r.train.days+" dia"+(r.train.days>1?"s":"")+" ("+r.train.sets+" séries)":"sem treinos registrados");
+    if(r.food.days)parts.push("registrou refeições em "+r.food.days+(r.food.days===1?" dia":" dias")+" (média de "+numBR(r.food.kcal)+" kcal"+(r.food.inGoal!=null?", "+r.food.inGoal+(r.food.inGoal===1?" dia":" dias")+" na meta":"")+")");
+    out.push(r.name+": "+parts.join("; ")+".");}
+  if(fin){const f=["gastou "+brl(fin.casal)+" em gastos do casal"+(fin.casalPrev?" ("+pctTxt(fin.casal,fin.casalPrev)+")":"")];
+    if(fin.cats.length)f.push("mais gasto: "+fin.cats[0][0]+" ("+brl(fin.cats[0][1])+")");
+    if(fin.bills)f.push(fin.paid+" de "+fin.bills+" contas fixas pagas");
+    if(fin.saved)f.push((fin.saved>0?"guardaram ":"retiraram ")+brl(Math.abs(fin.saved))+" nas metas");
+    out.push("Casal: "+f.join("; ")+".");}
+  return out.join("\n");
+}
+function renderRelatorio(){
+  const el=$("#rep-body");if(!el)return;const m=repMonth(),[y,mm]=[+m.slice(0,4),+m.slice(5,7)-1];
+  if(m+"-01"<S.histFrom){S.sigs.rep="";el.innerHTML=`<p class="muted small">Carregando o mês…</p>`;ensureMonth(y,mm);return;}
+  const rs=["a","b"].map(p=>repPerson(p,m)),fin=repFin(m);S.repText=repText(m,rs,fin);
+  const ft=fin?`<div class="card"><h3>Finanças do casal</h3>
+      <div class="tiles"><div class="tile hl"><span class="muted small">Gastos do casal</span><b class="tnum">${brl(fin.casal)}</b>${fin.casalPrev?`<span class="muted small">${pctTxt(fin.casal,fin.casalPrev)}</span>`:""}</div>
+      <div class="tile"><span class="muted small">Guardado nas metas</span><b class="tnum">${brl(fin.saved)}</b></div></div>
+      ${fin.cats.length?`<div class="small"><span class="muted">Onde mais gastaram (todos os gastos):</span> ${fin.cats.map(([n,v])=>`<b style="font-weight:600">${esc(n)}</b> ${brl(v)}`).join(" · ")}</div>`:""}
+      <div class="small muted">Só de ${esc(S.people.a.name)}: ${brl(fin.own.a)} · só de ${esc(S.people.b.name)}: ${brl(fin.own.b)}${fin.bills?` · contas fixas pagas: ${fin.paid} de ${fin.bills}`:""}</div></div>`:"";
+  const html=`<div class="mnav"><button class="btn ghost sm" type="button" data-act="repm" data-d="-1" aria-label="Mês anterior">‹</button><h3 class="cap">${esc(fMonthName(m))}</h3><button class="btn ghost sm" type="button" data-act="repm" data-d="1" aria-label="Próximo mês"${m>=curMonth()?" disabled":""}>›</button></div>
+    <div class="duo">${rs.map((r,i)=>repPersonHTML(i?"b":"a",r)).join("")}</div>${ft}
+    <p class="muted small">Dias na meta: entre 80% e 105% da meta de calorias, contando só os dias com refeição registrada.</p>
+    <div><button class="btn ghost sm" type="button" data-act="repshare">Compartilhar resumo</button></div>`;
+  setHTML(el,"rep",html);
+}
+Object.assign(ACT,{
+  repm(b){S.rep.m=monthAdd(repMonth(),+b.dataset.d);if(S.rep.m>curMonth())S.rep.m=curMonth();renderRelatorio();},
+  async repshare(){const t=S.repText||"";if(!t)return;
+    try{if(navigator.share){await navigator.share({text:t});return;}}catch(e){if(e&&e.name==="AbortError")return;}
+    try{await navigator.clipboard.writeText(t);toast("Resumo copiado. Cole onde quiser.");}catch(e){download("relatorio-"+repMonth()+".txt",t,"text/plain");}}
+});

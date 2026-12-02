@@ -28,6 +28,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 | `dados.js` | Backup, importação e exportação (JSON e CSV). |
 | `alimentos.js` | Tabela de alimentos, montar prato e calculadora de meta. |
 | `financas.js` | Finanças do casal. |
+| `relatorio.js` | Relatório mensal do casal (aba Nós). |
 | `inicio.js` | Login, casal, tempo real e início do app. Precisa ser o último. |
 
 Ao criar um arquivo novo, inclua-o no `index.html` e na lista `SHELL` do `sw.js`.

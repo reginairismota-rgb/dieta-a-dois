@@ -95,6 +95,7 @@ function drawChart(series){
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc("Gráfico do peso dos dois. "+series.map(x=>wSummary(x.p,x.ws)).join(" "))}">${g}</svg>`;
 }
 function renderNos(){
+  renderRelatorio();
   const el=$("#nos-chart");if(!el)return;
   const sa=pw("a"),sb=pw("b"),svg=drawChart([{p:"a",ws:sa},{p:"b",ws:sb}]);
   el.innerHTML=svg||`<p class="empty">Quando um de vocês registrar o peso, o gráfico aparece aqui.</p>`;
