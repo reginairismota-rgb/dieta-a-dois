@@ -2,7 +2,9 @@
    Os arquivos de js/ compartilham o escopo global e são carregados em ordem pelo index.html. */
 "use strict";
 /* ---------- entrada, conta, casal e tempo real ---------- */
-function show(id){["boot","need","auth","casal","pick","app"].forEach(x=>{$("#"+x).hidden=x!==id;});}
+function show(id){["boot","need","auth","casal","pick","app"].forEach(x=>{$("#"+x).hidden=x!==id;});
+  /* o botão + e as folhas ficam fora do #app: somem nas telas de entrada */
+  if(id!=="app"){closeSheet(true);$("#fab").hidden=true;}}
 function showAuth(){show("auth");$("#lg-msg").textContent="";lgModeUI();}
 function lgModeUI(){const up=S.signup;$("#lg-title").textContent=up?"Criar conta":"Entrar";$("#lg-btn").textContent=up?"Criar conta":"Entrar";
   $("#lg-pass").autocomplete=up?"new-password":"current-password";$("#lg-mode").textContent=up?"Já tenho conta: entrar":"Não tenho conta: criar conta";$("#lg-msg").textContent=up?"A senha precisa ter pelo menos 6 caracteres.":"";}
@@ -85,7 +87,7 @@ function openApp(){
 }
 async function enter(){
   show("boot");
-  const bootErr=t=>{$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>"+t+"</p>";};
+  const bootErr=t=>{const b=$("#boot");b.className="center";b.removeAttribute("aria-busy");b.innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>"+t+"</p>";};
   try{if(!(await loadCouple())){$("#cc-msg").textContent="";show("casal");return;}}
   catch(e){console.error(e);
     /* sem internet: usa o casal guardado da última vez */
@@ -126,7 +128,7 @@ async function start(){
   if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").then(watchUpdates).catch(()=>{});
   const C=window.APP_CONFIG||{};
   if(!C.SUPABASE_URL||!C.SUPABASE_ANON_KEY||/COLE|xxxx/i.test(C.SUPABASE_URL+C.SUPABASE_ANON_KEY)){show("need");return;}
-  if(!window.supabase){$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>Sem internet para carregar o app. Conecte e abra de novo.</p>";return;}
+  if(!window.supabase){$("#boot").className="center";$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>Sem internet para carregar o app. Conecte e abra de novo.</p>";return;}
   /* sem as novas tentativas automáticas do Supabase (até ~7 s por leitura sem rede): o app tem a própria
      recuperação (fila de gravações, cópia local e recarga ao reconectar) e assim abre logo com a cópia */
   S.sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{db:{retry:false}});

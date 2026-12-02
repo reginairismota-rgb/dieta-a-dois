@@ -392,3 +392,31 @@ body:has(#fab:not([hidden])) .page{padding-bottom:64px}
 .emptybox .btn{margin-top:4px}
 li:has(>.emptybox){justify-content:center}
 .mini .row{flex-direction:column;align-items:flex-start;gap:0}
+/* ---------- carregando: blocos no formato da tela ---------- */
+.skel{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+.sk{display:block;border-radius:var(--r-lg);background:var(--surface)}
+.sk-pill{width:84px;height:36px;border-radius:var(--r-pill)}
+.sk-hero{height:210px;border-radius:var(--r-xl);background:linear-gradient(150deg,var(--me-soft),var(--surface-end) 72%)}
+.sk-card{height:150px}.sk-card.short{height:96px}
+@media (prefers-reduced-motion:no-preference){.sk{animation:skpulse 1.2s ease-in-out infinite alternate}@keyframes skpulse{from{opacity:.55}to{opacity:1}}}
+/* ---------- gestos ---------- */
+html{overscroll-behavior-y:contain}
+.slots,.grp,ul.clean,#extra{overflow-x:clip}
+.swiping{position:relative;transition:none!important}
+.swiping::after{content:"Apagar";position:absolute;left:100%;top:0;bottom:0;width:140px;display:flex;align-items:center;padding-left:18px;
+  background:var(--bad);color:#fff;font-weight:700;font-size:14px;opacity:calc(.35 + var(--sw,0)*.65);border-radius:0 var(--r-sm) var(--r-sm) 0}
+.ate,.item,ul.clean>li{transition:transform .2s var(--ease)}
+#ptr{position:fixed;left:50%;top:calc(var(--abh,96px) + 6px);z-index:9;width:40px;height:40px;margin-top:-46px;border-radius:50%;
+  background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;opacity:0;transform:translate(-50%,0);pointer-events:none}
+#ptr svg{width:20px;height:20px;stroke:var(--ink2);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#ptr.on{opacity:1}
+#ptr.ready svg,#ptr.busy svg{stroke:var(--me)}
+#ptr.busy{transform:translate(-50%,56px)}
+#ptr.busy svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:no-preference){
+  body[data-swdir=l] .tab.on{animation:tabinl .22s var(--ease)}
+  body[data-swdir=r] .tab.on{animation:tabinr .22s var(--ease)}
+  @keyframes tabinl{from{opacity:.3;transform:translateX(40px)}}
+  @keyframes tabinr{from{opacity:.3;transform:translateX(-40px)}}
+}

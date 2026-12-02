@@ -493,3 +493,34 @@ test("Início com anéis do dia e telas vazias com botão que resolve", async ()
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("gestos: arrastar apaga com Desfazer, troca de aba e puxar atualiza", async () => {
+  const db = { ...baseDb(), meal_log: [{ id: 1, person: "a", date: day(0), slot_id: 20, name: "Marmita", kcal: 550, protein: 40, carbs: 50, fat: 12, eaten_at: "12:40" }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"refeicoes"}' } });
+  try {
+    const { page, mock } = app;
+    /* arrasta de (x0,y0) por (dx,dy) com eventos de toque de verdade */
+    const swipe = (sel, dx, dy) => page.evaluate(([sel, dx, dy]) => {
+      const el = document.querySelector(sel), r = el.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + Math.min(20, r.height / 2);
+      const tp = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+      el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [tp(x0, y0)], changedTouches: [tp(x0, y0)] }));
+      for (let i = 1; i <= 5; i++) el.dispatchEvent(new TouchEvent("touchmove", { bubbles: true, touches: [tp(x0 + dx * i / 5, y0 + dy * i / 5)], changedTouches: [tp(x0 + dx * i / 5, y0 + dy * i / 5)] }));
+      el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [tp(x0 + dx, y0 + dy)] }));
+    }, [sel, dx, dy]);
+    await swipe(".ate", -130, 0);
+    await page.waitForSelector("#toast .undo");
+    assert.equal(await page.evaluate(() => S.log.length), 0, "arrastar para a esquerda apagou");
+    await page.click("#toast .undo");
+    await page.waitForFunction(() => S.log.length === 1);
+    await swipe("#tab-refeicoes .card h2", -150, 4);
+    assert.equal(await page.evaluate(() => S.tab), "dieta", "arrastar para a esquerda vai para a próxima sub-aba");
+    await swipe("#tab-dieta .card h2", 150, 4);
+    assert.equal(await page.evaluate(() => S.tab), "refeicoes", "e para a direita volta");
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.evaluate(() => { window.__refreshed = 0; const f = refreshAll; refreshAll = async () => { window.__refreshed++; return f(); }; });
+    await swipe("#tab-refeicoes .card h2", 0, 160);
+    await page.waitForFunction(() => window.__refreshed === 1);
+    await page.waitForFunction(() => /Atualizado/.test(document.getElementById("toast").textContent));
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

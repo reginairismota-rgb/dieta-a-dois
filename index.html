@@ -15,7 +15,10 @@
 </head>
 <body class="pa">
 
-<div id="boot" class="center"><h1>A <span class="acc">Dois</span></h1><p class="muted">Carregando…</p></div>
+<div id="boot" aria-busy="true" aria-label="Carregando"><div class="page skel">
+  <div class="row spread"><h1>A <span class="acc">Dois</span></h1><i class="sk sk-pill"></i></div>
+  <i class="sk sk-hero"></i><i class="sk sk-card"></i><i class="sk sk-card short"></i>
+</div></div>
 
 <div id="need" class="center" hidden>
   <h1>A <span class="acc">Dois</span></h1>
@@ -520,6 +523,7 @@
     </div>
   </div>
 </div>
+<div id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></div>
 <div id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
@@ -528,6 +532,7 @@
 <script src="js/nucleo.js"></script>
 <script src="js/telas.js"></script>
 <script src="js/folha.js"></script>
+<script src="js/gestos.js"></script>
 <script src="js/agenda.js"></script>
 <script src="js/treino.js"></script>
 <script src="js/voltar.js"></script>

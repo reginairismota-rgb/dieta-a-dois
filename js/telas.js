@@ -2,6 +2,7 @@
    Os arquivos de js/ compartilham o escopo global e são carregados em ordem pelo index.html. */
 "use strict";
 /* ---------- render ---------- */
+const LAZY={agenda:()=>renderAgenda(),nos:()=>renderNos(),peso:()=>renderPeso(),receitas:()=>renderReceitas(),historico:()=>renderHistorico(),sttreinos:()=>renderStTreinos()};
 /* cada aba lembra até onde foi rolada; ao voltar a ela, abre no mesmo lugar */
 const tabScroll={};
 function goTab(t){closeSheet(true);if(t!=="ajustes")S.aj=null;tabScroll[S.tab]=window.scrollY;S.exv=null;S.tab=t;if(t==="compras")S.dot=false;store();renderAll();window.scrollTo({top:tabScroll[t]||0});}
@@ -9,8 +10,10 @@ let pend=false;function sched(){if(pend)return;pend=true;requestAnimationFrame((
 function renderAll(){
   if($("#app").hidden)return;
   if(S.me)S.sel=S.me;
-  document.body.className=S.sel==="a"?"pa":"pb";
-  renderWho();renderNet();renderHoje();renderHojeTreino();renderNos();renderAgenda();fillPick();renderTreino();renderHistorico();renderStTreinos();renderBackup();renderPeso();renderReceitas();renderCompras();renderAjustes();renderFin();renderDiet();renderHojePeso();renderFab();renderAjSec();
+  document.body.classList.toggle("pa",S.sel==="a");document.body.classList.toggle("pb",S.sel!=="a");
+  renderWho();renderNet();renderHoje();renderHojeTreino();fillPick();renderTreino();renderBackup();renderCompras();
+  /* telas pesadas que só servem à própria aba: desenhadas quando a aba está aberta (abrir a aba chama renderAll) */
+  const lazy=LAZY[S.tab];if(lazy)lazy();renderAjustes();renderFin();renderDiet();renderHojePeso();renderFab();renderAjSec();
   const grp=grpOf(S.tab);S.subs[grp]=S.tab;
   const subs=GROUPS[grp];$("#subnav").hidden=subs.length<2||!!S.exv;
   const cur=S.tab==="backup"?"ajustes":S.tab;
