@@ -58,10 +58,17 @@ function trList(){
   if(act)h+=`<div class="card" style="border-color:var(--me)"><div class="row spread"><div><b>Treino em andamento</b><div class="muted small">${esc(act.planName||"Treino")}</div></div>${act.plan?`<button class="btn sm" type="button" data-act="openplan" data-id="${esc(act.plan)}">Continuar</button>`:""}</div></div>`;
   if(sch.length&&!act)h+=`<div class="card"><h3>Hoje</h3>${sch.map(s=>{const pl=plans.find(x=>x.id===s.plan);return `<div class="row spread"><span><b>${esc(pl?pl.name:"Treino")}</b> <span class="muted small tnum">às ${esc(s.time)}</span></span>${pl?`<button class="btn sm" type="button" data-act="openplan" data-id="${esc(pl.id)}">Abrir</button>`:""}</div>`;}).join("")}</div>`;
   h+=`<div class="sec"><h2>Meus treinos</h2><span class="muted small">${plans.length}</span></div>`;
-  if(plans.length)h+=`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">`+plans.map((pl,i)=>{
-    const first=pl.exs[0],col=MCOL[grpOfKey(first&&first.key)]||"#555",ld=mine.filter(s=>s.plan===pl.id).reduce((m,s)=>s.date>m?s.date:m,"");
-    const open=S.tr.menu===pl.id,cf=S.confirmDel!=null&&String(S.confirmDel)===String(pl.id);
-    return `<div class="pcwrap" data-pc="${esc(pl.id)}"><button type="button" class="plancard" data-act="openplan" data-id="${esc(pl.id)}" style="--pc:${col}"><span class="dia">Dia ${i+1}</span><b>${esc(pl.name)}</b><span>${pl.exs.length} exercício${pl.exs.length===1?"":"s"}</span><span>${ld?"Último: "+fmtDM(ld):"Ainda não feito"}</span></button>
+  /* último dia feito de cada treino e o treino da vez (agendado hoje, ou o seguinte ao último feito) */
+  const lastOf=plans.map(pl=>mine.filter(s=>s.plan===pl.id).reduce((m,s)=>s.date>m?s.date:m,""));
+  let nextId=null;
+  if(!act&&plans.length){const sp=sch.map(s=>s.plan).find(id=>plans.some(x=>x.id===id));
+    if(sp)nextId=sp;else{let li=-1;lastOf.forEach((d,i)=>{if(d&&(li<0||d>lastOf[li]))li=i;});nextId=plans[li<0?0:(li+1)%plans.length].id;}}
+  const ago=d=>{if(!d)return "nunca feito";const n=dayNum(todayStr())-dayNum(d);return n<=0?"feito hoje":n===1?"ontem":n<14?"há "+n+" dias":fmtDM(d);};
+  if(plans.length)h+=`<div class="pcgrid">`+plans.map((pl,i)=>{
+    const ld=lastOf[i],cnt={};pl.exs.forEach(e=>{const g=grpOfKey(e.key);cnt[g]=(cnt[g]||0)+1;});
+    let gs=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);if(gs.length>1)gs=gs.filter(g=>g!=="Outros");gs=gs.slice(0,3);
+    const open=S.tr.menu===pl.id,cf=S.confirmDel!=null&&String(S.confirmDel)===String(pl.id),nx=pl.id===nextId;
+    return `<div class="pcwrap" data-pc="${esc(pl.id)}"><button type="button" class="plancard${nx?" next":""}" data-act="openplan" data-id="${esc(pl.id)}"><span class="pc-top"><span class="dia">Dia ${i+1}</span>${nx?`<span class="badge">Próximo</span>`:""}</span><b>${esc(pl.name)}</b>${gs.length?`<span class="mgs">${gs.map(g=>`<span class="mg"><i style="background:${MCOL[g]||MCOL.Outros}"></i>${esc(g)}</span>`).join("")}</span>`:""}<span class="pc-foot"><span class="pc-info tnum"><span>${pl.exs.length} exercício${pl.exs.length===1?"":"s"}</span><span>${ago(ld)}</span></span><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span></span></button>
       <button type="button" class="kebab" data-act="plmenu" data-id="${esc(pl.id)}" aria-label="Opções do treino ${esc(pl.name)}" aria-expanded="${open}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
       ${open?`<div class="pcmenu" role="menu"><button type="button" role="menuitem" data-act="pledit" data-id="${esc(pl.id)}">Editar treino</button><button type="button" role="menuitem" class="danger" data-act="delplan" data-id="${esc(pl.id)}">${cf?"Toque de novo para apagar":"Apagar treino"}</button></div>`:""}</div>`;}).join("")+`</div>`;
   else h+=`<div class="card">${emptyBox("gym","Nenhum treino ainda","Crie o primeiro logo abaixo (ex.: Treino A, pernas) ou importe um arquivo CSV.")}</div>`;

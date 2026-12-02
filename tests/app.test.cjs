@@ -539,3 +539,25 @@ test("aparência: tema claro escolhido em Ajustes fica salvo neste celular", asy
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("cards de treino: grupos musculares, último treino e o próximo da vez", async () => {
+  const ex = (id, plan, pos, key, name) => ({ id, plan_id: plan, position: pos, ex_key: key, ex_name: name, sets: 3, reps: 10, rest_s: 60 });
+  const db = { ...baseDb(),
+    workout_plans: [{ id: "p1", person: "a", name: "Pull", position: 1 }, { id: "p2", person: "a", name: "Push", position: 2 }, { id: "p3", person: "a", name: "Legs", position: 3 }],
+    plan_exercises: [ex("e1", "p1", 1, "ex027", "Levantamento terra"), ex("e2", "p1", 2, "ex059", "Rosca direta"), ex("e3", "p2", 1, "ex031", "Supino"), ex("e4", "p3", 1, "ex001", "Agachamento")],
+    workout_sets: [{ id: 1, person: "a", date: day(3), plan_id: "p1", ex_key: "ex027", ex_name: "Levantamento terra", set_no: 1, reps: 8, kg: 80, created_at: day(3) + "T10:00:00Z" }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"planos"}' } });
+  try {
+    const { page } = app;
+    const card = (id) => `.plancard[data-id=${id}]`;
+    assert.match(await page.textContent(card("p1")), /Costas.*Bíceps/, "grupos do treino");
+    assert.match(await page.textContent(card("p1")), /2 exercícios\s*há 3 dias/);
+    assert.match(await page.textContent(card("p3")), /nunca feito/);
+    assert.ok(await page.$eval(card("p2"), (e) => e.classList.contains("next")), "o seguinte ao último feito é o próximo");
+    assert.match(await page.textContent(card("p2")), /Próximo/);
+    assert.equal(await page.$$eval(".plancard.next", (l) => l.length), 1);
+    await page.click("[data-act=plmenu][data-id=p1]");
+    assert.ok(await page.isVisible(".pcmenu [data-act=pledit]"), "o menu ⋮ continua abrindo");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
