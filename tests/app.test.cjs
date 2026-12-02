@@ -149,3 +149,41 @@ test("avisa quando sai uma versão nova", async () => {
     assert.deepEqual(app.errors, []);
   } finally { delete server.override["/sw.js"]; await app.close(); }
 });
+
+test("alimentos e calculadora: envia o que estava no celular para o banco", async () => {
+  const db = baseDb();
+  db.people.forEach((p) => { p.calc = null; }); // coluna calc existe (alimentos_e_meta.sql rodado)
+  db.foods_custom = [{ id: 1, name: "Tapioca", kcal: 240, protein: 0, carbs: 60, fat: 0, liquid: false }];
+  const app = await openApp(server, { db, storage: {
+    "dad-foods2": JSON.stringify([["Tapioca", 240, 0, 60, 0, "Meus alimentos", 100, 0], ["Kefir", 60, 3.5, 4, 3, "Meus alimentos", 100, 1]]),
+    "dad-calc-a": JSON.stringify({ age: "31", sex: "f", act: "1.55", def: "500" }) } });
+  try {
+    const { page } = app;
+    await page.waitForFunction(() => !localStorage.getItem("dad-foods2") && !localStorage.getItem("dad-calc-a"));
+    assert.deepEqual(db.foods_custom.map((f) => f.name).sort(), ["Kefir", "Tapioca"], "só o que faltava foi enviado");
+    assert.equal(db.foods_custom.find((f) => f.name === "Kefir").liquid, true);
+    assert.deepEqual(db.people.find((p) => p.id === "a").calc, { age: "31", sex: "f", act: "1.55", def: "500" });
+    // alimento novo vai para o banco e aparece na busca
+    await page.evaluate(async () => { document.getElementById("plc-n").value = "Cuscuz"; document.getElementById("plc-k").value = "112"; await ACT.plcustom(); });
+    assert.ok(db.foods_custom.some((f) => f.name === "Cuscuz" && Number(f.kcal) === 112));
+    assert.ok(await page.evaluate(() => foodSearch("cusc").some((f) => f[0] === "Cuscuz")));
+    // a calculadora salva no banco
+    await page.evaluate(() => { S.tab = "ajustes"; renderAll(); calcInit(); });
+    assert.equal(await page.inputValue("#cf-age"), "31");
+    await page.fill("#cf-age", "32");
+    await new Promise((r) => setTimeout(r, 1200));
+    assert.equal(db.people.find((p) => p.id === "a").calc.age, "32");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("alimentos e calculadora: sem o script novo, continuam no celular", async () => {
+  const app = await openApp(server, { db: baseDb(), missing: ["foods_custom"] });
+  try {
+    const { page } = app;
+    await page.evaluate(async () => { document.getElementById("plc-n").value = "Cuscuz"; document.getElementById("plc-k").value = "112"; await ACT.plcustom(); });
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("dad-foods2"))[0][0]), "Cuscuz");
+    assert.match(await page.textContent("#toast"), /neste celular/);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

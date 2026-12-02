@@ -56,7 +56,7 @@ document.addEventListener("submit",async e=>{
 let rtStarted=false,rtOk=false,rtDown=false,rtCh=null,rtRetry=null;
 function startRealtime(){
   if(rtStarted)return;rtStarted=true;
-  const reload={people:"people",weights:"weights",meals:"meals",meal_log:"log",shopping:"shopping",day_types:"dayTypes",meal_times:"mealTimes",week_plan:"week",day_overrides:"over",workout_plans:"plans",plan_exercises:"plans",workout_schedule:"wsched",workout_sets:"sets",workout_sessions:"sessions",recipes_custom:"custom",diet_plan:"diet",fin_income:"fin",fin_categories:"fin",fin_expenses:"fin",fin_settlements:"fin",fin_bills:"fin",fin_bill_payments:"fin",fin_goals:"fin",fin_goal_moves:"fin"},timers={};
+  const reload={foods_custom:"foods",people:"people",weights:"weights",meals:"meals",meal_log:"log",shopping:"shopping",day_types:"dayTypes",meal_times:"mealTimes",week_plan:"week",day_overrides:"over",workout_plans:"plans",plan_exercises:"plans",workout_schedule:"wsched",workout_sets:"sets",workout_sessions:"sessions",recipes_custom:"custom",diet_plan:"diet",fin_income:"fin",fin_categories:"fin",fin_expenses:"fin",fin_settlements:"fin",fin_bills:"fin",fin_bill_payments:"fin",fin_goals:"fin",fin_goal_moves:"fin"},timers={};
   const onChange=p=>{
     const n=reload[p.table];if(!n)return;
     clearTimeout(timers[n]);timers[n]=setTimeout(()=>load(n),200);

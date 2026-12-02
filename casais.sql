@@ -138,7 +138,8 @@ begin
   foreach t in array array[
     'people','weights','meals','meal_log','shopping','day_types','meal_times','week_plan','day_overrides',
     'workout_plans','plan_exercises','workout_schedule','workout_sets','workout_sessions','recipes_custom','diet_plan',
-    'fin_income','fin_categories','fin_expenses','fin_settlements','fin_bills','fin_bill_payments','fin_goals','fin_goal_moves'
+    'fin_income','fin_categories','fin_expenses','fin_settlements','fin_bills','fin_bill_payments','fin_goals','fin_goal_moves',
+    'foods_custom'
   ] loop
     perform public.couple_scope_table(t);
   end loop;

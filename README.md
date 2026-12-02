@@ -41,8 +41,11 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 1. **Script base do guia de instalação**: cria as tabelas principais (`people`, `weights`, `meals`, `meal_log`, `shopping`, treinos etc.). Ele não está neste repositório.
 2. **`financas.sql`**: tabelas de finanças e lembretes de contas.
 3. **`dieta_padrao.sql`**: tabela da dieta padrão.
-4. **`casais.sql`**: separa os dados por casal. Cada conta só vê o próprio casal. Ele precisa que as tabelas dos passos 1 a 3 já existam.
-5. **`avisos_por_casal.sql`**: faz os avisos do ntfy irem só para o próprio casal.
+4. **`alimentos_e_meta.sql`**: alimentos criados em "Montar prato" e respostas da calculadora da meta no banco. Sem ele, os dois ficam só no celular. Na primeira abertura depois dele, o app envia o que estava guardado no celular.
+5. **`casais.sql`**: separa os dados por casal. Cada conta só vê o próprio casal. Ele precisa que as tabelas dos passos 1 a 3 já existam.
+6. **`avisos_por_casal.sql`**: faz os avisos do ntfy irem só para o próprio casal.
+
+Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 
 Todos podem ser rodados de novo sem apagar nada.
 

@@ -19,7 +19,26 @@ const FOODS=[
 ["Açúcar",387,0,99.9,0,"Doces",5],["Mel",309,0.4,84,0,"Doces",20],["Chocolate ao leite",540,7.2,59,30,"Doces",25],
 ["Suco de laranja natural",45,0.7,10.4,0.2,"Bebidas",200,1],["Água de coco",22,0,5.3,0,"Bebidas",300,1],["Refrigerante",42,0,10.5,0,"Bebidas",350,1],["Achocolatado pronto",70,2.2,11.5,1.8,"Bebidas",200,1],["Café sem açúcar",2,0.1,0.3,0,"Bebidas",50,1],["Café com açúcar (1 colher)",20,0,5,0,"Bebidas",50,1],["Chá sem açúcar",1,0,0.2,0,"Bebidas",200,1],["Cerveja",43,0.4,3.6,0,"Bebidas",350,1]
 ];
-function customFoods(){try{const a=JSON.parse(localStorage.getItem("dad-foods2")||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
+/* alimentos criados pelo casal: no banco (foods_custom) quando o script alimentos_e_meta.sql já rodou; senão, só neste celular */
+function localFoods(){try{const a=JSON.parse(localStorage.getItem("dad-foods2")||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
+function customFoods(){return S.foodsOk?(S.foods||[]):localFoods();}
+/* uma vez: manda para o banco o que estava guardado só no celular (alimentos e calculadora) */
+let migrating=false;
+async function migrateLocal(){
+  if(migrating||!navigator.onLine)return;migrating=true;
+  try{
+    const loc=localFoods();
+    if(S.foodsOk&&loc.length){const have=new Set((S.foods||[]).map(f=>norm(f[0])));
+      const rows=loc.filter(f=>f&&f[0]&&!have.has(norm(f[0]))).map(f=>({name:String(f[0]),kcal:+f[1]||0,protein:+f[2]||0,carbs:+f[3]||0,fat:+f[4]||0,liquid:!!f[7],created_by:S.me}));
+      if(rows.length)await q(S.sb.from("foods_custom").insert(rows));
+      try{localStorage.removeItem("dad-foods2");}catch(e){}
+      if(rows.length){await load("foods");toast(rows.length===1?"1 alimento seu agora está guardado no app.":rows.length+" alimentos seus agora estão guardados no app.");}}
+    if(S.calcOk)for(const p of ["a","b"]){let v=null;try{v=JSON.parse(localStorage.getItem("dad-calc-"+p)||"null");}catch(e){}
+      if(!v)continue;if(!S.people[p].calc){await q(S.sb.from("people").update({calc:v}).eq("id",p));S.people[p].calc=v;}
+      try{localStorage.removeItem("dad-calc-"+p);}catch(e){}}
+  }catch(e){console.warn("Não consegui enviar os dados guardados no celular",e);}
+  finally{migrating=false;}
+}
 function foodSearch(q){const qn=norm(q||"");return FOODS.concat(customFoods()).filter(f=>!qn||norm(f[0]).includes(qn)).slice(0,qn?14:10);}
 S.plate=[];S.plRes=[];
 const r1=n=>Math.round(n*10)/10,cm=n=>String(r1(n)).replace(".",",");
@@ -53,19 +72,28 @@ Object.assign(ACT,{
     if(!$("#lf-time").value)$("#lf-time").value=nowHM();
     $("#plate").hidden=true;S.plate=[];
     $("#lf").scrollIntoView({behavior:"smooth",block:"center"});toast("Calorias e macros calculados. Escolha a refeição e toque em Registrar.",4500);},
-  plcustom(){
+  async plcustom(){
     const n=$("#plc-n").value.trim(),f=id=>parseFloat(String($(id).value).replace(",","."))||0,k=f("#plc-k"),liq=$("#plc-l").checked;
     if(!n||!(k>=0)){toast("Informe o nome e as calorias por 100 g (ou 100 ml).");return;}
-    const item=[n,k,f("#plc-p"),f("#plc-c"),f("#plc-f"),"Meus alimentos",100,liq?1:0],list=customFoods();list.push(item);
-    try{localStorage.setItem("dad-foods2",JSON.stringify(list));}catch(e){}
-    S.plate.push({n,k,p:item[2],c:item[3],f:item[4],g:100,u:liq?"ml":"gramas"});["#plc-n","#plc-k","#plc-p","#plc-c","#plc-f"].forEach(s=>$(s).value="");$("#plc-l").checked=false;plRows();toast("Alimento adicionado e guardado neste celular.");},
+    const item=[n,k,f("#plc-p"),f("#plc-c"),f("#plc-f"),"Meus alimentos",100,liq?1:0];
+    let where="neste celular";
+    if(S.foodsOk){if(customFoods().some(x=>norm(x[0])===norm(n)))where="no app (já existia)";
+      else if(await mut(S.sb.from("foods_custom").insert({name:n,kcal:k,protein:item[2],carbs:item[3],fat:item[4],liquid:liq,created_by:S.me}),["foods"]))where="no app, para vocês dois";
+      else return;}
+    else{const list=localFoods();list.push(item);try{localStorage.setItem("dad-foods2",JSON.stringify(list));}catch(e){}}
+    S.plate.push({n,k,p:item[2],c:item[3],f:item[4],g:100,u:liq?"ml":"gramas"});["#plc-n","#plc-k","#plc-p","#plc-c","#plc-f"].forEach(s=>$(s).value="");$("#plc-l").checked=false;plRows();toast("Alimento adicionado e guardado "+where+".");},
   async usecalc(b){await mut(S.sb.from("people").update({kcal:+b.dataset.k,protein:+b.dataset.p,carbs:+b.dataset.c,fat:+b.dataset.f}).eq("id",S.sel),["people"],"Meta atualizada: "+b.dataset.k+" kcal, P "+b.dataset.p+" g, C "+b.dataset.c+" g, G "+b.dataset.f+" g.");}
 });
 
 /* ----- calculadora de meta (Mifflin-St Jeor) ----- */
 function calcKey(){return "dad-calc-"+S.sel;}
-function calcLoad(){try{return JSON.parse(localStorage.getItem(calcKey())||"null")||{};}catch(e){return {};}}
-function calcSave(v){try{localStorage.setItem(calcKey(),JSON.stringify(v));}catch(e){}}
+/* respostas da calculadora: em people.calc quando a coluna existe; senão, só neste celular */
+function calcLoad(){const c=S.calcOk&&S.people[S.sel].calc;if(c)return c;try{return JSON.parse(localStorage.getItem(calcKey())||"null")||{};}catch(e){return {};}}
+let calcT=null;
+function calcSave(v){
+  if(!S.calcOk){try{localStorage.setItem(calcKey(),JSON.stringify(v));}catch(e){}return;}
+  const p=S.sel;S.people[p].calc=v;clearTimeout(calcT);
+  calcT=setTimeout(()=>{S.sb.from("people").update({calc:v}).eq("id",p).then(r=>{if(r.error){console.warn(r.error);try{localStorage.setItem("dad-calc-"+p,JSON.stringify(v));}catch(e){}}});},800);}
 function calcInit(){
   const v=calcLoad();$("#cf-age").value=v.age||"";$("#cf-sex").value=v.sex||(S.sel==="a"?"f":"m");$("#cf-act").value=v.act||"1.55";$("#cf-def").value=v.def||"500";S.calcFor=S.sel;calcRender();}
 function calcRender(){
