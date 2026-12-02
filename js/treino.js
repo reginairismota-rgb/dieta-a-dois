@@ -124,7 +124,7 @@ function exLiveEdit(pl,ex,i,done){
       <button class="btn ghost sm" type="button" data-act="exdown" data-id="${esc(ex.id)}"${i===pl.exs.length-1?" disabled":""} aria-label="Descer ${esc(ex.name)}">↓</button>
       <button class="btn ghost sm" type="button" data-act="exrm" data-id="${esc(ex.id)}" style="">Remover</button>
     </div>
-    ${rm&&done?`<p class="small late">As ${done} série${done===1?"":"s"} já feita${done===1?"":"s"} hoje continua${done===1?"":"m"} no histórico.</p>`:""}
+    ${done?`<p class="small late">As ${done} série${done===1?"":"s"} já feita${done===1?"":"s"} hoje continua${done===1?"":"m"} no histórico.</p>`:""}
   </div>`;
 }
 const EXLIM={sets:[1,20,1],reps:[1,99,1],rest_s:[0,600,15]};

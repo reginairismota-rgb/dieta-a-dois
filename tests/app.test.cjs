@@ -292,3 +292,22 @@ test("notificação direta: ativar, testar e desativar neste celular", async () 
     assert.deepEqual(app.errors, []);
   } finally { delete server.override["/config.js"]; await app.close(); }
 });
+
+test("treino em andamento: o menu ⋯ do exercício abre e muda as séries", async () => {
+  const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
+    plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 }],
+    workout_sets: [{ id: 1, person: "a", date: day(0), plan_id: "p1", ex_key: null, ex_name: "Supino", set_no: 1, reps: 10, kg: 40, created_at: day(0) + "T10:00:00Z" }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page } = app;
+    await page.evaluate(() => { S.tab = "planos"; S.exv = null; S.tr.plan = "p1"; renderAll(); });
+    await page.click("[data-act=trstart]");
+    await page.click("[data-act=exmenu][data-id=e1]");
+    await page.waitForSelector(".exedit");
+    assert.match(await page.textContent(".exedit"), /já feita hoje continua no histórico/);
+    assert.ok(await page.isVisible("[data-act=exswap][data-id=e1]"), "o botão Trocar aparece");
+    await page.click("[data-act=exstep][data-f=sets][data-d='1']");
+    await page.waitForFunction(() => S.plans[S.sel][0].exs[0].sets === 4);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
