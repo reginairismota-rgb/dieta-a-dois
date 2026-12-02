@@ -36,6 +36,7 @@ function renderAjSec(){
   const t=$("#tab-ajustes");if(!t)return;const k=S.tab==="ajustes"?S.aj:null;
   t.querySelectorAll("[data-aj]").forEach(c=>c.classList.toggle("aj-off",c.dataset.aj!==k));
   $("#aj-menu").hidden=!!k;$("#aj-back").hidden=!k;
+  if(k==="gastos")renderCapture();
 }
 function renderWho(){
   $("#who").innerHTML=`<span class="me-tag" title="Este celular está no espaço de ${esc(S.people[S.sel].name)}"><i class="dot-${S.sel}" aria-hidden="true"></i>${esc(S.people[S.sel].name)}</span>`;
@@ -222,7 +223,7 @@ function renderCompras(){
 function mealRowHTML(m){return `<div class="mrow" data-id="${esc(m.id||"")}"><input type="text" class="m-name" value="${esc(m.name)}" aria-label="Nome da refeição" placeholder="Nome"><input type="time" class="m-time" value="${esc(m.time)}" aria-label="Horário padrão"><label class="sw"><input type="checkbox" class="m-rem"${m.remind?" checked":""}><span>Lembrar</span></label><button type="button" class="x" data-act="delmeal" aria-label="Remover refeição">×</button></div>`;}
 function renderMealRows(){$("#mealrows").innerHTML=(S.meals[S.sel]||[]).map(mealRowHTML).join("");S.delIds=[];S.dirtyMeals=false;}
 function renderAjustes(){
-  renderPush();
+  renderPush();renderCapture();
   $("#appver").textContent=APP_VERSION;
   const p=S.sel,per=S.people[p];
   if(!$("#pf").contains(document.activeElement)){$("#pf-name").value=per.name||"";$("#pf-h").value=per.height||"";$("#pf-goal").value=per.goal?String(per.goal).replace(".",","):"";$("#pf-kcal").value=per.kcal||"";$("#pf-prot").value=per.protein||"";$("#pf-carb").value=per.carbs||"";$("#pf-fat").value=per.fat||"";}

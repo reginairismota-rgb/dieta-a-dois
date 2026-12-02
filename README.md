@@ -30,6 +30,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 | `financas.js` | Finanças do casal. |
 | `relatorio.js` | Relatório mensal do casal (aba Nós). |
 | `push.js` | Notificação direta no celular (Web Push). |
+| `captura.js` | Gastos automáticos: o endereço pessoal que recebe as notificações do banco. |
 | `inicio.js` | Login, casal, tempo real e início do app. Precisa ser o último. |
 
 Ao criar um arquivo novo, inclua-o no `index.html` e na lista `SHELL` do `sw.js`.
@@ -46,6 +47,7 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 4. **`alimentos_e_meta.sql`**: alimentos criados em "Montar prato" e respostas da calculadora da meta no banco. Sem ele, os dois ficam só no celular. Na primeira abertura depois dele, o app envia o que estava guardado no celular.
 5. **`casais.sql`**: separa os dados por casal. Cada conta só vê o próprio casal. Ele precisa que as tabelas dos passos 1 a 3 já existam.
 6. **`avisos_por_casal.sql`**: avisos (compras, refeições, treinos e contas) só para o próprio casal, pelo ntfy e pela notificação direta. Se rodar de novo o `financas.sql` ou o `casais.sql`, rode este depois.
+7. **`gastos_detectados.sql`**: gastos reconhecidos pelas notificações do banco (veja [Gastos automáticos](#5-gastos-automáticos-android)). Precisa dos passos 2, 5 e 6.
 
 Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 
@@ -133,6 +135,31 @@ Configura-se uma vez para o app todo. Depois, cada pessoa ativa no próprio celu
 
 Se um celular for trocado ou desativar as notificações, a inscrição antiga é apagada sozinha no próximo envio.
 
+### 5. Gastos automáticos (Android)
+
+Quando o banco ou a carteira avisam no celular que houve uma compra, o gasto aparece em **Finanças › Gastos**, no cartão **Gastos detectados**. Lá, cada um é lançado com um toque ou descartado. Nada entra nas contas sem confirmação. Na primeira vez numa loja, o app abre a folha de lançamento já preenchida. Depois disso, ele lembra a categoria e a divisão escolhidas e oferece **Lançar como sugerido**.
+
+Um site (PWA) não consegue ler as notificações de outros apps. Por isso, quem lê é o **MacroDroid**, um app grátis de automação. Ele repassa o texto da notificação para a Edge Function `supabase/functions/gasto`, que tira dali o valor e a loja.
+
+1. Rode o `gastos_detectados.sql` (passo 7 da ordem do banco).
+2. **Publique a função** (o `PUSH_SECRET` e as chaves VAPID não são necessários para ela):
+   ```bash
+   supabase functions deploy gasto --no-verify-jwt
+   ```
+   O `--no-verify-jwt` é necessário porque quem chama é o MacroDroid, com o endereço pessoal, e não um usuário logado.
+3. **No celular de cada um:** A Dois → Mais → Ajustes → **Gastos automáticos**. Copie o endereço e siga os passos que aparecem na tela:
+   - **Gatilho:** Notificação recebida, com os apps do banco e da carteira.
+   - **Ação:** Requisição HTTP POST com o corpo JSON `{"app": …, "title": …, "text": …}`. Cada campo recebe o texto mágico correspondente do MacroDroid.
+4. Toque em **Enviar teste**. Um gasto de R$ 1,xx deve aparecer em Finanças › Gastos. Descarte-o por lá.
+
+Detalhes:
+
+- **Bancos reconhecidos:** Nubank, Itaú, Bradesco, Santander, Inter, C6, PicPay, Mercado Pago, Google Wallet e Samsung Wallet. Para os outros, há um leitor genérico ("R$ 0,00" e a loja depois de "em" ou "para").
+- **O que é ignorado:** Pix e transferências recebidas, estornos, cashback, fatura e limite, compras negadas, agendamentos e rendimentos.
+- **Avisos repetidos:** o mesmo valor da mesma pessoa em até 5 minutos conta uma vez só. Isso cobre o banco e a carteira avisando a mesma compra.
+- **Endereço:** o endereço de cada pessoa funciona como uma senha. Se vazar, use **Trocar endereço**, e o antigo para de funcionar.
+- **Quando um aviso não é reconhecido:** os bancos mudam o texto das notificações de tempos em tempos. Acrescente o texto real em `tests/gasto-parse.test.mjs` e ajuste o `supabase/functions/gasto/parse.ts`.
+
 ## Sem internet
 
 O app continua funcionando sem conexão:
@@ -155,7 +182,7 @@ npm test
 
 O que é testado no app: todas as abas abrem sem erro; o modo sem internet (cópia local, fila e envio na ordem); o registro rápido de refeições; apagar com "Desfazer" e o segundo toque; contas de dinheiro, CSV, 1RM e os textos dos gráficos; o aviso de versão nova; alimentos e calculadora no banco; a lista de compras pela dieta; o relatório mensal; e ativar, testar e desativar a notificação direta.
 
-O `npm test` também roda a Edge Function `push` no Node (`tests/push-function.test.mjs`), com um serviço de push falso. O teste confere que a notificação chega criptografada e legível, e que inscrições expiradas são apagadas.
+O `npm test` também roda a Edge Function `push` no Node (`tests/push-function.test.mjs`), com um serviço de push falso. O teste confere que a notificação chega criptografada e legível, e que inscrições expiradas são apagadas. A função `gasto` e o leitor de notificações dos bancos têm testes próprios: `tests/gasto-function.test.mjs` e `tests/gasto-parse.test.mjs`.
 
 Os scripts SQL têm um teste à parte, que precisa de um PostgreSQL. Ele simula o Supabase (`tests/sql/supabase-simulado.sql`), roda todos os scripts na ordem e confere quem recebe cada aviso e por qual canal:
 

@@ -35,9 +35,25 @@ async function finLoad(){
     F.goals=goals.map(r=>({id:r.id,name:r.name,target:Number(r.target),deadline:r.deadline,archived:r.archived}));
     F.moves=moves.map(r=>({id:r.id,goal:r.goal_id,person:r.person,date:r.date,amount:Number(r.amount)}));
   }catch(e){if(finMissing(e)){S.fin.ok=false;return;}throw e;}
+  await inboxLoad();
+}
+/* gastos detectados pelas notificações do banco (gastos_detectados.sql): sem as tabelas, segue sem eles */
+async function inboxLoad(){const F=S.fin;
+  try{const [ib,rl]=await Promise.all([
+      q(S.sb.from("fin_inbox").select("*").eq("status","novo").order("detected_at").order("id")),
+      q(S.sb.from("fin_merchant_rules").select("*"))]);
+    F.inbox=ib.map(r=>({id:r.id,person:r.person,amount:Number(r.amount),merchant:r.merchant||"",source:r.source||"",at:r.detected_at}));
+    F.rules=rl.map(r=>({id:r.id,key:r.merchant_key,cat:r.category_id,casal:r.casal!==false,share_a:r.share_a==null?null:Number(r.share_a)}));
+    F.capOk=true;
+  }catch(e){if(!finMissing(e))throw e;F.inbox=[];F.rules=[];F.capOk=false;}
 }
 
 /* cálculos */
+const mkey=s=>norm(s||"").replace(/[^a-z0-9]+/g," ").trim();
+function finRule(merchant){const k=mkey(merchant);return k?(S.fin.rules||[]).find(r=>r.key===k)||null:null;}
+const ibDate=at=>{const d=new Date(at);return isNaN(d)?todayStr():d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
+const ibWhen=at=>{const d=new Date(at);if(isNaN(d))return "";const s=ibDate(at);return (s===todayStr()?"hoje":fmtDM(s))+" às "+pad(d.getHours())+":"+pad(d.getMinutes());};
+function myInbox(){return (S.fin.inbox||[]).filter(x=>x.person===S.sel);}
 const pname=p=>S.people[p].name;
 function incomeOf(p){return sum(S.fin.income.filter(i=>i.person===p&&i.active));}
 function propShareA(){const a=incomeOf("a"),b=incomeOf("b");return a+b>0?a/(a+b):0.5;}
@@ -103,6 +119,10 @@ function renderFin(){
   setHTML($("#fg-top"),"fgtop",monthNav()+`<div class="tiles">
     <div class="tile"><span class="muted small">Gastos do casal</span><b class="tnum">${brl(sm.casalTot)}</b>${varTxt(sm.casalTot,prev.casalTot)}</div>
     <div class="tile hl"><span class="muted small">Sua parte + só seus</span><b class="tnum">${brl(sm.myPart+sm.mineTot)}</b>${varTxt(sm.myPart+sm.mineTot,prev.myPart+prev.mineTot)}</div></div>`);
+  const ib=myInbox(),ibEl=$("#fg-inbox");ibEl.hidden=!ib.length;
+  setHTML(ibEl,"fginbox",ib.length?`<div class="row spread"><h2>Gastos detectados</h2><span class="badge">${ib.length}</span></div><p class="muted small">Vieram das notificações do banco. Confira e lance, ou descarte.</p><ul class="clean">${ib.map(x=>{const r=finRule(x.merchant),sug=r?" · "+esc(catName(r.cat))+" · "+(r.casal?"do casal":"só seu"):"";
+    return `<li class="ibx"><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(x.merchant||"Loja não identificada")}</b><span class="muted small">${esc([x.source,ibWhen(x.at)].filter(Boolean).join(" · "))}${sug}</span></span><span class="tnum" style="white-space:nowrap"><b>${brl(x.amount)}</b></span>
+      <span class="acts"><button class="x" type="button" data-act="fibdel" data-id="${x.id}" aria-label="Descartar ${esc(x.merchant||"gasto")}">×</button>${r?`<button class="btn ghost sm" type="button" data-act="fibedit" data-id="${x.id}">Mudar</button>`:""}<button class="btn sm" type="button" data-act="fibok" data-id="${x.id}">${r?"Lançar como sugerido":"Lançar"}</button></span></li>`;}).join("")}</ul>`:"");
   const d=debt(),ls=F.setl.slice(-4).reverse();
   setHTML($("#fg-acerto"),"fgacerto",`<h2>Acerto do casal</h2>`+(d?`<p><b class="${d.from===me?"late":"good"}">${esc(pname(d.from))} deve ${brl(d.amount)} para ${esc(pname(d.to))}.</b></p>
     <p class="muted small">Soma de todos os gastos do casal, já descontada a parte de cada um e os acertos feitos.</p>
@@ -170,10 +190,29 @@ function renderHojeFin(){
   const m=curMonth(),sm=monthSummary(m),d=debt(),nb=visBills().filter(b=>!billPay(b,m)).map(b=>({b,st:billStatus(b,m)})).sort((x,y)=>x.st.d-y.st.d)[0];
   setHTML(el,"hojefin",`<div class="row spread"><h2>Finanças</h2><button class="btn ghost sm" type="button" data-act="grp" data-g="fin">Abrir</button></div>
     <div class="tiles"><div class="tile hl"><span class="muted small">Sua sobra no mês</span><b class="tnum ${sm.myLeft<0?"late":""}">${brl(sm.myLeft)}</b></div><div class="tile"><span class="muted small">Gastos do casal</span><b class="tnum">${brl(sm.casalTot)}</b></div></div>
+    ${myInbox().length?`<div class="row spread"><span class="small"><b>${myInbox().length===1?"1 gasto detectado":myInbox().length+" gastos detectados"}</b> pelas notificações do banco.</span><button class="btn sm" type="button" data-act="tab" data-tab="fgastos">Revisar</button></div>`:""}
     <p class="small">${d?`${esc(pname(d.from))} deve ${brl(d.amount)} para ${esc(pname(d.to))}.`:"Acerto em dia."}${nb?` Próxima conta: <b>${esc(nb.b.name)}</b>, <span class="${nb.st.cls}">${esc(nb.st.txt)}</span>.`:""}</p>`);
 }
 
 /* ações */
+const ibFind=b=>(S.fin.inbox||[]).find(x=>String(x.id)===b.dataset.id);
+/* abre a folha "Lançar gasto" preenchida com o gasto detectado e com a escolha feita da última vez nesta loja */
+function ibSheet(x){const r=finRule(x.merchant);
+  openSheet("sh-gasto");S.fin.inboxId=x.id;renderFin();
+  $("#ff-amt").value=String(x.amount.toFixed(2)).replace(".",",");$("#ff-desc").value=x.merchant;$("#ff-date").value=ibDate(x.at);
+  $("#ff-cat").value=r&&r.cat!=null&&S.fin.cats.some(c=>c.id===r.cat)?r.cat:"";
+  $("#ff-scope").value=!r||r.casal?"casal":"me";$("#ff-paid").value=x.person;
+  const sa=r?r.share_a:null;$("#ff-share").value=sa==null?"prop":sa===.5?"50":sa===1?"a":sa===0?"b":"pct";if(sa!=null)$("#ff-pct").value=Math.round(sa*100);
+  renderFin();if(!x.merchant)setTimeout(()=>$("#ff-desc").focus({preventScroll:true}),80);}
+/* lança o gasto, marca o detectado como lançado e guarda a escolha para a próxima vez nesta loja */
+async function ibLaunch(x,row,propShare){
+  const run=(async()=>{
+    const ex=await q(S.sb.from("fin_expenses").insert(row).select().single());
+    await q(S.sb.from("fin_inbox").update({status:"lancado",expense_id:ex.id}).eq("id",x.id));
+    const k=mkey(x.merchant||row.description);
+    if(k)await q(S.sb.from("fin_merchant_rules").upsert({merchant_key:k,category_id:row.category_id,casal:row.scope==="casal",share_a:row.scope!=="casal"||propShare?null:row.share_a,updated_at:new Date().toISOString()},{onConflict:oc("merchant_key")})).catch(e=>console.warn("regra da loja",e));
+    return {data:ex,error:null};})();
+  return mut(run,["fin"],"Gasto lançado.");}
 const catVal=id=>{const v=$("#"+id).value;return v&&v!=="__new"?+v:null;};
 async function finNewCat(f){
   const inp=$("#"+f+"-nc-in"),n=inp.value.trim();if(!n){toast("Digite o nome da categoria.");inp.focus();return;}
@@ -192,6 +231,14 @@ Object.assign(ACT,{
     if(!e.bill){delUndo("fin_expenses",{id:e.id},["fin"],"Gasto apagado: "+e.desc+".");return;}
     finDel("e"+e.id,async()=>{if(e.bill)await q(S.sb.from("fin_bill_payments").delete().eq("expense_id",e.id)).catch(()=>{});await mut(S.sb.from("fin_expenses").delete().eq("id",e.id),["fin"],"Gasto apagado.");});},
   fdelsetl(b){delUndo("fin_settlements",{id:+b.dataset.id},["fin"],"Acerto apagado.");},
+  /* gastos detectados: lançar (com a sugestão da loja, ou abrindo a folha já preenchida), mudar e descartar */
+  async fibok(b){const x=ibFind(b);if(!x)return;const r=finRule(x.merchant);if(!r){ibSheet(x);return;}
+    const casal=r.casal,row={date:ibDate(x.at),description:x.merchant||"Gasto detectado",amount:x.amount,category_id:r.cat,paid_by:x.person,scope:casal?"casal":x.person,share_a:casal?r4(r.share_a==null?propShareA():r.share_a):null};
+    await ibLaunch(x,row,r.share_a==null);},
+  fibedit(b){const x=ibFind(b);if(x)ibSheet(x);},
+  async fibdel(b){const x=ibFind(b);if(!x)return;
+    if(await mut(S.sb.from("fin_inbox").update({status:"descartado"}).eq("id",x.id),["fin"]))
+      toastUndo("Gasto detectado descartado.",()=>mut(S.sb.from("fin_inbox").update({status:"novo"}).eq("id",x.id),["fin"],"Gasto de volta."));},
   fdelcat(b){const id=+b.dataset.id;finDel("c"+id,()=>mut(S.sb.from("fin_categories").delete().eq("id",id),["fin"],"Categoria apagada. Os gastos dela ficaram sem categoria."));},
   fdelinc(b){delUndo("fin_income",{id:+b.dataset.id},["fin"],"Renda apagada.");},
   async fdelbill(b){const id=+b.dataset.id;if(await mut(S.sb.from("fin_bills").update({active:false}).eq("id",id),["fin"]))
@@ -231,7 +278,8 @@ document.addEventListener("submit",async e=>{
       else if(sh==="pct"){const p=parseFloat($("#ff-pct").value);if(!(p>=0&&p<=100)){toast("A parte deve ficar entre 0 e 100%.");return;}sa=p/100;}
       else sa=propShareA();}
     const row={date,description:desc,amount:amt,category_id:catVal("ff-cat"),paid_by:casal?$("#ff-paid").value:S.sel,scope:casal?"casal":S.sel,share_a:casal?r4(sa):null};
-    if(await mut(S.sb.from("fin_expenses").insert(row),["fin"],"Gasto lançado.")){$("#ff-amt").value="";$("#ff-desc").value="";$("#ff-share").value="prop";$("#ff-paid").value=S.sel;sheetDone();if(date.slice(0,7)!==S.fin.month){S.fin.month=date.slice(0,7);renderAll();}}
+    const ibx=S.fin.inboxId!=null&&(S.fin.inbox||[]).find(x=>x.id===S.fin.inboxId);
+    if(ibx?await ibLaunch(ibx,row,$("#ff-share").value==="prop"):await mut(S.sb.from("fin_expenses").insert(row),["fin"],"Gasto lançado.")){$("#ff-amt").value="";$("#ff-desc").value="";$("#ff-share").value="prop";$("#ff-paid").value=S.sel;sheetDone();if(date.slice(0,7)!==S.fin.month){S.fin.month=date.slice(0,7);renderAll();}}
   }else if(id==="fsf"){const d=debt(),v=money($("#fs-amt").value);if(!d)return;if(!v){toast("Confira o valor.");return;}
     await mut(S.sb.from("fin_settlements").insert({date:todayStr(),from_person:d.from,to_person:d.to,amount:v}),["fin"],"Acerto registrado.");
   }else if(id==="fcf"){const n=$("#fcf-name").value.trim();if(!n)return;

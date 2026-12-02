@@ -460,3 +460,8 @@ nav.tabs button[aria-current="page"]{background:transparent}
   nav.tabs .in::before{transition:transform .28s var(--ease)}
   #subnav::after{transition:transform .25s var(--ease)}
 }
+
+/* gastos detectados: botões numa linha própria */
+ul.clean>li.ibx{flex-wrap:wrap}
+.ibx .acts{display:flex;gap:8px;width:100%;justify-content:flex-end;align-items:center}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}

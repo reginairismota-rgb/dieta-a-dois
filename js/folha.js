@@ -20,6 +20,7 @@ function openSheet(id){
   if(first)setTimeout(()=>{if(S.sheet===id)try{first.focus({preventScroll:true});}catch(e){}},60);
 }
 function closeSheet(quiet){
+  if(S.fin)S.fin.inboxId=null; // gasto detectado sendo lançado pela folha (financas.js)
   if(!S.sheet)return;const el=document.getElementById(S.sheet);if(el)el.hidden=true;S.sheet=null;
   document.body.classList.remove("sheet-open");renderFab();
   if(!quiet&&sheetFrom&&document.contains(sheetFrom))try{sheetFrom.focus({preventScroll:true});}catch(e){}

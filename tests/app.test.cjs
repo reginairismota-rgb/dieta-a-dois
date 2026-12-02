@@ -561,3 +561,84 @@ test("cards de treino: grupos musculares, último treino e o próximo da vez", a
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("gastos detectados: lança pela folha, aprende a loja, lança com um toque e descarta com Desfazer", async () => {
+  const at = new Date().toISOString();
+  const db = { ...baseDb(), fin_categories: [{ id: 1, name: "Mercado", position: 1 }, { id: 2, name: "Padaria", position: 2 }], fin_expenses: [],
+    fin_inbox: [{ id: 1, person: "a", amount: 45.9, merchant: "Padaria X", source: "Nubank", detected_at: at, status: "novo" },
+      { id: 2, person: "a", amount: 20, merchant: "PADARIA  X", source: "Nubank", detected_at: at, status: "novo" },
+      { id: 3, person: "a", amount: 9.99, merchant: "", source: "Inter", detected_at: at, status: "novo" },
+      { id: 4, person: "b", amount: 5, merchant: "Do Beto", source: "", detected_at: at, status: "novo" },
+      { id: 5, person: "a", amount: 7, merchant: "Já lançado", source: "", detected_at: at, status: "lancado" }],
+    fin_merchant_rules: [] };
+  const app = await openApp(server, { db });
+  try {
+    const { page } = app;
+    assert.match(await page.textContent("#hoje-fin"), /3 gastos detectados/, "o Início avisa");
+    await page.click("#hoje-fin [data-act=tab][data-tab=fgastos]");
+    assert.equal(await page.locator("#fg-inbox li").count(), 3, "só os novos da pessoa");
+    assert.match(await page.textContent("#fg-inbox"), /Loja não identificada/);
+
+    await page.click("[data-act=fibok][data-id='1']");
+    await page.waitForSelector("#sh-gasto:not([hidden])");
+    assert.equal(await page.inputValue("#ff-amt"), "45,90");
+    assert.equal(await page.inputValue("#ff-desc"), "Padaria X");
+    await page.selectOption("#ff-cat", "2");
+    await page.click("#ff button[type=submit]");
+    await page.waitForSelector("#sh-gasto", { state: "hidden" });
+    const e1 = db.fin_expenses[0];
+    assert.deepEqual([e1.amount, e1.description, e1.category_id, e1.scope, e1.paid_by], [45.9, "Padaria X", 2, "casal", "a"]);
+    assert.deepEqual([db.fin_inbox[0].status, db.fin_inbox[0].expense_id], ["lancado", e1.id]);
+    assert.deepEqual([db.fin_merchant_rules[0].merchant_key, db.fin_merchant_rules[0].category_id, db.fin_merchant_rules[0].casal, db.fin_merchant_rules[0].share_a], ["padaria x", 2, true, null]);
+
+    await page.waitForFunction(() => document.querySelectorAll("#fg-inbox li").length === 2);
+    assert.equal(await page.textContent("[data-act=fibok][data-id='2']"), "Lançar como sugerido", "a loja foi reconhecida");
+    await page.click("[data-act=fibok][data-id='2']");
+    await page.waitForFunction(() => document.querySelectorAll("#fg-inbox li").length === 1);
+    assert.equal(await page.evaluate(() => S.sheet), null, "lançou sem abrir a folha");
+    assert.deepEqual([db.fin_expenses[1].amount, db.fin_expenses[1].category_id], [20, 2]);
+
+    await page.click("[data-act=fibdel][data-id='3']");
+    await page.waitForSelector("#toast .undo");
+    assert.equal(db.fin_inbox[2].status, "descartado");
+    assert.ok(await page.isHidden("#fg-inbox"), "a caixa vazia some");
+    await page.click("#toast .undo");
+    await page.waitForFunction(() => document.querySelectorAll("#fg-inbox li").length === 1);
+    assert.equal(db.fin_inbox[2].status, "novo");
+
+    // "Mudar" (ou Lançar sem sugestão) liga a folha ao gasto detectado; abrir a folha pelo + depois não liga
+    await page.evaluate(() => ACT.fibedit({ dataset: { id: "3" } }));
+    assert.equal(await page.evaluate(() => S.fin.inboxId), 3);
+    await page.evaluate(() => { closeSheet(); openSheet("sh-gasto"); });
+    assert.equal(await page.evaluate(() => S.fin.inboxId), null);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("gastos automáticos em Ajustes: mostra o endereço pessoal, troca com segundo toque e avisa se falta o script", async () => {
+  let n = 0;
+  const app = await openApp(server, { db: baseDb(), rpc: { fin_capture_key: (a) => (a.p_renew ? "f".repeat(64) : (++n, "e".repeat(64))) } });
+  try {
+    const { page } = app;
+    await page.evaluate(() => { S.tab = "ajustes"; renderAll(); });
+    await page.click("[data-act=ajgo][data-to=gastos]");
+    await page.waitForSelector("#cap-url");
+    assert.match(await page.textContent("#cap-url"), /\/functions\/v1\/gasto\?k=e{64}$/);
+    assert.deepEqual(app.mock.state.writes.find((w) => w.table === "fin_capture_key").args, { p_person: "a", p_renew: false });
+    await page.click("[data-act=caprenew]");
+    assert.match(await page.textContent("#cap-url"), /k=e{64}$/, "o primeiro toque não troca");
+    await page.click("[data-act=caprenew]");
+    await page.waitForFunction(() => /k=f{64}$/.test(document.getElementById("cap-url").textContent));
+    assert.equal(n, 1, "abrir de novo não busca à toa");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+  const sem = await openApp(server, { db: baseDb(), missing: ["fin_inbox", "fin_merchant_rules"] });
+  try {
+    const { page } = sem;
+    await page.evaluate(() => { S.tab = "ajustes"; S.aj = "gastos"; renderAll(); });
+    assert.match(await page.textContent("#cap-box"), /gastos_detectados\.sql/);
+    await page.evaluate(() => { S.tab = "fgastos"; renderAll(); });
+    assert.ok(await page.isHidden("#fg-inbox"));
+    assert.deepEqual(sem.errors, []);
+  } finally { await sem.close(); }
+});
