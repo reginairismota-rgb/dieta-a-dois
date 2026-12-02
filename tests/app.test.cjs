@@ -311,3 +311,35 @@ test("treino em andamento: o menu ⋯ do exercício abre e muda as séries", asy
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("botão voltar do celular: fecha um nível por vez e só sai do app no Início", async () => {
+  const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
+    plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page } = app;
+    await page.click("nav.tabs [data-g=dieta]");
+    assert.notEqual(await page.evaluate(() => S.tab), "hoje");
+    await page.goBack();
+    await page.waitForFunction(() => S.tab === "hoje");
+    assert.ok(await page.isVisible("#app"), "o app continua aberto");
+
+    await page.click("nav.tabs [data-g=treino]");
+    await page.evaluate(() => { S.tab = "planos"; renderAll(); });
+    await page.evaluate(() => ACT.openplan({ dataset: { id: "p1" } }));
+    await page.click("[data-act=trstart]");
+    await page.click("[data-act=exmenu][data-id=e1]");
+    await page.waitForSelector(".exedit");
+    await page.goBack();
+    await page.waitForFunction(() => !S.tr.open && S.tr.plan === "p1");
+    await page.goBack();
+    await page.waitForFunction(() => S.tr.plan === null && S.tab === "planos");
+    await page.goBack();
+    await page.waitForFunction(() => S.tab === "hoje");
+
+    await page.goBack();
+    await page.waitForFunction(() => /voltar de novo para sair/.test(document.querySelector("#toast").textContent));
+    assert.ok(await page.isVisible("#app"));
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

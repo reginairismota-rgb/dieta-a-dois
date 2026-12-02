@@ -1,7 +1,7 @@
-const CACHE = "dieta-a-dois-v23";
+const CACHE = "dieta-a-dois-v24";
 const SHELL = [
   "./", "index.html", "styles.css", "config.js", "exercises.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
-  "js/nucleo.js", "js/telas.js", "js/agenda.js", "js/treino.js", "js/dados.js", "js/alimentos.js", "js/financas.js", "js/relatorio.js", "js/push.js", "js/inicio.js"
+  "js/nucleo.js", "js/telas.js", "js/agenda.js", "js/treino.js", "js/voltar.js", "js/dados.js", "js/alimentos.js", "js/financas.js", "js/relatorio.js", "js/push.js", "js/inicio.js"
 ];
 
 self.addEventListener("install", (e) => {
