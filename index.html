@@ -444,7 +444,10 @@
     </div>
     <div class="card" id="aj-avisos">
       <h2>Avisos no celular</h2>
-      <p class="muted small">Os lembretes e os avisos de compra chegam pelo app <b>ntfy</b> (grátis na Play Store), assim como os avisos de contas a pagar. Abra o ntfy, toque em + e cole este código:</p>
+      <p class="muted small">Lembretes de refeição e de treino, compras e contas a pagar. Escolha como receber neste celular: pela notificação direta, pelo app ntfy ou pelos dois.</p>
+      <div id="push-box" style="display:flex;flex-direction:column;gap:8px"></div>
+      <h3>Pelo app ntfy</h3>
+      <p class="muted small">Instale o <b>ntfy</b> (grátis na Play Store), toque em + e cole este código:</p>
       <div class="code" id="topic">—</div>
       <div class="row">
         <button class="btn ghost sm" type="button" data-act="copytopic">Copiar código</button>
@@ -492,6 +495,7 @@
 <script src="js/alimentos.js"></script>
 <script src="js/financas.js"></script>
 <script src="js/relatorio.js"></script>
+<script src="js/push.js"></script>
 <script src="js/inicio.js"></script>
 </body>
 </html>

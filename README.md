@@ -29,6 +29,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 | `alimentos.js` | Tabela de alimentos, montar prato e calculadora de meta. |
 | `financas.js` | Finanças do casal. |
 | `relatorio.js` | Relatório mensal do casal (aba Nós). |
+| `push.js` | Notificação direta no celular (Web Push). |
 | `inicio.js` | Login, casal, tempo real e início do app. Precisa ser o último. |
 
 Ao criar um arquivo novo, inclua-o no `index.html` e na lista `SHELL` do `sw.js`.
@@ -44,7 +45,7 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 3. **`dieta_padrao.sql`**: tabela da dieta padrão.
 4. **`alimentos_e_meta.sql`**: alimentos criados em "Montar prato" e respostas da calculadora da meta no banco. Sem ele, os dois ficam só no celular. Na primeira abertura depois dele, o app envia o que estava guardado no celular.
 5. **`casais.sql`**: separa os dados por casal. Cada conta só vê o próprio casal. Ele precisa que as tabelas dos passos 1 a 3 já existam.
-6. **`avisos_por_casal.sql`**: faz os avisos do ntfy irem só para o próprio casal.
+6. **`avisos_por_casal.sql`**: avisos (compras, refeições, treinos e contas) só para o próprio casal, pelo ntfy e pela notificação direta. Se rodar de novo o `financas.sql` ou o `casais.sql`, rode este depois.
 
 Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 
@@ -85,13 +86,52 @@ python3 -m http.server 8000
 
 Depois abra `http://localhost:8000`.
 
-### 4. Avisos no celular (ntfy)
+### 4. Avisos no celular
+
+Cada celular escolhe como receber os lembretes de refeição e treino, as compras feitas pela outra pessoa e as contas a pagar: pela **notificação direta** (sem instalar nada), pelo **ntfy** ou pelos dois. Os avisos são enviados pelo próprio banco, com as extensões `pg_cron` e `pg_net` (os scripts SQL já ativam as duas).
+
+#### Pelo ntfy
 
 1. Instale o app **ntfy** no celular.
 2. No A Dois, vá em **Mais → Ajustes → Avisos no celular** e copie o código.
 3. No ntfy, toque em **+** e cole o código.
 
-Os lembretes de refeição, treino e contas são enviados pelo próprio banco, com as extensões `pg_cron` e `pg_net` (os scripts SQL já ativam as duas). Os tópicos do ntfy são públicos: quem souber o código consegue ler os avisos. Por isso, não compartilhe o código.
+Os tópicos do ntfy são públicos: quem souber o código consegue ler os avisos. Por isso, não compartilhe o código.
+
+#### Notificação direta (Web Push)
+
+Configura-se uma vez para o app todo. Depois, cada pessoa ativa no próprio celular.
+
+1. **Gere o par de chaves** (em qualquer computador com Node):
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+2. **Chave pública no app:** cole a *Public Key* em `VAPID_PUBLIC_KEY`, no `config.js`, e publique o app de novo. Essa pode ficar no repositório; a *Private Key* não.
+3. **Publique a Edge Function** `supabase/functions/push` com a [Supabase CLI](https://supabase.com/docs/guides/cli). Use as duas chaves geradas, um e-mail seu de contato e um segredo novo (por exemplo, o resultado de `openssl rand -hex 32`):
+   ```bash
+   supabase login
+   ```
+   ```bash
+   supabase link --project-ref SEU-PROJETO
+   ```
+   ```bash
+   supabase secrets set VAPID_PUBLIC_KEY=CHAVE-PUBLICA VAPID_PRIVATE_KEY=CHAVE-PRIVADA VAPID_SUBJECT=mailto:SEU-EMAIL PUSH_SECRET=SEGREDO
+   ```
+   ```bash
+   supabase functions deploy push --no-verify-jwt
+   ```
+   O `--no-verify-jwt` é necessário porque quem chama a função é o banco, com o `PUSH_SECRET`, e não um usuário logado.
+4. **Diga ao banco onde está a função:** rode o `avisos_por_casal.sql` e depois, no SQL Editor, com o mesmo segredo do passo 3:
+   ```sql
+   insert into public.app_secrets (key, value) values
+     ('push_url', 'https://SEU-PROJETO.supabase.co/functions/v1/push'),
+     ('push_secret', 'SEGREDO')
+   on conflict (key) do update set value = excluded.value;
+   ```
+   A tabela `app_secrets` não aparece para o app: só o banco lê.
+5. **No celular:** Mais → Ajustes → Avisos no celular → **Ativar neste celular**, e depois **Enviar teste**. No iPhone (iOS 16.4 ou mais novo), antes instale o app na Tela de Início e abra por ela.
+
+Se um celular for trocado ou desativar as notificações, a inscrição antiga é apagada sozinha no próximo envio.
 
 ## Sem internet
 
@@ -113,7 +153,17 @@ npx playwright install chromium
 npm test
 ```
 
-O que é testado: todas as abas abrem sem erro; o modo sem internet (cópia local, fila e envio na ordem); o registro rápido de refeições; apagar com "Desfazer" e o segundo toque; contas de dinheiro, CSV, 1RM e os textos dos gráficos. Os testes também rodam no GitHub a cada push (`.github/workflows/testes.yml`).
+O que é testado no app: todas as abas abrem sem erro; o modo sem internet (cópia local, fila e envio na ordem); o registro rápido de refeições; apagar com "Desfazer" e o segundo toque; contas de dinheiro, CSV, 1RM e os textos dos gráficos; o aviso de versão nova; alimentos e calculadora no banco; a lista de compras pela dieta; o relatório mensal; e ativar, testar e desativar a notificação direta.
+
+O `npm test` também roda a Edge Function `push` no Node (`tests/push-function.test.mjs`), com um serviço de push falso. O teste confere que a notificação chega criptografada e legível, e que inscrições expiradas são apagadas.
+
+Os scripts SQL têm um teste à parte, que precisa de um PostgreSQL. Ele simula o Supabase (`tests/sql/supabase-simulado.sql`), roda todos os scripts na ordem e confere quem recebe cada aviso e por qual canal:
+
+```bash
+PGHOST=localhost PGUSER=postgres bash tests/sql/run.sh
+```
+
+Tudo roda no GitHub a cada push (`.github/workflows/testes.yml`).
 
 Ao trocar a versão do Supabase no `index.html`, troque também em `package.json`: os testes usam a versão do npm.
 

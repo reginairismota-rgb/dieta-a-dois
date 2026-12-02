@@ -254,3 +254,41 @@ test("relatório mensal do casal", async () => {
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("notificação direta: ativar, testar e desativar neste celular", async () => {
+  const fs = require("fs"), path = require("path");
+  const cfg = fs.readFileSync(path.join(__dirname, "..", "config.js"), "utf8");
+  const key = "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U";
+  // celular simulado: permissão concedida e um serviço de push falso
+  const init = () => {
+    Notification.requestPermission = async () => "granted";
+    Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    let sub = null;
+    PushManager.prototype.getSubscription = async () => sub;
+    PushManager.prototype.subscribe = async (o) => { sub = { endpoint: "https://push.exemplo/celular-1", options: { applicationServerKey: o.applicationServerKey.buffer },
+      toJSON: () => ({ endpoint: sub.endpoint, keys: { p256dh: "chave-p256dh", auth: "chave-auth" } }), unsubscribe: async () => { sub = null; return true; } }; return sub; };
+  };
+  // sem a chave em config.js: explica que falta configurar
+  let app = await openApp(server, { db: baseDb(), init, serviceWorkers: "allow", storage: { "dad-ui": '{"tab":"ajustes"}' } });
+  try {
+    await app.page.waitForSelector("#push-box h3");
+    assert.match(await app.page.textContent("#push-box"), /ainda não foi configurada/);
+  } finally { await app.close(); }
+  server.override["/config.js"] = cfg.replace('VAPID_PUBLIC_KEY: ""', 'VAPID_PUBLIC_KEY: "' + key + '"');
+  const db = baseDb();
+  app = await openApp(server, { db, init, serviceWorkers: "allow", storage: { "dad-ui": '{"tab":"ajustes"}' } });
+  try {
+    const { page, mock } = app;
+    await page.waitForSelector("[data-act=pushon]");
+    await page.click("[data-act=pushon]");
+    await page.waitForSelector("[data-act=pushoff]");
+    assert.deepEqual(db.push_subscriptions.map((s) => [s.person, s.endpoint, s.p256dh, s.auth]), [["a", "https://push.exemplo/celular-1", "chave-p256dh", "chave-auth"]]);
+    await page.click("[data-act=pushtest]");
+    await page.waitForFunction(() => /Enviado/.test(document.getElementById("toast").textContent));
+    assert.deepEqual(mock.state.writes.find((w) => w.method === "RPC").args, { p_person: "a" });
+    await page.click("[data-act=pushoff]");
+    await page.waitForSelector("[data-act=pushon]");
+    assert.equal(db.push_subscriptions.length, 0, "a inscrição saiu do banco");
+    assert.deepEqual(app.errors, []);
+  } finally { delete server.override["/config.js"]; await app.close(); }
+});

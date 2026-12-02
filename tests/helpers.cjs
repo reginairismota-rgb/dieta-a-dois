@@ -54,6 +54,11 @@ function mockSupabase(db, opts = {}) {
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (!u.pathname.startsWith("/rest/v1/")) return json(200, {});
     const t = u.pathname.slice(9);
+    if (t.startsWith("rpc/")) { // funções do banco: responde o que o teste definir (padrão: true)
+      const args = JSON.parse(req.postData() || "{}");
+      state.writes.push({ method: "RPC", table: t.slice(4), args });
+      return json(200, opts.rpc && opts.rpc[t.slice(4)] ? opts.rpc[t.slice(4)](args) : true);
+    }
     if (t === "couples" && !db.couples) return json(404, { code: "PGRST205", message: "Could not find the table in the schema cache" });
     if (opts.missing && opts.missing.includes(t)) return json(404, { code: "PGRST205", message: "Could not find the table in the schema cache" });
     const rows = (db[t] = db[t] || []);
@@ -100,19 +105,20 @@ function mockSupabase(db, opts = {}) {
 
 /* ---------- abrir o app ---------- */
 const AUTH_KEY = "sb-xkxqlfqitbhyyesbasii-auth-token";
-async function openApp(server, { db = {}, storage = {}, online = true, missing, viewport = { width: 390, height: 844 }, serviceWorkers = "block" } = {}) {
+async function openApp(server, { db = {}, storage = {}, online = true, missing, rpc, init, viewport = { width: 390, height: 844 }, serviceWorkers = "block" } = {}) {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport, serviceWorkers });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const mock = mockSupabase(db, { online, missing });
+  const mock = mockSupabase(db, { online, missing, rpc });
   await page.route(/supabase\.co/, mock.handler);
   await page.routeWebSocket(/supabase\.co/, () => {}); // tempo real: aceita e fica quieto
   const now = Math.floor(Date.now() / 1000);
   const seed = { [AUTH_KEY]: JSON.stringify({ access_token: "teste", token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: "r", user: { id: "u1", aud: "authenticated" } }), "dad-me": "a", ...storage };
   /* só na primeira carga: recarregar a página não apaga o que o app guardou */
   await page.addInitScript((s) => { if (sessionStorage.getItem("__seeded")) return; sessionStorage.setItem("__seeded", "1"); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, seed);
+  if (init) await page.addInitScript(init);
   await page.goto(server.url + "/index.html");
   await page.waitForFunction(() => !document.getElementById("boot") || document.getElementById("boot").hidden || /Sem internet|Não consegui/.test(document.getElementById("boot").textContent), null, { timeout: 15000 });
   return { browser, page, errors, mock, close: () => browser.close() };

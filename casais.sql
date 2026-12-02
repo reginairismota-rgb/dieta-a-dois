@@ -229,6 +229,8 @@ grant execute on function public.new_invite_code() to authenticated;
 do $$
 begin
   if to_regclass('public.fin_bills') is null then return; end if;
+  -- se o avisos_por_casal.sql já rodou, a versão dele (ntfy + notificação direta) fica
+  if to_regprocedure('public.notify_person(uuid,text,text,text,jsonb,integer)') is not null then return; end if;
   execute $f$
   create or replace function public.fin_bill_reminders() returns int
   language plpgsql security definer set search_path = public, extensions as $body$
@@ -276,7 +278,7 @@ where n.nspname = 'public' and c.relkind = 'r'
   and c.relname not in ('couples','couple_members','people','weights','meals','meal_log','shopping','day_types','meal_times',
     'week_plan','day_overrides','workout_plans','plan_exercises','workout_schedule','workout_sets','workout_sessions',
     'recipes_custom','diet_plan','fin_income','fin_categories','fin_expenses','fin_settlements','fin_bills',
-    'fin_bill_payments','fin_goals','fin_goal_moves')
+    'fin_bill_payments','fin_goals','fin_goal_moves','foods_custom','push_subscriptions','app_secrets')
 union all
 -- 2) Funções antigas (ex.: lembretes de refeição e de treino) que procuram a pessoa só por 'a'/'b'.
 --    Com mais de um casal, elas precisam olhar também o couple_id. Se aparecer alguma aqui,

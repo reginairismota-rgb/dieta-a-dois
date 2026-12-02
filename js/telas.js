@@ -190,6 +190,7 @@ function renderCompras(){
 function mealRowHTML(m){return `<div class="mrow" data-id="${esc(m.id||"")}"><input type="text" class="m-name" value="${esc(m.name)}" aria-label="Nome da refeição" placeholder="Nome"><input type="time" class="m-time" value="${esc(m.time)}" aria-label="Horário padrão"><label class="sw"><input type="checkbox" class="m-rem"${m.remind?" checked":""}><span>Lembrar</span></label><button type="button" class="x" data-act="delmeal" aria-label="Remover refeição">×</button></div>`;}
 function renderMealRows(){$("#mealrows").innerHTML=(S.meals[S.sel]||[]).map(mealRowHTML).join("");S.delIds=[];S.dirtyMeals=false;}
 function renderAjustes(){
+  renderPush();
   const p=S.sel,per=S.people[p];
   if(!$("#pf").contains(document.activeElement)){$("#pf-name").value=per.name||"";$("#pf-h").value=per.height||"";$("#pf-goal").value=per.goal?String(per.goal).replace(".",","):"";$("#pf-kcal").value=per.kcal||"";$("#pf-prot").value=per.protein||"";$("#pf-carb").value=per.carbs||"";$("#pf-fat").value=per.fat||"";}
   const sig=p+"|"+JSON.stringify(S.meals[p]);
