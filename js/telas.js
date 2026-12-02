@@ -191,6 +191,7 @@ function mealRowHTML(m){return `<div class="mrow" data-id="${esc(m.id||"")}"><in
 function renderMealRows(){$("#mealrows").innerHTML=(S.meals[S.sel]||[]).map(mealRowHTML).join("");S.delIds=[];S.dirtyMeals=false;}
 function renderAjustes(){
   renderPush();
+  $("#appver").textContent=APP_VERSION;
   const p=S.sel,per=S.people[p];
   if(!$("#pf").contains(document.activeElement)){$("#pf-name").value=per.name||"";$("#pf-h").value=per.height||"";$("#pf-goal").value=per.goal?String(per.goal).replace(".",","):"";$("#pf-kcal").value=per.kcal||"";$("#pf-prot").value=per.protein||"";$("#pf-carb").value=per.carbs||"";$("#pf-fat").value=per.fat||"";}
   const sig=p+"|"+JSON.stringify(S.meals[p]);

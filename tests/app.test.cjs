@@ -343,3 +343,16 @@ test("botão voltar do celular: fecha um nível por vez e só sai do app no Iní
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("mostra a versão do app em Ajustes, igual à do service worker", async () => {
+  const fs = require("fs"), path = require("path");
+  const sw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+  const cache = sw.match(/dieta-a-dois-v(\d+)/)[1];
+  const app = await openApp(server, { db: baseDb() });
+  try {
+    const { page } = app;
+    await page.evaluate(() => { S.tab = "ajustes"; renderAll(); });
+    assert.equal(await page.textContent("#appver"), cache, "APP_VERSION (js/nucleo.js) igual ao CACHE do sw.js");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

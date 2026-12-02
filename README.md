@@ -169,6 +169,6 @@ Ao trocar a versão do Supabase no `index.html`, troque também em `package.json
 
 ## Atualizando o app
 
-Os arquivos do app ficam guardados no celular pelo service worker. Ao publicar uma versão nova, aumente o número em `CACHE` no `sw.js` (ex.: `dieta-a-dois-v16` → `v17`). Assim os celulares descartam a cópia antiga, e quem está com o app aberto vê o aviso **"Saiu uma versão nova do app"**, com o botão Atualizar. O app procura versões novas ao voltar para a tela e a cada hora.
+Os arquivos do app ficam guardados no celular pelo service worker. Ao publicar uma versão nova, aumente o número em `CACHE` no `sw.js` (ex.: `dieta-a-dois-v16` → `v17`) e o `APP_VERSION` no `js/nucleo.js` para o mesmo número (um teste confere). A versão aparece em Ajustes › Este celular. Assim os celulares descartam a cópia antiga, e quem está com o app aberto vê o aviso **"Saiu uma versão nova do app"**, com o botão Atualizar. O app procura versões novas ao voltar para a tela e a cada hora.
 
 A biblioteca do Supabase é carregada com a versão fixa no `index.html` (`@supabase/supabase-js@2.119.1`). Para atualizar, troque o número, teste e aumente o `CACHE`.
