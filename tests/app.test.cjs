@@ -312,6 +312,27 @@ test("treino em andamento: o menu ⋯ do exercício abre e muda as séries", asy
   } finally { await app.close(); }
 });
 
+test("botão voltar do celular: volta para a aba anterior", async () => {
+  const app = await openApp(server, { db: baseDb() });
+  try {
+    const { page } = app;
+    await page.click("nav.tabs [data-g=dieta]");
+    const dieta = await page.evaluate(() => S.tab);
+    await page.click("nav.tabs [data-g=treino]");
+    const treino = await page.evaluate(() => S.tab);
+    await page.evaluate(() => { const b = document.querySelectorAll("#subnav button")[1]; if (b) b.click(); });
+    const sub = await page.evaluate(() => S.tab);
+    assert.notEqual(sub, treino, "trocou de subaba");
+    await page.goBack();
+    await page.waitForFunction((t) => S.tab === t, treino);
+    await page.goBack();
+    await page.waitForFunction((t) => S.tab === t, dieta);
+    await page.goBack();
+    await page.waitForFunction(() => S.tab === "hoje");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 test("botão voltar do celular: fecha um nível por vez e só sai do app no Início", async () => {
   const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
     plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 }] };
@@ -334,6 +355,9 @@ test("botão voltar do celular: fecha um nível por vez e só sai do app no Iní
     await page.waitForFunction(() => !S.tr.open && S.tr.plan === "p1");
     await page.goBack();
     await page.waitForFunction(() => S.tr.plan === null && S.tab === "planos");
+    await page.goBack();
+    await page.waitForFunction(() => S.tab === "hoje");
+    await page.click("nav.tabs [data-g=treino]");
     await page.goBack();
     await page.waitForFunction(() => S.tab === "hoje");
 
