@@ -2,6 +2,9 @@
    Os arquivos de js/ compartilham o escopo global e são carregados em ordem pelo index.html. */
 "use strict";
 /* ---------- render ---------- */
+/* cada aba lembra até onde foi rolada; ao voltar a ela, abre no mesmo lugar */
+const tabScroll={};
+function goTab(t){tabScroll[S.tab]=window.scrollY;S.exv=null;S.tab=t;if(t==="compras")S.dot=false;store();renderAll();window.scrollTo({top:tabScroll[t]||0});}
 let pend=false;function sched(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;renderAll();});}
 function renderAll(){
   if($("#app").hidden)return;
@@ -207,8 +210,11 @@ function renderAjustes(){
 
 /* ---------- ações ---------- */
 const ACT={
-  grp(b){const g=b.dataset.g;S.exv=null;S.tab=g==="hoje"?"hoje":(S.subs[g]||GROUPS[g][0][0]);if(S.tab==="compras")S.dot=false;store();renderAll();window.scrollTo({top:0});},
-  tab(b){S.exv=null;S.tab=b.dataset.tab;if(S.tab==="compras")S.dot=false;store();renderAll();window.scrollTo({top:0});},
+  grp(b){const g=b.dataset.g;
+    /* tocar de novo no grupo em que já está volta ao topo; trocar de grupo volta para onde parou */
+    if(grpOf(S.tab)===g&&!S.exv){window.scrollTo({top:0,behavior:"smooth"});return;}
+    goTab(g==="hoje"?"hoje":(S.subs[g]||GROUPS[g][0][0]));},
+  tab(b){if(b.dataset.tab===S.tab&&!S.exv){window.scrollTo({top:0,behavior:"smooth"});return;}goTab(b.dataset.tab);},
   goimport(){S.tab="receitas";store();renderAll();const d=$("#rc-box");if(d)d.open=true;setTimeout(()=>{const e=$("#rc-import");if(e)e.scrollIntoView({behavior:"smooth"});},50);},
   ajgo(b){const e=document.getElementById(b.dataset.to);if(e)e.scrollIntoView({behavior:"smooth",block:"start"});},
   filter(b){S.filter=b.dataset.f;renderCompras();},

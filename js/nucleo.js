@@ -82,7 +82,7 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=28;
+const APP_VERSION=29;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
@@ -124,6 +124,8 @@ function visibleRecipes(list){const av=effAvoid().map(norm).filter(Boolean);retu
 
 /* ---------- dados ---------- */
 function banner(t){const b=$("#banner");b.textContent=t||"";b.hidden=!t;}
+/* toque leve ao concluir algo (refeição, série, item de compra); silencioso onde não há suporte */
+function buzz(){try{if(navigator.vibrate)navigator.vibrate(12);}catch(e){}}
 let tt;function toast(t,ms){const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{el.hidden=true;},ms||3200);}
 async function q(p){const r=await p;if(r.error)throw r.error;return r.data;}
 const mapPerson=r=>({name:r.name,height:r.height_cm==null?null:Number(r.height_cm),goal:r.goal_kg==null?null:Number(r.goal_kg),kcal:r.kcal,protein:r.protein,carbs:r.carbs==null?null:r.carbs,fat:r.fat==null?null:r.fat,avoid:Array.isArray(r.avoid)?r.avoid:[],topic:r.ntfy_topic||"",calc:r.calc&&typeof r.calc==="object"?r.calc:null});

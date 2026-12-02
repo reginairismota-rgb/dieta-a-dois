@@ -24,7 +24,7 @@ function backStep(){
   if(S.tr.menu){S.tr.menu=null;S.confirmDel=null;S.sigs.treino="";renderTreino();return true;}
   if(S.tab==="planos"&&S.tr.plan){ACT.trback();return true;}
   const t=prevTab();
-  if(t){S.exv=null;S.tab=t;if(t==="compras")S.dot=false;store();renderAll();window.scrollTo({top:0});return true;}
+  if(t){goTab(t);return true;}
   return false;
 }
 window.addEventListener("popstate",()=>{

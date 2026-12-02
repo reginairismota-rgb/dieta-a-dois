@@ -28,9 +28,9 @@
   <div class="card">
     <h2 id="lg-title">Entrar</h2>
     <form class="f" id="loginf">
-      <label style="flex-basis:100%">E-mail<input type="email" id="lg-email" autocomplete="username" required></label>
-      <label style="flex-basis:100%">Senha<input type="password" id="lg-pass" autocomplete="current-password" minlength="6" required></label>
-      <button class="btn" type="submit" style="flex-basis:100%" id="lg-btn">Entrar</button>
+      <label class="full">E-mail<input type="email" id="lg-email" autocomplete="username" required></label>
+      <label class="full">Senha<input type="password" id="lg-pass" autocomplete="current-password" minlength="6" required></label>
+      <button class="btn full" type="submit" id="lg-btn">Entrar</button>
     </form>
     <p class="muted small" id="lg-msg" role="status"></p>
     <p class="small"><button class="btn ghost sm" type="button" data-act="lgmode" id="lg-mode">Não tenho conta: criar conta</button></p>
@@ -44,17 +44,17 @@
     <h2>Entrar no casal com um código</h2>
     <p class="muted small">Se a outra pessoa do casal já criou o espaço, peça o código de convite (fica em Mais, Ajustes, Nosso casal).</p>
     <form class="f" id="cjf">
-      <label style="flex-basis:100%">Código de convite<input type="text" id="cj-code" placeholder="Ex.: 3F9A2-C71B0" autocomplete="off" autocapitalize="characters" required></label>
-      <button class="btn" type="submit" style="flex-basis:100%">Entrar no casal</button>
+      <label class="full">Código de convite<input type="text" id="cj-code" placeholder="Ex.: 3F9A2-C71B0" autocomplete="off" autocapitalize="characters" required></label>
+      <button class="btn full" type="submit">Entrar no casal</button>
     </form>
   </div>
   <div class="card">
     <h2>Criar o espaço de um casal novo</h2>
     <form class="f" id="ccf">
-      <label style="flex-basis:100%">Nome do casal<input type="text" id="cc-name" placeholder="Ex.: Ana e Beto" autocomplete="off"></label>
+      <label class="full">Nome do casal<input type="text" id="cc-name" placeholder="Ex.: Ana e Beto" autocomplete="off"></label>
       <label>Pessoa 1 (rosa)<input type="text" id="cc-a" placeholder="Ex.: Ana" autocomplete="off" required></label>
       <label>Pessoa 2 (verde)<input type="text" id="cc-b" placeholder="Ex.: Beto" autocomplete="off" required></label>
-      <button class="btn" type="submit" style="flex-basis:100%">Criar espaço do casal</button>
+      <button class="btn full" type="submit">Criar espaço do casal</button>
     </form>
   </div>
   <p class="muted small" id="cc-msg" role="status"></p>
@@ -111,27 +111,27 @@
       <h2>Registrar o que comi</h2>
       <div id="recent"></div>
       <div><button type="button" class="btn ghost sm" data-act="plate">Montar prato (calcula calorias e macros)</button></div>
-      <div id="plate" class="card" hidden style="background:var(--surface2)">
-        <label style="display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)">Buscar alimento<input type="text" id="pl-q" placeholder="Ex.: arroz, frango, banana" autocomplete="off"></label>
+      <div id="plate" class="card plate" hidden>
+        <label class="field-sm">Buscar alimento<input type="text" id="pl-q" placeholder="Ex.: arroz, frango, banana" autocomplete="off"></label>
         <div class="tags" id="pl-res"></div>
         <div id="pl-rows"></div>
         <b class="tnum" id="pl-tot"></b>
         <details><summary>Alimento que não está na lista</summary>
-          <div class="row" style="gap:8px"><label class="grow small muted">Nome<input type="text" id="plc-n" autocomplete="off"></label><label class="grow small muted">kcal em 100 g/ml<input type="number" inputmode="decimal" id="plc-k"></label><label class="grow small muted">Proteína<input type="number" inputmode="decimal" id="plc-p"></label><label class="grow small muted">Carboidrato<input type="number" inputmode="decimal" id="plc-c"></label><label class="grow small muted">Gordura<input type="number" inputmode="decimal" id="plc-f"></label></div>
-          <label class="sw" style="margin-top:8px"><input type="checkbox" id="plc-l"><span>É líquido (medir em ml)</span></label>
-          <div style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="plcustom">Adicionar ao prato</button></div>
+          <div class="row tight"><label class="grow small muted">Nome<input type="text" id="plc-n" autocomplete="off"></label><label class="grow small muted">kcal em 100 g/ml<input type="number" inputmode="decimal" id="plc-k"></label><label class="grow small muted">Proteína<input type="number" inputmode="decimal" id="plc-p"></label><label class="grow small muted">Carboidrato<input type="number" inputmode="decimal" id="plc-c"></label><label class="grow small muted">Gordura<input type="number" inputmode="decimal" id="plc-f"></label></div>
+          <label class="sw mt8"><input type="checkbox" id="plc-l"><span>É líquido (medir em ml)</span></label>
+          <div class="mt8"><button type="button" class="btn ghost sm" data-act="plcustom">Adicionar ao prato</button></div>
         </details>
         <div class="row"><button class="btn" type="button" data-act="plateuse">Usar no registro</button><button class="btn ghost" type="button" data-act="plateclear">Limpar</button></div>
         <p class="muted small">Valores aproximados por 100 g (ou 100 ml nos líquidos), de tabelas brasileiras de composição de alimentos. Pese o alimento já preparado (cozido).</p>
       </div>
       <form class="f" id="lf">
-        <label style="flex-basis:100%">Refeição
+        <label class="full">Refeição
           <select id="lf-slot"><option value="">Fora do plano</option></select>
         </label>
-        <label style="flex-basis:100%">Receita pronta
+        <label class="full">Receita pronta
           <select id="lf-pick"><option value="">Escolher uma receita…</option></select>
         </label>
-        <label style="flex-basis:100%">O que comi
+        <label class="full">O que comi
           <input type="text" id="lf-name" placeholder="Ex.: marmita de frango" autocomplete="off" required>
         </label>
         <label>Horário que comi
@@ -160,9 +160,9 @@
       <div id="dt-prev" role="status"></div>
       <div id="diet-body"></div>
       <details id="df-box"><summary>Adicionar alimento à dieta</summary>
-        <form class="f" id="df" style="margin-top:8px">
-          <label style="flex-basis:100%">Refeição<select id="df-meal"></select></label>
-          <label style="flex-basis:100%">Alimento<input type="text" id="df-food" placeholder="Ex.: arroz branco cozido" autocomplete="off" required></label>
+        <form class="f mt8" id="df">
+          <label class="full">Refeição<select id="df-meal"></select></label>
+          <label class="full">Alimento<input type="text" id="df-food" placeholder="Ex.: arroz branco cozido" autocomplete="off" required></label>
           <label>Quantidade<input type="text" id="df-qty" placeholder="Ex.: 100 g" autocomplete="off"></label>
           <label>Calorias (kcal)<input type="number" id="df-kcal" inputmode="decimal" min="0" step="any" placeholder="vazio = calcula"></label>
           <label>Proteína (g)<input type="number" id="df-prot" inputmode="decimal" min="0" step="any"></label>
@@ -180,23 +180,23 @@
     <div class="card">
       <div class="mnav"><button class="btn ghost sm" type="button" data-act="calprev" aria-label="Mês anterior">‹</button><h2 id="cal-title" class="cap"></h2><button class="btn ghost sm" type="button" data-act="calnext" aria-label="Próximo mês">›</button></div>
       <div class="calgrid" id="calgrid"></div>
-      <div class="row" id="cal-legend" style="gap:6px 14px"></div>
-      <p class="muted small"><span class="lg"><i class="mk-w" style="border-radius:50%;width:8px;height:8px"></i>peso</span> &nbsp; <span class="lg"><i class="mk-m" style="border-radius:50%;width:8px;height:8px"></i>refeições</span> &nbsp; <span class="lg"><i class="mk-t" style="border-radius:50%;width:8px;height:8px"></i>treino</span> &nbsp; borda tracejada: dia alterado</p>
-      <button class="btn ghost sm" type="button" data-act="caltoday" style="align-self:flex-start">Ir para hoje</button>
+      <div class="row legend-row" id="cal-legend"></div>
+      <p class="muted small"><span class="lg"><i class="mk-w dot"></i>peso</span> &nbsp; <span class="lg"><i class="mk-m dot"></i>refeições</span> &nbsp; <span class="lg"><i class="mk-t dot"></i>treino</span> &nbsp; borda tracejada: dia alterado</p>
+      <button class="btn ghost sm self-start" type="button" data-act="caltoday">Ir para hoje</button>
     </div>
     <div class="card" id="ag-detail"></div>
   </section>
 
   <!-- TREINO -->
   <section class="tab" id="tab-planos" aria-label="Treino">
-    <div id="treino-body" style="display:flex;flex-direction:column;gap:16px"></div>
+    <div id="treino-body" class="stack"></div>
   </section>
 
   <!-- HISTÓRICO -->
-  <section class="tab" id="tab-historico" aria-label="Histórico"><div id="hist-body" style="display:flex;flex-direction:column;gap:16px"></div></section>
+  <section class="tab" id="tab-historico" aria-label="Histórico"><div id="hist-body" class="stack"></div></section>
 
   <!-- ESTATÍSTICAS DE TREINO -->
-  <section class="tab" id="tab-sttreinos" aria-label="Estatísticas de treino"><div id="st-body" style="display:flex;flex-direction:column;gap:16px"></div></section>
+  <section class="tab" id="tab-sttreinos" aria-label="Estatísticas de treino"><div id="st-body" class="stack"></div></section>
 
   <!-- BACKUP -->
   <section class="tab" id="tab-backup" aria-label="Backup">
@@ -221,7 +221,7 @@
 
   <!-- NÓS -->
   <section class="tab" id="tab-nos" aria-label="Nós">
-    <div class="card" id="rep-card"><h2>Relatório do mês</h2><div id="rep-body" style="display:flex;flex-direction:column;gap:12px"></div></div>
+    <div class="card" id="rep-card"><h2>Relatório do mês</h2><div id="rep-body" class="stack"></div></div>
     <div class="card"><h2>Peso dos dois</h2>
       <div class="chartwrap" id="nos-chart"></div><div class="legend" id="nos-legend"></div></div>
     <div class="duo" id="nos-cards"></div>
@@ -261,7 +261,7 @@
         <button type="button" data-act="rtype" data-t="salgado" aria-pressed="false">Salgadas</button>
       </div></div>
     <div class="card" id="rc-import"><details id="rc-box"><summary>Quer receitas novas? Importe do Claude</summary>
-      <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">
+      <div class="stack-sm mt8">
       <p class="muted small">Peça receitas ao Claude e cole aqui o que ele devolver. Toque em “Copiar pedido pronto”, cole na conversa com o Claude, e depois cole a resposta (só a lista) no campo abaixo.</p>
       <div><button class="btn ghost sm" type="button" data-act="rccopy">Copiar pedido pronto</button></div>
       <textarea id="rc-json" placeholder="Cole aqui a lista de receitas (formato JSON)" spellcheck="false"></textarea>
@@ -295,7 +295,7 @@
     <div class="card">
       <h2>Adicionar item</h2>
       <form class="f" id="sf">
-        <label style="flex-basis:100%">Item<input type="text" id="sf-name" placeholder="Ex.: leite" autocomplete="off" required></label>
+        <label class="full">Item<input type="text" id="sf-name" placeholder="Ex.: leite" autocomplete="off" required></label>
         <label>Quantidade<input type="text" id="sf-qty" placeholder="Ex.: 2 L" autocomplete="off"></label>
         <label>Seção<select id="sf-cat"></select></label>
         <button class="btn" type="submit">Adicionar</button>
@@ -312,15 +312,15 @@
       <form class="f" id="ff">
         <label>Valor (R$)<input type="text" id="ff-amt" inputmode="decimal" placeholder="Ex.: 87,90" autocomplete="off" required></label>
         <label>Data<input type="date" id="ff-date" required></label>
-        <label style="flex-basis:100%">Descrição<input type="text" id="ff-desc" placeholder="Ex.: mercado da semana" autocomplete="off" required></label>
+        <label class="full">Descrição<input type="text" id="ff-desc" placeholder="Ex.: mercado da semana" autocomplete="off" required></label>
         <label>Categoria<select id="ff-cat"></select></label>
-        <div class="row newcat" id="ff-nc" hidden style="flex-basis:100%;gap:8px;flex-wrap:nowrap"><input type="text" id="ff-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria" style="flex:1 1 auto"><button class="btn sm" type="button" data-act="fnewcat" data-f="ff">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="ff" aria-label="Cancelar nova categoria">×</button></div>
+        <div class="row newcat" id="ff-nc" hidden><input type="text" id="ff-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria"><button class="btn sm" type="button" data-act="fnewcat" data-f="ff">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="ff" aria-label="Cancelar nova categoria">×</button></div>
         <label>De quem é<select id="ff-scope"><option value="casal">Do casal</option><option value="me">Só meu</option></select></label>
         <label id="ff-paid-l">Quem pagou<select id="ff-paid"></select></label>
-        <details id="ff-split" style="flex-basis:100%"><summary>Divisão deste gasto</summary>
-          <div class="row" style="gap:8px">
-            <label class="grow small muted" style="display:flex;flex-direction:column;gap:4px">Como dividir<select id="ff-share"></select></label>
-            <label class="grow small muted" style="display:flex;flex-direction:column;gap:4px" id="ff-pct-l" hidden><span id="ff-pct-t">Parte dela (%)</span><input type="number" id="ff-pct" inputmode="numeric" min="0" max="100" value="50"></label>
+        <details id="ff-split" class="full"><summary>Divisão deste gasto</summary>
+          <div class="row tight">
+            <label class="grow small muted stack-xs">Como dividir<select id="ff-share"></select></label>
+            <label class="grow small muted stack-xs" id="ff-pct-l" hidden><span id="ff-pct-t">Parte dela (%)</span><input type="number" id="ff-pct" inputmode="numeric" min="0" max="100" value="50"></label>
           </div>
         </details>
         <button class="btn" type="submit">Lançar</button>
@@ -358,11 +358,11 @@
     <div class="card"><h2>Nova conta fixa</h2>
       <p class="muted small">Aluguel, luz, internet, fatura do cartão… Os avisos chegam pelo ntfy alguns dias antes e no dia do vencimento.</p>
       <form class="f" id="fbf">
-        <label style="flex-basis:100%">Nome<input type="text" id="fbf-name" placeholder="Ex.: aluguel" autocomplete="off" required></label>
+        <label class="full">Nome<input type="text" id="fbf-name" placeholder="Ex.: aluguel" autocomplete="off" required></label>
         <label>Valor (R$)<input type="text" id="fbf-amt" inputmode="decimal" placeholder="Ex.: 1.500,00" autocomplete="off" required></label>
         <label>Vence no dia<input type="number" id="fbf-day" inputmode="numeric" min="1" max="31" required></label>
         <label>Categoria<select id="fbf-cat"></select></label>
-        <div class="row newcat" id="fbf-nc" hidden style="flex-basis:100%;gap:8px;flex-wrap:nowrap"><input type="text" id="fbf-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria" style="flex:1 1 auto"><button class="btn sm" type="button" data-act="fnewcat" data-f="fbf">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="fbf" aria-label="Cancelar nova categoria">×</button></div>
+        <div class="row newcat" id="fbf-nc" hidden><input type="text" id="fbf-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria"><button class="btn sm" type="button" data-act="fnewcat" data-f="fbf">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="fbf" aria-label="Cancelar nova categoria">×</button></div>
         <label>De quem é<select id="fbf-scope"><option value="casal">Do casal</option><option value="me">Só minha</option></select></label>
         <label>Avisar antes<select id="fbf-rem"><option value="1">1 dia</option><option value="3" selected>3 dias</option><option value="5">5 dias</option><option value="7">7 dias</option><option value="0">Só no dia</option></select></label>
         <button class="btn" type="submit">Salvar conta</button>
@@ -373,10 +373,10 @@
   <!-- FINANÇAS: METAS -->
   <section class="tab" id="tab-fmetas" aria-label="Metas">
     <div class="card fin-need" hidden></div>
-    <div id="fm-list" style="display:flex;flex-direction:column;gap:16px"></div>
+    <div id="fm-list" class="stack"></div>
     <div class="card"><h2>Nova meta</h2>
       <form class="f" id="fgf">
-        <label style="flex-basis:100%">Nome<input type="text" id="fgf-name" placeholder="Ex.: viagem, reserva de emergência" autocomplete="off" required></label>
+        <label class="full">Nome<input type="text" id="fgf-name" placeholder="Ex.: viagem, reserva de emergência" autocomplete="off" required></label>
         <label>Valor alvo (R$)<input type="text" id="fgf-amt" inputmode="decimal" placeholder="Ex.: 5.000,00" autocomplete="off" required></label>
         <label>Prazo (opcional)<input type="date" id="fgf-date"></label>
         <button class="btn" type="submit">Criar meta</button>
@@ -390,7 +390,7 @@
     <div class="card" id="aj-perfil">
       <h2>Perfil e metas</h2>
       <form class="f" id="pf">
-        <label style="flex-basis:100%">Nome<input type="text" id="pf-name" required></label>
+        <label class="full">Nome<input type="text" id="pf-name" required></label>
         <label>Altura (cm)<input type="number" id="pf-h" inputmode="numeric" min="120" max="230"></label>
         <label>Meta de peso (kg)<input type="text" id="pf-goal" inputmode="decimal"></label>
         <label>Calorias por dia<input type="number" id="pf-kcal" inputmode="numeric" min="1000" max="4000"></label>
@@ -406,16 +406,16 @@
       <form class="f" id="cf" onsubmit="return false">
         <label>Idade<input type="number" id="cf-age" inputmode="numeric" min="14" max="90"></label>
         <label>Sexo<select id="cf-sex"><option value="f">Feminino</option><option value="m">Masculino</option></select></label>
-        <label style="flex-basis:100%">Atividade<select id="cf-act"><option value="1.2">Sedentária (quase sem treino)</option><option value="1.375">Leve (1 a 3 treinos por semana)</option><option value="1.55">Moderada (3 a 5 treinos por semana)</option><option value="1.725">Alta (6 a 7 treinos por semana)</option></select></label>
-        <label style="flex-basis:100%">Ritmo<select id="cf-def"><option value="300">Leve: 300 kcal a menos por dia</option><option value="500">Moderado: 500 kcal a menos por dia</option><option value="700">Forte: 700 kcal a menos (com cuidado)</option></select></label>
+        <label class="full">Atividade<select id="cf-act"><option value="1.2">Sedentária (quase sem treino)</option><option value="1.375">Leve (1 a 3 treinos por semana)</option><option value="1.55">Moderada (3 a 5 treinos por semana)</option><option value="1.725">Alta (6 a 7 treinos por semana)</option></select></label>
+        <label class="full">Ritmo<select id="cf-def"><option value="300">Leve: 300 kcal a menos por dia</option><option value="500">Moderado: 500 kcal a menos por dia</option><option value="700">Forte: 700 kcal a menos (com cuidado)</option></select></label>
       </form>
-      <div id="cf-out" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div id="cf-out" class="stack-sm"></div>
     </div>
     <div class="card" id="aj-refeicoes">
       <h2>Horários das refeições</h2>
       <p class="muted small">O horário padrão é a hora do lembrete. Se você já registrou a refeição naquele dia, o lembrete não toca.</p>
-      <form id="mf" style="display:flex;flex-direction:column;gap:10px">
-        <div id="mealrows" style="display:flex;flex-direction:column;gap:10px"></div>
+      <form id="mf" class="stack-sm">
+        <div id="mealrows" class="stack-sm"></div>
         <div class="row"><button class="btn ghost" type="button" data-act="addmeal">Adicionar refeição</button><button class="btn" type="submit">Salvar horários</button></div>
       </form>
     </div>
@@ -433,8 +433,8 @@
     <div class="card">
       <h2>Horários por tipo de dia</h2>
       <p class="muted small">Se um horário ficar vazio, vale o horário padrão da refeição. É esse horário que dispara o lembrete.</p>
-      <div class="seg" id="mt-types" role="group" aria-label="Tipo de dia" style="flex-wrap:wrap"></div>
-      <div id="mt-rows" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div class="seg" id="mt-types" role="group" aria-label="Tipo de dia"></div>
+      <div id="mt-rows" class="stack-sm"></div>
     </div>
     <div class="card" id="aj-treino">
       <h2>Lembretes de treino</h2>
@@ -445,13 +445,13 @@
     <div class="card" id="aj-avisos">
       <h2>Avisos no celular</h2>
       <p class="muted small">Lembretes de refeição e de treino, compras e contas a pagar. Escolha como receber neste celular: pela notificação direta, pelo app ntfy ou pelos dois.</p>
-      <div id="push-box" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div id="push-box" class="stack-sm"></div>
       <h3>Pelo app ntfy</h3>
       <p class="muted small">Instale o <b>ntfy</b> (grátis na Play Store), toque em + e cole este código:</p>
       <div class="code" id="topic">—</div>
       <div class="row">
         <button class="btn ghost sm" type="button" data-act="copytopic">Copiar código</button>
-        <a class="btn ghost sm" id="ntfylink" style="text-decoration:none;display:inline-flex;align-items:center" href="#">Abrir no ntfy</a>
+        <a class="btn ghost sm" id="ntfylink" href="#">Abrir no ntfy</a>
         <button class="btn sm" type="button" data-act="testnotif">Enviar teste</button>
       </div>
     </div>
