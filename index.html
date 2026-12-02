@@ -292,6 +292,11 @@ h2{font-size:18px}
 input[type=file]{width:100%;font-size:14px;color:var(--ink2)}
 textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;width:100%;min-height:120px}
 .chartwrap svg{max-width:100%}
+/* sem internet */
+.netpill{margin-left:auto;margin-right:8px;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--warn);background:transparent;color:var(--warn);font-size:13px;font-weight:600}
+.netpill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.netpill.sync{border-color:var(--line);color:var(--ink2)}
+.pendtag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.03em;padding:1px 8px;border-radius:99px;border:1px dashed var(--warn);color:var(--warn);white-space:nowrap}
 </style>
 </head>
 <body class="pa">
@@ -354,6 +359,7 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
   <div class="appbar">
     <header class="top">
       <h1>A <span class="acc">Dois</span></h1>
+      <button type="button" class="netpill" id="netpill" data-act="netsync" hidden></button>
       <div class="who" id="who"></div>
     </header>
     <nav class="subtabs" id="subnav" aria-label="Seções" hidden></nav>
@@ -902,7 +908,12 @@ const LOAD={
   async custom(){S.custom=(await q(S.sb.from("recipes_custom").select("*").order("created_at"))).map(r=>({...(r.data||{}),id:"c-"+r.id,cid:r.id,custom:true,by:r.person}));}
 };
 const ALL=["people","weights","meals","dayTypes","mealTimes","week","over","log","plans","wsched","sets","sessions","custom","shopping","fin","diet"];
-async function load(...names){try{await Promise.all(names.map(n=>LOAD[n]()));banner("");}catch(e){console.error(e);banner("Não consegui carregar os dados. Confira a internet. Se você acabou de atualizar o app, rode o script do banco de dados de novo (guia, parte de atualização).");}sched();}
+async function load(...names){let ok=true;
+  try{await Promise.all(names.map(n=>LOAD[n]()));S.offline=false;banner("");}
+  catch(e){ok=false;console.error(e);
+    if(isNetErr(e)){S.offline=true;offlineBanner();}
+    else banner("Não consegui carregar os dados. Confira a internet. Se você acabou de atualizar o app, rode o script do banco de dados de novo (guia, parte de atualização).");}
+  applyPending();sched();return ok;}
 let busyBtn=null;
 /* o botão tocado fica "ocupado" enquanto salva: evita salvar duas vezes */
 const armBusy=b=>{busyBtn=b||null;setTimeout(()=>{if(busyBtn===b)busyBtn=null;},0);};
@@ -914,15 +925,94 @@ async function mut(promise,loaders,okMsg){
 }
 async function mutRun(promise,loaders,okMsg){
   try{await q(promise);}catch(e){console.error(e);
-    toast(e&&e.code==="23505"?"Esse item já existe.":(e&&(e.code==="PGRST301"||/JWT/i.test(e.message||""))?"Sessão expirada. Saia e entre de novo.":"Não consegui salvar. Confira a internet."));return false;}
+    toast(saveErr(e));return false;}
   if(loaders&&loaders.length)await load(...loaders);if(okMsg)toast(okMsg);return true;
 }
 /* recarga completa: guarda quando foi e de que dia, para não recarregar tudo à toa */
 let lastFull=0,lastFullDay="";
-async function refreshAll(){lastFull=Date.now();lastFullDay=todayStr();await load(...ALL);}
+async function refreshAll(){lastFull=Date.now();lastFullDay=todayStr();
+  if(await load(...ALL)){S.hasData=true;snapSave();return true;}
+  if(S.offline&&!S.hasData&&snapLoad()){S.hasData=true;offlineBanner();sched();}
+  return false;}
+
+/* ---------- sem internet: cópia local dos dados e fila de gravações ---------- */
+const isNetErr=e=>!navigator.onLine||/failed to fetch|fetch failed|networkerror|network request|load failed|err_internet|timeout/i.test(String((e&&(e.message||e.details))||e||""));
+const isAuthErr=e=>!!e&&(e.code==="PGRST301"||e.status===401||/JWT/i.test(e.message||""));
+const saveErr=e=>e&&e.code==="23505"?"Esse item já existe.":isAuthErr(e)?"Sessão expirada. Saia e entre de novo.":isNetErr(e)?"Sem internet: isto só pode ser salvo com conexão.":"Não consegui salvar. Confira a internet.";
+/* cópia dos dados: o app abre com ela quando está sem internet */
+const SNAP_KEYS=["people","weights","meals","logAll","shop","dayTypes","mealTimes","week","over","plans","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom"];
+const snapKey=()=>"dad-snap-"+(S.couple?S.couple.id:"single");
+function snapSave(){try{const o={t:Date.now()};SNAP_KEYS.forEach(k=>{o[k]=S[k];});
+  ["weights","logAll","sets","sessions"].forEach(k=>{o[k]=o[k].filter(x=>!x.pend);});
+  localStorage.setItem(snapKey(),JSON.stringify(o));}catch(e){console.warn("Não consegui guardar a cópia local",e);}}
+function snapLoad(){try{const o=JSON.parse(localStorage.getItem(snapKey())||"null");if(!o||!o.t)return 0;
+  const month=S.fin.month;SNAP_KEYS.forEach(k=>{if(o[k]!==undefined)S[k]=o[k];});S.fin.month=month;
+  S.day=todayStr();S.log=S.logAll.filter(x=>x.date===S.day);S.snapAt=o.t;applyPending();return o.t;}catch(e){console.warn(e);return 0;}}
+function offlineBanner(){
+  if(!S.snapAt&&!S.hasData){banner("Sem internet. Conecte para carregar os dados.");return;}
+  const t=S.snapAt?new Date(S.snapAt):null;
+  banner("Sem internet"+(t?": mostrando os dados salvos em "+pad(t.getDate())+"/"+pad(t.getMonth()+1)+" às "+pad(t.getHours())+":"+pad(t.getMinutes()):"")+". O que você registrar será enviado quando a conexão voltar.");}
+/* fila: {qid, table, op:"insert"|"upsert"|"update", row, eq, conflict, loader, at} */
+let OQ=[];try{OQ=JSON.parse(localStorage.getItem("dad-queue")||"[]");if(!Array.isArray(OQ))OQ=[];}catch(e){OQ=[];}
+function oqSave(){try{localStorage.setItem("dad-queue",JSON.stringify(OQ));}catch(e){}renderNet();}
+function oqQuery(o){let b=S.sb.from(o.table);
+  if(o.op==="insert")return b.insert(o.row);
+  if(o.op==="upsert")return b.upsert(o.row,{onConflict:oc(o.conflict)});
+  b=b.update(o.row);Object.keys(o.eq||{}).forEach(k=>{const v=o.eq[k];b=v===null?b.is(k,null):b.eq(k,v);});return b;}
+/* grava; sem internet, guarda na fila e já mostra na tela */
+async function omut(o,okMsg){
+  const bb=busyBtn;busyBtn=null;if(bb){bb.disabled=true;bb.setAttribute("aria-busy","true");}
+  try{
+    if(navigator.onLine){let r;try{r=await oqQuery(o);}catch(e){r={error:e};}
+      if(!r.error){await load(o.loader);if(okMsg)toast(okMsg);return true;}
+      if(!isNetErr(r.error)){console.error(r.error);toast(saveErr(r.error));return false;}}
+    o.qid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);o.at=new Date().toISOString();
+    /* a mesma marcação de compra ou o mesmo peso do dia: só vale a última */
+    if(o.table==="shopping")OQ=OQ.filter(x=>!(x.table==="shopping"&&x.eq.id===o.eq.id));
+    if(o.table==="weights")OQ=OQ.filter(x=>!(x.table==="weights"&&x.row.person===o.row.person&&x.row.date===o.row.date));
+    OQ.push(o);oqSave();applyPending();sched();
+    toast((okMsg?okMsg+" ":"")+"Sem internet: ficou salvo no celular e vai ser enviado quando a conexão voltar.",4500);return true;
+  }finally{if(bb){bb.disabled=false;bb.removeAttribute("aria-busy");}}
+}
+/* põe na tela o que ainda está na fila (cada recarga do servidor apagaria) */
+function applyPending(){
+  S.weights=S.weights.filter(x=>!x.pend);S.logAll=S.logAll.filter(x=>!x.pend);S.sets=S.sets.filter(x=>!x.pend);S.sessions=S.sessions.filter(x=>!x.pend);
+  for(const o of OQ){const r=o.row,id="tmp-"+o.qid;
+    if(o.table==="weights"){S.weights=S.weights.filter(w=>!(w.person===r.person&&w.date===r.date));S.weights.push({person:r.person,date:r.date,kg:Number(r.kg),pend:true});}
+    else if(o.table==="meal_log")S.logAll.push({id,person:r.person,date:r.date,slot_id:r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein)||0,carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5),pend:true});
+    else if(o.table==="workout_sets")S.sets.push({id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at,pend:true});
+    else if(o.table==="workout_sessions"){
+      if(o.op==="insert")S.sessions.push({id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:null,pend:true});
+      else S.sessions.forEach(x=>{if(x.person===o.eq.person&&x.date===o.eq.date&&x.plan===o.eq.plan_id&&!x.end)x.end=r.ended_at;});}
+    else if(o.table==="shopping"&&S.shop[o.eq.id])Object.assign(S.shop[o.eq.id],{bought:r.bought,by:r.bought_by,at:r.bought_at});
+  }
+  S.log=S.logAll.filter(x=>x.date===S.day);
+}
+/* apagar ou corrigir algo que ainda não foi enviado: mexe só na fila */
+function pendEdit(id,fn){id=String(id);if(!id.startsWith("tmp-"))return false;const i=OQ.findIndex(o=>o.qid===id.slice(4));
+  if(i>=0){fn(OQ[i],i);oqSave();applyPending();sched();}return true;}
+/* envia a fila, na ordem; para no primeiro erro de rede */
+let flushing=false;
+async function flushQueue(){
+  if(flushing||!OQ.length||!S.sb||!navigator.onLine)return;flushing=true;
+  const touched=new Set();let sent=0,dropped=0;
+  try{while(OQ.length){const o=OQ[0];let r;try{r=await oqQuery(o);}catch(e){r={error:e};}
+      if(r.error){if(isNetErr(r.error)||isAuthErr(r.error))break;console.error("Registro descartado",o,r.error);dropped++;}else sent++;
+      OQ.shift();oqSave();touched.add(o.loader);}}
+  finally{flushing=false;}
+  if(touched.size)await load(...touched);
+  if(dropped)toast(dropped+" registro(s) feito(s) sem internet não puderam ser salvos (já existiam ou foram recusados).",6000);
+  else if(sent)toast(sent===1?"O registro feito sem internet foi enviado.":sent+" registros feitos sem internet foram enviados.");
+  renderNet();
+}
+function renderNet(){const el=$("#netpill");if(!el)return;const n=OQ.length,off=!navigator.onLine||!!S.offline;
+  el.hidden=!n&&!off;el.classList.toggle("sync",!off);
+  el.textContent=n?(n===1?"1 para enviar":n+" para enviar"):"Sem internet";
+  el.setAttribute("aria-label",(off?"Sem internet. ":"")+(n?n+" registro(s) aguardando envio. Toque para enviar agora.":""));}
+const pendTag=x=>x&&x.pend?' <span class="pendtag">aguardando envio</span>':"";
 const STALE_MS=5*60*1000;
 /* ao voltar para o app: só recarrega se o tempo real caiu, se passou um tempo ou se virou o dia */
-function refreshIfStale(){if(!rtOk||Date.now()-lastFull>STALE_MS||lastFullDay!==todayStr())refreshAll();}
+function refreshIfStale(){flushQueue();if(!rtOk||Date.now()-lastFull>STALE_MS||lastFullDay!==todayStr())refreshAll();}
 
 /* ---------- render ---------- */
 let pend=false;function sched(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;renderAll();});}
@@ -930,7 +1020,7 @@ function renderAll(){
   if($("#app").hidden)return;
   if(S.me)S.sel=S.me;
   document.body.className=S.sel==="a"?"pa":"pb";
-  renderWho();renderHoje();renderHojeTreino();renderNos();renderAgenda();fillPick();renderTreino();renderHistorico();renderStTreinos();renderBackup();renderPeso();renderReceitas();renderCompras();renderAjustes();renderFin();renderDiet();
+  renderWho();renderNet();renderHoje();renderHojeTreino();renderNos();renderAgenda();fillPick();renderTreino();renderHistorico();renderStTreinos();renderBackup();renderPeso();renderReceitas();renderCompras();renderAjustes();renderFin();renderDiet();
   const grp=grpOf(S.tab);S.subs[grp]=S.tab;
   const subs=GROUPS[grp];$("#subnav").hidden=subs.length<2||!!S.exv;
   if(subs.length>1)$("#subnav").innerHTML=subs.map(([k,n])=>`<button type="button" data-act="tab" data-tab="${k}" aria-pressed="${S.tab===k}"${S.tab===k?' aria-current="page"':""}>${n}</button>`).join("");
@@ -970,7 +1060,7 @@ function renderHoje(){
   const mrow=(lab,val,goal,cls,unit)=>`<div class="macro"><div class="row"><span class="tnum"><b>${Math.round(val)}</b>${goal?" de "+goal:""} ${unit}${lab?" · "+lab:""}</span>${goal?`<span class="muted small">${val>=goal?(cls?"meta atingida":"acima em "+Math.round(val-goal)+" kcal"):"faltam "+Math.round(goal-val)+(cls?" g":" kcal")}</span>`:""}</div><div class="bar ${cls}${goal&&val>goal&&!cls?" over":""}"><span style="width:${goal?Math.min(100,val/goal*100).toFixed(0):0}%"></span></div></div>`;
   $("#hoje-day").innerHTML=mrow("",t.kcal,k,"","kcal")+mrow("proteína",t.prot,pr,"c0","g")+mrow("carboidrato",t.carb,per.carbs,"c1","g")+mrow("gordura",t.fat,per.fat,"c2","g")+(k?`<p class="muted small tnum">${Math.round(t.kcal/k*100)}% da meta de calorias${per.carbs||per.fat?"":". Defina as metas de carboidrato e gordura em Mais, Ajustes."}</p>`:`<p class="muted small">Defina as metas em Mais, Ajustes.</p>`);
   const slots=(S.meals[p]||[]).map(m=>({...m,time:effTime(p,m,todayStr())})),now=nowHM(),used=new Set();
-  const entry=(x,sl)=>`<div class="ate tnum"><span class="good">Comi às <b>${esc(x.at)}</b></span>${sl?`<span class="muted">${esc(diffTxt(diffMin(x.at,sl.time)))}</span>`:""}<span>${esc(x.name)} · ${Math.round(x.kcal)} kcal · P ${Math.round(x.prot)} C ${Math.round(x.carb||0)} G ${Math.round(x.fat||0)}</span><button class="x" type="button" data-act="dellog" data-id="${esc(x.id)}" aria-label="Remover ${esc(x.name)}">×</button></div>`;
+  const entry=(x,sl)=>`<div class="ate tnum"><span class="good">Comi às <b>${esc(x.at)}</b></span>${sl?`<span class="muted">${esc(diffTxt(diffMin(x.at,sl.time)))}</span>`:""}<span>${esc(x.name)} · ${Math.round(x.kcal)} kcal · P ${Math.round(x.prot)} C ${Math.round(x.carb||0)} G ${Math.round(x.fat||0)}${pendTag(x)}</span><button class="x" type="button" data-act="dellog" data-id="${esc(x.id)}" aria-label="Remover ${esc(x.name)}">×</button></div>`;
   $("#slots").innerHTML=slots.length?slots.map(sl=>{
     const done=t.e.filter(x=>x.slot_id===sl.id);done.forEach(x=>used.add(x.id));
     const late=!done.length&&diffMin(now,sl.time)>30;
@@ -1008,7 +1098,7 @@ function renderPeso(){
   const c=coach(S.sel);
   $("#coach-card").innerHTML=`<h2>Ajuste do plano</h2><div class="coach ${c.tone}"><p>${esc(c.text)}</p>${c.apply?`<div><button class="btn sm" type="button" data-act="applykcal" data-k="${c.apply}">Baixar a meta para ${c.apply} kcal</button></div>`:""}</div>`;
   const a=ws.slice().reverse();
-  $("#wlist").innerHTML=a.length?a.map(x=>`<li><span class="tnum"><b>${f1(x.kg)} kg</b> <span class="muted">· ${fmtDM(x.date)}/${x.date.slice(0,4)}</span></span><button class="x" type="button" data-act="delw" data-d="${x.date}" aria-label="Apagar peso de ${fmtDM(x.date)}">×</button></li>`).join(""):`<li class="empty">Sem registros de ${esc(S.people[S.sel].name)}.</li>`;
+  $("#wlist").innerHTML=a.length?a.map(x=>`<li><span class="tnum"><b>${f1(x.kg)} kg</b> <span class="muted">· ${fmtDM(x.date)}/${x.date.slice(0,4)}</span>${pendTag(x)}</span><button class="x" type="button" data-act="delw" data-d="${x.date}" aria-label="Apagar peso de ${fmtDM(x.date)}">×</button></li>`).join(""):`<li class="empty">Sem registros de ${esc(S.people[S.sel].name)}.</li>`;
 }
 const CUSTO=["","bem barata","barata","um pouco mais cara"];
 function rcpCard(r){
@@ -1070,13 +1160,15 @@ const ACT={
   filter(b){S.filter=b.dataset.f;renderCompras();},
   both(){S.both=!S.both;store();renderReceitas();},
   rtype(b){S.rtype=b.dataset.t;renderReceitas();},
-  async delw(b){await mut(S.sb.from("weights").delete().eq("person",S.sel).eq("date",b.dataset.d),["weights"]);},
-  async dellog(b){await mut(S.sb.from("meal_log").delete().eq("id",b.dataset.id),["log"]);},
+  async delw(b){const d=b.dataset.d,i=OQ.findIndex(o=>o.table==="weights"&&o.row.person===S.sel&&o.row.date===d);
+    if(i>=0){OQ.splice(i,1);oqSave();applyPending();sched();toast("Peso ainda não enviado foi removido.");return;}
+    await mut(S.sb.from("weights").delete().eq("person",S.sel).eq("date",d),["weights"]);},
+  async dellog(b){if(pendEdit(b.dataset.id,(o,i)=>OQ.splice(i,1)))return;await mut(S.sb.from("meal_log").delete().eq("id",b.dataset.id),["log"]);},
   regslot(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;S.tab="refeicoes";renderAll();$("#lf-slot").value=sl.id;$("#lf-carb").value="";$("#lf-fat").value="";$("#lf-time").value=nowHM();$("#lf-name").value=sl.name;$("#lf-kcal").value="";$("#lf-prot").value="";
     {const it=dietOf(S.sel,sl.name);if(it.length){const t=dietSum(it);$("#lf-name").value=dietTxt(it);$("#lf-kcal").value=Math.round(t.kcal);$("#lf-prot").value=r1(t.prot);$("#lf-carb").value=r1(t.carb);$("#lf-fat").value=r1(t.fat);toast("Preenchi com o plano. Mude o que comeu diferente e registre.");}}$("#lf").scrollIntoView({behavior:"smooth",block:"center"});$("#lf-kcal").focus({preventScroll:true});},
   async applykcal(b){if(await mut(S.sb.from("people").update({kcal:+b.dataset.k}).eq("id",S.sel),["people"],"Meta ajustada para "+b.dataset.k+" kcal."));},
   async delavoid(b){const a=S.people[S.sel].avoid.slice();a.splice(+b.dataset.i,1);await mut(S.sb.from("people").update({avoid:a}).eq("id",S.sel),["people"]);},
-  async ate(b){const r=allRecipes().find(x=>x.id===b.dataset.id);if(!r)return;await mut(S.sb.from("meal_log").insert({person:S.sel,date:todayStr(),slot_id:null,name:r.name,kcal:r.kcal,protein:r.prot,carbs:r.carb||0,fat:r.fat||0,eaten_at:nowHM()}),["log"],"Registrado para "+S.people[S.sel].name+".");},
+  async ate(b){const r=allRecipes().find(x=>x.id===b.dataset.id);if(!r)return;await omut({table:"meal_log",op:"insert",loader:"log",row:{person:S.sel,date:todayStr(),slot_id:null,name:r.name,kcal:r.kcal,protein:r.prot,carbs:r.carb||0,fat:r.fat||0,eaten_at:nowHM()}},"Registrado para "+S.people[S.sel].name+".");},
   async tolist(b){const r=allRecipes().find(x=>x.id===b.dataset.id);if(!r)return;
     const rows=r.ing.filter(i=>!S.shop[slug(i.n)]).map(i=>({id:slug(i.n),name:i.n,qty:i.q,cat:CATS.includes(i.cat)?i.cat:"Outros",note:"Para: "+r.name,bought:false}));
     const had=r.ing.length-rows.length;
@@ -1094,7 +1186,10 @@ const ACT={
   async testnotif(){const t=S.people[S.sel].topic;if(!t){toast("Sem código de aviso.");return;}
     try{await fetch("https://ntfy.sh/"+encodeURIComponent(t)+"?title="+encodeURIComponent("A Dois")+"&tags=white_check_mark",{method:"POST",mode:"no-cors",body:"Teste: se você viu isto, os avisos estão funcionando."});toast("Teste enviado. Olhe as notificações do celular.");}catch(e){toast("Sem conexão para enviar o teste.");}},
   async install(){if(!S.installEvt)return;S.installEvt.prompt();try{await S.installEvt.userChoice;}catch(e){}S.installEvt=null;renderAjustes();},
-  async logout(){try{await S.sb.auth.signOut();}catch(e){}S.me=null;try{localStorage.removeItem("dad-me");localStorage.removeItem("dad-couple");}catch(e){}location.reload();},
+  async logout(){if(OQ.length&&!confirm(OQ.length+" registro(s) feito(s) sem internet ainda não foram enviados. Se sair agora, eles serão perdidos. Sair mesmo assim?"))return;
+    try{await S.sb.auth.signOut();}catch(e){}S.me=null;OQ=[];
+    try{["dad-me","dad-couple","dad-couple-info","dad-queue"].forEach(k=>localStorage.removeItem(k));Object.keys(localStorage).filter(k=>k.startsWith("dad-snap-")).forEach(k=>localStorage.removeItem(k));}catch(e){}location.reload();},
+  async netsync(){if(!navigator.onLine){toast("Sem internet. Envio assim que a conexão voltar.");return;}await flushQueue();await refreshAll();renderNet();},
   lgmode(){S.signup=!S.signup;lgModeUI();},
   async copyinvite(){const c=S.couple;if(!c)return;const t="Entre no nosso espaço do A Dois: abra "+location.origin+location.pathname+" , crie sua conta e use o código de convite "+c.invite_code;
     try{if(navigator.share){await navigator.share({title:"A Dois",text:t});return;}}catch(e){if(e&&e.name==="AbortError")return;}
@@ -1287,11 +1382,11 @@ Object.assign(ACT,{
     if(!(reps>0)){toast("Informe as repetições.");return;}
     const kg=isFinite(kgv)&&kgv>=0?kgv:0,no=S.sets.filter(s=>s.person===S.sel&&s.date===todayStr()&&skey(s)===skey(ex)).length+1;
     unlockAudio();
-    const ok=await mut(S.sb.from("workout_sets").insert({person:S.sel,date:todayStr(),plan_id:pl.id,ex_key:ex.key,ex_name:ex.name,set_no:no,reps,kg}),["sets"]);
+    const ok=await omut({table:"workout_sets",op:"insert",loader:"sets",row:{person:S.sel,date:todayStr(),plan_id:pl.id,ex_key:ex.key,ex_name:ex.name,set_no:no,reps,kg,created_at:new Date().toISOString()}});
     if(ok){delete S.draft["kg-"+ex.id];delete S.draft["rp-"+ex.id];S.sigs.treino="";renderTreino();
       if(no>=ex.sets)toast(ex.name+": todas as séries feitas!");
       startRest(ex.rest);}},
-  async delset(b){await mut(S.sb.from("workout_sets").delete().eq("id",b.dataset.id),["sets"]);},
+  async delset(b){if(pendEdit(b.dataset.id,(o,i)=>OQ.splice(i,1)))return;await mut(S.sb.from("workout_sets").delete().eq("id",b.dataset.id),["sets"]);},
   freerest(b){startRest(+b.dataset.s);},
   restadd(){if(S.rest){S.rest.end+=15000;S.rest.total+=15;tickRest();}},
   restskip(){endRest(false);},
@@ -1431,7 +1526,7 @@ function trSession(pl){
       h+=`<p class="muted small tnum">Meta: ${ex.sets} × ${ex.reps} · descanso ${ex.rest} s</p>`;
       if(lt)h+=`<p class="muted small tnum">Última vez (${fmtDM(lt.date)}): ${lt.sets.map(s=>kgTxt(s.kg)+" kg × "+s.reps).join(" · ")}</p>`;
       if(ts.length)h+=`<div>${ts.map(s=>String(S.tr.eset)===String(s.id)?`<div class="hset" style="flex-wrap:wrap;align-items:flex-end"><span class="setc tnum">${s.no}</span><label class="grow" style="font-size:13px;color:var(--ink2);flex:1 1 90px">Peso (kg)<input type="text" inputmode="decimal" id="es-kg" value="${esc(String(s.kg).replace(".",","))}"></label><label class="grow" style="font-size:13px;color:var(--ink2);flex:1 1 90px">Repetições<input type="number" inputmode="numeric" id="es-rp" value="${esc(s.reps)}"></label><div class="row" style="gap:6px"><button class="btn sm" type="button" data-act="setsave" data-id="${esc(s.id)}">Salvar</button><button class="btn ghost sm" type="button" data-act="setcancel">Cancelar</button></div></div>`
-        :`<div class="hset"><span class="setc tnum">${s.no}</span><button type="button" class="grow tnum" data-act="seted" data-id="${esc(s.id)}" style="background:transparent;border:0;text-align:left;padding:0;min-height:44px" aria-label="Corrigir série ${s.no}: ${kgTxt(s.kg)} kg, ${s.reps} repetições"><b>${kgTxt(s.kg)} kg × ${s.reps}</b> <span class="muted small">editar</span></button><button class="x" type="button" data-act="delset" data-id="${esc(s.id)}" aria-label="Apagar série ${s.no}">${S.confirmDel==="set"+s.id?"Apagar?":"×"}</button></div>`).join("")}</div>`;
+        :`<div class="hset"><span class="setc tnum">${s.no}</span><button type="button" class="grow tnum" data-act="seted" data-id="${esc(s.id)}" style="background:transparent;border:0;text-align:left;padding:0;min-height:44px" aria-label="Corrigir série ${s.no}: ${kgTxt(s.kg)} kg, ${s.reps} repetições"><b>${kgTxt(s.kg)} kg × ${s.reps}</b> <span class="muted small">editar</span>${pendTag(s)}</button><button class="x" type="button" data-act="delset" data-id="${esc(s.id)}" aria-label="Apagar série ${s.no}">${S.confirmDel==="set"+s.id?"Apagar?":"×"}</button></div>`).join("")}</div>`;
       h+=`<div class="row" style="align-items:flex-end;gap:8px"><label class="grow" style="font-size:13px;color:var(--ink2)">Peso (kg)<input type="text" inputmode="decimal" id="kg-${esc(ex.id)}" value="${esc(kgv)}" placeholder="0"></label><label class="grow" style="font-size:13px;color:var(--ink2)">Repetições<input type="number" inputmode="numeric" id="rp-${esc(ex.id)}" value="${esc(rpv)}"></label><button class="btn" type="button" data-act="addset" data-id="${esc(ex.id)}">Série ${ts.length+1}</button></div>`;
     }
     h+=`</article>`;
@@ -1471,8 +1566,10 @@ Object.assign(ACT,{
   setcancel(){S.tr.eset=null;trRefresh();},
   async setsave(b){const kgv=parseFloat(String($("#es-kg").value).replace(",",".")),reps=parseInt($("#es-rp").value,10);
     if(!(reps>0)){toast("Informe as repetições.");return;}const kg=isFinite(kgv)&&kgv>=0?kgv:0;
+    if(pendEdit(b.dataset.id,o=>{o.row.kg=kg;o.row.reps=reps;})){S.tr.eset=null;trRefresh();toast("Série corrigida.");return;}
     if(await mut(S.sb.from("workout_sets").update({kg,reps}).eq("id",b.dataset.id),["sets"],"Série corrigida.")){S.tr.eset=null;trRefresh();}},
   delset(b){const id=b.dataset.id;if(S.confirmDel!=="set"+id){armConfirm("set"+id);S.sigs.treino="";return;}S.confirmDel=null;
+    if(pendEdit(id,(o,i)=>OQ.splice(i,1))){S.sigs.treino="";renderTreino();toast("Série apagada.");return;}
     mut(S.sb.from("workout_sets").delete().eq("id",id),["sets"],"Série apagada.").then(()=>{S.sigs.treino="";renderTreino();});}
 });
 /* ----- detalhe do exercício ----- */
@@ -1586,10 +1683,10 @@ Object.assign(ACT,{
   tredit(){S.tr.edit=!S.tr.edit;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   trpause(){S.tr.mode="view";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   async trstart(b){const pl=(S.plans[S.sel]||[]).find(x=>x.id===b.dataset.id);if(!pl)return;
-    if(!activeSess(pl.id)){const ok=await mut(S.sb.from("workout_sessions").insert({person:S.sel,date:todayStr(),plan_id:pl.id,plan_name:pl.name}),["sessions"]);if(!ok)return;}
+    if(!activeSess(pl.id)){const ok=await omut({table:"workout_sessions",op:"insert",loader:"sessions",row:{person:S.sel,date:todayStr(),plan_id:pl.id,plan_name:pl.name,started_at:new Date().toISOString()}});if(!ok)return;}
     S.tr.mode="session";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   async trfinish(){const act=activeSess(S.tr.plan);
-    if(act){const ok=await mut(S.sb.from("workout_sessions").update({ended_at:new Date().toISOString()}).eq("id",act.id),["sessions"],"Treino finalizado. Bom trabalho!");if(!ok)return;}
+    if(act){const ok=await omut({table:"workout_sessions",op:"update",loader:"sessions",row:{ended_at:new Date().toISOString()},eq:{person:act.person,date:act.date,plan_id:act.plan,ended_at:null}},"Treino finalizado. Bom trabalho!");if(!ok)return;}
     endRest(false);S.tr.plan=null;S.tr.mode="view";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   async addset(b){
     const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
@@ -1597,8 +1694,8 @@ Object.assign(ACT,{
     if(!(reps>0)){toast("Informe as repetições.");return;}
     const kg=isFinite(kgv)&&kgv>=0?kgv:0,no=S.sets.filter(s=>s.person===S.sel&&s.date===todayStr()&&skey(s)===skey(ex)).length+1;
     unlockAudio();
-    if(!activeSess(pl.id))await mut(S.sb.from("workout_sessions").insert({person:S.sel,date:todayStr(),plan_id:pl.id,plan_name:pl.name}),["sessions"]);
-    const ok=await mut(S.sb.from("workout_sets").insert({person:S.sel,date:todayStr(),plan_id:pl.id,ex_key:ex.key,ex_name:ex.name,set_no:no,reps,kg}),["sets"]);
+    if(!activeSess(pl.id))await omut({table:"workout_sessions",op:"insert",loader:"sessions",row:{person:S.sel,date:todayStr(),plan_id:pl.id,plan_name:pl.name,started_at:new Date().toISOString()}});
+    const ok=await omut({table:"workout_sets",op:"insert",loader:"sets",row:{person:S.sel,date:todayStr(),plan_id:pl.id,ex_key:ex.key,ex_name:ex.name,set_no:no,reps,kg,created_at:new Date().toISOString()}});
     if(ok){delete S.draft["kg-"+ex.id];delete S.draft["rp-"+ex.id];S.sigs.treino="";renderTreino();
       if(no>=ex.sets)toast(ex.name+": todas as séries feitas!");
       startRest(ex.rest);}},
@@ -1762,7 +1859,7 @@ const CSVMODEL={
 Object.assign(ACT,{
   csvmodel(b){const k=b.dataset.k,rows=CSVMODEL[k];if(!rows)return;download("modelo-"+k+".csv","﻿"+rows.map(r=>r.map(csvCell).join(",")).join("\n"),"text/csv");toast("Modelo baixado. Abra no Excel ou Planilhas, troque pelos seus dados e salve como CSV.",5000);},
   async ateplan(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;const it=dietOf(S.sel,sl.name);if(!it.length)return;const t=dietSum(it);
-    await mut(S.sb.from("meal_log").insert({person:S.sel,date:todayStr(),slot_id:sl.id,name:dietTxt(it),kcal:Math.round(t.kcal),protein:r1(t.prot),carbs:r1(t.carb),fat:r1(t.fat),eaten_at:nowHM()}),["log"],sl.name+" registrado conforme o plano.");},
+    await omut({table:"meal_log",op:"insert",loader:"log",row:{person:S.sel,date:todayStr(),slot_id:sl.id,name:dietTxt(it),kcal:Math.round(t.kcal),protein:r1(t.prot),carbs:r1(t.carb),fat:r1(t.fat),eaten_at:nowHM()}},sl.name+" registrado conforme o plano.");},
   async dtdel(b){await mut(S.sb.from("diet_plan").delete().eq("id",b.dataset.id),["diet"]);},
   async dtclear(){if(!confirm("Apagar toda a dieta padrão de "+S.people[S.sel].name+"? O que você já registrou como comido não é apagado."))return;
     await mut(S.sb.from("diet_plan").delete().eq("person",S.sel),["diet"],"Dieta padrão apagada.");}
@@ -2050,14 +2147,14 @@ function allRecipes(){return RECIPES.map(r=>({...r,carb:(RMAC[r.id]||[0,0])[0],f
 document.addEventListener("click",e=>{if(S.tr.menu){const w=e.target.closest(".pcwrap");if(!w||w.dataset.pc!==S.tr.menu){S.tr.menu=null;S.confirmDel=null;S.sigs.treino="";renderTreino();}}},true);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const f=ACT[b.dataset.act];if(f)f(b);});
 document.addEventListener("change",async e=>{const c=e.target.closest("[data-shop]");if(!c)return;
-  const on=c.checked;await mut(S.sb.from("shopping").update({bought:on,bought_by:on?S.me:null,bought_at:on?new Date().toISOString():null}).eq("id",c.dataset.shop),["shopping"]);});
+  const on=c.checked;await omut({table:"shopping",op:"update",loader:"shopping",row:{bought:on,bought_by:on?S.me:null,bought_at:on?new Date().toISOString():null},eq:{id:c.dataset.shop}});});
 document.addEventListener("input",e=>{if(e.target.closest("#mf"))S.dirtyMeals=true;});
 
 $("#wf").addEventListener("submit",async e=>{e.preventDefault();const kg=num($("#wf-kg").value),d=$("#wf-date").value;if(!kg||kg<20||kg>400||!d){toast("Confira a data e o peso.");return;}
-  if(await mut(S.sb.from("weights").upsert({person:S.sel,date:d,kg},{onConflict:oc("person,date")}),["weights"],"Peso salvo."))$("#wf-kg").value="";});
+  if(await omut({table:"weights",op:"upsert",loader:"weights",conflict:"person,date",row:{person:S.sel,date:d,kg}},"Peso salvo."))$("#wf-kg").value="";});
 $("#lf").addEventListener("submit",async e=>{e.preventDefault();const name=$("#lf-name").value.trim(),kcal=num($("#lf-kcal").value),time=$("#lf-time").value;
   if(!name||!kcal||!time){toast("Informe o que comeu, as calorias e o horário.");return;}
-  const ok=await mut(S.sb.from("meal_log").insert({person:S.sel,date:todayStr(),slot_id:$("#lf-slot").value||null,name,kcal,protein:num($("#lf-prot").value)||0,carbs:num($("#lf-carb").value)||0,fat:num($("#lf-fat").value)||0,eaten_at:time}),["log"],"Refeição registrada.");
+  const ok=await omut({table:"meal_log",op:"insert",loader:"log",row:{person:S.sel,date:todayStr(),slot_id:$("#lf-slot").value||null,name,kcal,protein:num($("#lf-prot").value)||0,carbs:num($("#lf-carb").value)||0,fat:num($("#lf-fat").value)||0,eaten_at:time}},"Refeição registrada.");
   if(ok){["#lf-name","#lf-kcal","#lf-prot","#lf-carb","#lf-fat"].forEach(s=>$(s).value="");$("#lf-pick").value="";$("#lf-slot").value="";$("#lf-time").value=nowHM();}});
 $("#lf-pick").addEventListener("change",e=>{const r=allRecipes().find(x=>x.id===e.target.value);if(!r)return;$("#lf-name").value=r.name;$("#lf-kcal").value=r.kcal;$("#lf-prot").value=r.prot;$("#lf-carb").value=r.carb||0;$("#lf-fat").value=r.fat||0;});
 $("#pf").addEventListener("submit",async e=>{e.preventDefault();
@@ -2344,8 +2441,9 @@ $("#loginf").addEventListener("submit",async e=>{e.preventDefault();const msg=$(
 /* descobre o casal desta conta. false = conta ainda sem casal */
 async function loadCouple(){
   const r=await S.sb.from("couples").select("id,name,invite_code").limit(1);
-  if(r.error){if(finMissing(r.error)){S.multi=false;S.couple=null;return true;}throw r.error;}
+  if(r.error){if(finMissing(r.error)){S.multi=false;S.couple=null;try{localStorage.setItem("dad-couple-info",JSON.stringify({multi:false,couple:null}));}catch(e){}return true;}throw r.error;}
   S.multi=true;S.couple=r.data[0]||null;if(!S.couple)return false;
+  try{localStorage.setItem("dad-couple-info",JSON.stringify({multi:true,couple:S.couple}));}catch(e){}
   try{const m=await S.sb.from("couple_members").select("user_id");S.members=m.error?0:m.data.length;}catch(e){S.members=0;}
   let prev=null;try{prev=localStorage.getItem("dad-couple");}catch(e){}
   if(prev&&prev!==S.couple.id){S.me=null;try{localStorage.removeItem("dad-me");}catch(e){}}
@@ -2393,7 +2491,7 @@ function startRealtime(){
     const ch=rtCh=S.sb.channel("casal").on("postgres_changes",{event:"*",schema:"public"},onChange);
     ch.subscribe(st=>{
       if(ch!==rtCh)return; // aviso de um canal antigo, já trocado
-      if(st==="SUBSCRIBED"){rtOk=true;if(rtDown){rtDown=false;refreshAll();}}
+      if(st==="SUBSCRIBED"){rtOk=true;flushQueue();if(rtDown){rtDown=false;refreshAll();}}
       else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"||st==="CLOSED"){
         rtOk=false;rtDown=true;
         if(st==="CLOSED"&&!rtRetry)rtRetry=setTimeout(()=>{rtRetry=null;const old=rtCh;rtCh=null;S.sb.removeChannel(old).catch(()=>{}).finally(sub);},5000);
@@ -2409,17 +2507,25 @@ function openApp(){
 }
 async function enter(){
   show("boot");
+  const bootErr=t=>{$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>"+t+"</p>";};
   try{if(!(await loadCouple())){$("#cc-msg").textContent="";show("casal");return;}}
-  catch(e){console.error(e);$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>Não consegui carregar. Confira a internet e abra de novo.</p>";return;}
+  catch(e){console.error(e);
+    /* sem internet: usa o casal guardado da última vez */
+    let saved=null;try{saved=JSON.parse(localStorage.getItem("dad-couple-info")||"null");}catch(er){}
+    if(!isNetErr(e)||!saved){bootErr("Não consegui carregar. Confira a internet e abra de novo.");return;}
+    S.multi=!!saved.multi;S.couple=saved.couple||null;}
   store();
   await refreshAll();
+  if(!S.hasData){bootErr("Sem internet e ainda não há dados guardados neste celular. Conecte e abra de novo.");return;}
+  flushQueue();
   if(!S.me){$("#pick-btns").innerHTML=["a","b"].map(p=>`<button class="btn" type="button" data-pick="${p}" style="width:100%;margin-bottom:10px;${p==="b"?"background:var(--b)":"background:var(--a)"}">${esc(S.people[p].name)}</button>`).join("");$("#pick-couple").textContent=S.couple?S.couple.name:"";show("pick");return;}
   openApp();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b)return;S.me=b.dataset.pick;S.sel=S.me;store();openApp();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.sb&&!$("#app").hidden)refreshIfStale();});
 /* a internet voltou: busca o que mudou enquanto estava sem conexão */
-window.addEventListener("online",()=>{if(S.sb&&!$("#app").hidden)refreshAll();});
+window.addEventListener("online",async()=>{renderNet();if(S.sb&&!$("#app").hidden){await flushQueue();await refreshAll();}});
+window.addEventListener("offline",()=>{renderNet();});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if(!$("#app").hidden)renderAjustes();});
 $("#sf-cat").innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join("");
 function fillPick(){const sig=allRecipes().map(r=>r.id).join("|");if(S.pickSig===sig)return;S.pickSig=sig;const cur=$("#lf-pick").value;$("#lf-pick").innerHTML=`<option value="">Escolher uma receita…</option>`+allRecipes().map(r=>`<option value="${esc(r.id)}">${esc(r.name)} (${r.kcal} kcal)</option>`).join("");$("#lf-pick").value=cur;}
@@ -2432,9 +2538,14 @@ async function start(){
   const C=window.APP_CONFIG||{};
   if(!C.SUPABASE_URL||!C.SUPABASE_ANON_KEY||/COLE|xxxx/i.test(C.SUPABASE_URL+C.SUPABASE_ANON_KEY)){show("need");return;}
   if(!window.supabase){$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>Sem internet para carregar o app. Conecte e abra de novo.</p>";return;}
-  S.sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
+  /* sem as novas tentativas automáticas do Supabase (até ~7 s por leitura sem rede): o app tem a própria
+     recuperação (fila de gravações, cópia local e recarga ao reconectar) e assim abre logo com a cópia */
+  S.sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{db:{retry:false}});
   const {data}=await S.sb.auth.getSession();
-  if(!data.session){showAuth();return;}
+  if(!data.session){
+    /* sem internet a renovação do login falha, mas a sessão continua guardada: abre com a cópia local */
+    let stored=false;try{stored=Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k));}catch(e){}
+    if(!(stored&&!navigator.onLine)){showAuth();return;}}
   await enter();
 }
 start();

@@ -70,6 +70,16 @@ Depois abra `http://localhost:8000`.
 
 Os lembretes de refeição, treino e contas são enviados pelo próprio banco, com as extensões `pg_cron` e `pg_net` (os scripts SQL já ativam as duas). Os tópicos do ntfy são públicos: quem souber o código consegue ler os avisos. Por isso, não compartilhe o código.
 
+## Sem internet
+
+O app continua funcionando sem conexão:
+
+- **Abre com os últimos dados**: a cada carga completa, guarda uma cópia no celular. Sem internet, mostra essa cópia com um aviso da data e hora.
+- **Guarda os registros principais numa fila**: peso, refeições, séries e início e fim de treino, e marcar ou desmarcar itens da lista de compras. Eles aparecem na hora, com a marca "aguardando envio". A pílula no topo mostra quantos faltam enviar; toque nela para tentar na hora.
+- **Envia sozinho** quando a conexão volta, na ordem em que foram feitos. Se o servidor recusar algum registro (por exemplo, porque já existia), ele é descartado e o app avisa.
+- **O resto exige internet**: finanças, ajustes, receitas e itens novos na lista mostram "Sem internet: isto só pode ser salvo com conexão."
+- **Cuidado ao sair**: sair da conta com registros ainda na fila apaga esses registros. O app pede confirmação antes.
+
 ## Atualizando o app
 
 Os arquivos do app ficam guardados no celular pelo service worker. Ao publicar uma versão nova, aumente o número em `CACHE` no `sw.js` (ex.: `dieta-a-dois-v12` → `v13`) para os celulares descartarem a cópia antiga.
