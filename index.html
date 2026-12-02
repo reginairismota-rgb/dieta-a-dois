@@ -752,7 +752,7 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
 </div>
 <div id="toast" role="status" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
 <script src="exercises.js"></script>
 <script src="config.js"></script>
 <script>
@@ -917,7 +917,12 @@ async function mutRun(promise,loaders,okMsg){
     toast(e&&e.code==="23505"?"Esse item já existe.":(e&&(e.code==="PGRST301"||/JWT/i.test(e.message||""))?"Sessão expirada. Saia e entre de novo.":"Não consegui salvar. Confira a internet."));return false;}
   if(loaders&&loaders.length)await load(...loaders);if(okMsg)toast(okMsg);return true;
 }
-async function refreshAll(){await load(...ALL);}
+/* recarga completa: guarda quando foi e de que dia, para não recarregar tudo à toa */
+let lastFull=0,lastFullDay="";
+async function refreshAll(){lastFull=Date.now();lastFullDay=todayStr();await load(...ALL);}
+const STALE_MS=5*60*1000;
+/* ao voltar para o app: só recarrega se o tempo real caiu, se passou um tempo ou se virou o dia */
+function refreshIfStale(){if(!rtOk||Date.now()-lastFull>STALE_MS||lastFullDay!==todayStr())refreshAll();}
 
 /* ---------- render ---------- */
 let pend=false;function sched(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;renderAll();});}
@@ -2372,16 +2377,30 @@ document.addEventListener("submit",async e=>{
   }catch(er){console.error(er);msg.textContent=errTxt(er);}
   finally{btn.disabled=false;}
 });
-let rtStarted=false;
+let rtStarted=false,rtOk=false,rtDown=false,rtCh=null,rtRetry=null;
 function startRealtime(){
   if(rtStarted)return;rtStarted=true;
   const reload={people:"people",weights:"weights",meals:"meals",meal_log:"log",shopping:"shopping",day_types:"dayTypes",meal_times:"mealTimes",week_plan:"week",day_overrides:"over",workout_plans:"plans",plan_exercises:"plans",workout_schedule:"wsched",workout_sets:"sets",workout_sessions:"sessions",recipes_custom:"custom",diet_plan:"diet",fin_income:"fin",fin_categories:"fin",fin_expenses:"fin",fin_settlements:"fin",fin_bills:"fin",fin_bill_payments:"fin",fin_goals:"fin",fin_goal_moves:"fin"},timers={};
-  S.sb.channel("casal").on("postgres_changes",{event:"*",schema:"public"},p=>{
+  const onChange=p=>{
     const n=reload[p.table];if(!n)return;
     clearTimeout(timers[n]);timers[n]=setTimeout(()=>load(n),200);
     if(p.table==="shopping"&&p.eventType==="UPDATE"&&p.new&&p.new.bought&&p.new.bought_by&&p.new.bought_by!==S.me&&S.people[p.new.bought_by]){
       if(S.tab!=="compras")S.dot=true;toast(S.people[p.new.bought_by].name+" comprou: "+p.new.name,5000);}
-  }).subscribe();
+  };
+  /* acompanha a conexão: ao voltar depois de uma queda, recarrega o que pode ter mudado;
+     se o canal fechar de vez, abre outro */
+  const sub=()=>{
+    const ch=rtCh=S.sb.channel("casal").on("postgres_changes",{event:"*",schema:"public"},onChange);
+    ch.subscribe(st=>{
+      if(ch!==rtCh)return; // aviso de um canal antigo, já trocado
+      if(st==="SUBSCRIBED"){rtOk=true;if(rtDown){rtDown=false;refreshAll();}}
+      else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"||st==="CLOSED"){
+        rtOk=false;rtDown=true;
+        if(st==="CLOSED"&&!rtRetry)rtRetry=setTimeout(()=>{rtRetry=null;const old=rtCh;rtCh=null;S.sb.removeChannel(old).catch(()=>{}).finally(sub);},5000);
+      }
+    });
+  };
+  sub();
 }
 function openApp(){
   show("app");
@@ -2393,12 +2412,14 @@ async function enter(){
   try{if(!(await loadCouple())){$("#cc-msg").textContent="";show("casal");return;}}
   catch(e){console.error(e);$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>Não consegui carregar. Confira a internet e abra de novo.</p>";return;}
   store();
-  await load(...ALL);
+  await refreshAll();
   if(!S.me){$("#pick-btns").innerHTML=["a","b"].map(p=>`<button class="btn" type="button" data-pick="${p}" style="width:100%;margin-bottom:10px;${p==="b"?"background:var(--b)":"background:var(--a)"}">${esc(S.people[p].name)}</button>`).join("");$("#pick-couple").textContent=S.couple?S.couple.name:"";show("pick");return;}
   openApp();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pick]");if(!b)return;S.me=b.dataset.pick;S.sel=S.me;store();openApp();});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.sb&&!$("#app").hidden)refreshAll();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.sb&&!$("#app").hidden)refreshIfStale();});
+/* a internet voltou: busca o que mudou enquanto estava sem conexão */
+window.addEventListener("online",()=>{if(S.sb&&!$("#app").hidden)refreshAll();});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEvt=e;if(!$("#app").hidden)renderAjustes();});
 $("#sf-cat").innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join("");
 function fillPick(){const sig=allRecipes().map(r=>r.id).join("|");if(S.pickSig===sig)return;S.pickSig=sig;const cur=$("#lf-pick").value;$("#lf-pick").innerHTML=`<option value="">Escolher uma receita…</option>`+allRecipes().map(r=>`<option value="${esc(r.id)}">${esc(r.name)} (${r.kcal} kcal)</option>`).join("");$("#lf-pick").value=cur;}

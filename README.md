@@ -1,0 +1,77 @@
+# A Dois
+
+App de celular (PWA) para casais: dieta, treino, lista de compras e finanças, cada pessoa no seu espaço e o casal compartilhando o que é dos dois. Os dados ficam no [Supabase](https://supabase.com) e os avisos chegam pelo app [ntfy](https://ntfy.sh).
+
+## Arquivos
+
+| Arquivo | Para que serve |
+|---|---|
+| `index.html` | O app inteiro (tela, estilos e código). |
+| `config.js` | Endereço e chave pública do Supabase. |
+| `exercises.js` | Catálogo de exercícios com imagens. |
+| `sw.js` | Service worker: guarda os arquivos do app para abrir mais rápido. |
+| `manifest.webmanifest`, `icon-*.png` | Instalação na tela inicial do celular. |
+| `*.sql` | Scripts do banco de dados (veja a ordem abaixo). |
+
+## Instalação
+
+### 1. Banco de dados (Supabase)
+
+Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inteiro → Run), rode os scripts **nesta ordem**:
+
+1. **Script base do guia de instalação**: cria as tabelas principais (`people`, `weights`, `meals`, `meal_log`, `shopping`, treinos etc.). Ele não está neste repositório.
+2. **`financas.sql`**: tabelas de finanças e lembretes de contas.
+3. **`dieta_padrao.sql`**: tabela da dieta padrão.
+4. **`casais.sql`**: separa os dados por casal. Cada conta só vê o próprio casal. Ele precisa que as tabelas dos passos 1 a 3 já existam.
+5. **`avisos_por_casal.sql`**: faz os avisos do ntfy irem só para o próprio casal.
+
+Todos podem ser rodados de novo sem apagar nada.
+
+> **Atenção à segurança.** Antes do `casais.sql`, as tabelas usam uma regra que deixa qualquer conta logada ver tudo. Isso só serve enquanto existe um único casal. Se você rodar de novo o script base do guia, rode o `casais.sql` logo depois.
+>
+> Para conferir se está tudo fechado, rode no SQL Editor:
+>
+> ```sql
+> select tablename, policyname, qual
+> from pg_policies
+> where schemaname = 'public' and (qual = 'true' or with_check = 'true');
+> ```
+>
+> Se o resultado vier **vazio**, nenhuma tabela está aberta para todos.
+
+### 2. `config.js`
+
+Em **Project Settings → API** do Supabase, copie a URL do projeto e a chave **publishable/anon** para o `config.js`:
+
+```js
+window.APP_CONFIG = {
+  SUPABASE_URL: "https://SEU-PROJETO.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_..."
+};
+```
+
+Essa chave pode ficar no repositório: ela é pública por natureza. Quem protege os dados são as regras de acesso (RLS) criadas pelo `casais.sql`. **Nunca** coloque aqui a chave `service_role` ou `secret`.
+
+### 3. Publicar
+
+É um site estático, sem build. Qualquer hospedagem serve (GitHub Pages, Netlify, Vercel…). Para testar no computador:
+
+```bash
+python3 -m http.server 8000
+```
+
+Depois abra `http://localhost:8000`.
+
+### 4. Avisos no celular (ntfy)
+
+1. Instale o app **ntfy** no celular.
+2. No A Dois, vá em **Mais → Ajustes → Avisos no celular** e copie o código.
+3. No ntfy, toque em **+** e cole o código.
+
+Os lembretes de refeição, treino e contas são enviados pelo próprio banco, com as extensões `pg_cron` e `pg_net` (os scripts SQL já ativam as duas). Os tópicos do ntfy são públicos: quem souber o código consegue ler os avisos. Por isso, não compartilhe o código.
+
+## Atualizando o app
+
+Os arquivos do app ficam guardados no celular pelo service worker. Ao publicar uma versão nova, aumente o número em `CACHE` no `sw.js` (ex.: `dieta-a-dois-v12` → `v13`) para os celulares descartarem a cópia antiga.
+
+A biblioteca do Supabase é carregada com a versão fixa no `index.html` (`@supabase/supabase-js@2.119.1`). Para atualizar, troque o número, teste e aumente o `CACHE`.

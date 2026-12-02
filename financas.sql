@@ -1,6 +1,9 @@
 -- Dieta a Dois · Finanças do casal
 -- Rode este script inteiro uma vez no Supabase (SQL Editor → New query → Run).
 -- Pode rodar de novo sem problema: nada é apagado.
+--
+-- Ordem: rode antes do casais.sql (ele precisa destas tabelas). Enquanto o casais.sql
+-- não for rodado, as finanças ficam visíveis para qualquer conta logada. Veja o README.
 
 -- ---------- tabelas ----------
 create table if not exists fin_income (
