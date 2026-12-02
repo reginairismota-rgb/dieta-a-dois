@@ -17,10 +17,17 @@ create table if not exists diet_plan (
 );
 create index if not exists diet_plan_person on diet_plan(person, meal);
 
--- acesso (mesma regra das outras tabelas: quem está logado acessa)
-alter table diet_plan enable row level security;
-drop policy if exists casal on diet_plan;
-create policy casal on diet_plan for all to authenticated using (true) with check (true);
+-- acesso: se o casais.sql já foi rodado, cada casal só vê a própria dieta;
+-- senão, mesma regra das outras tabelas (quem está logado acessa)
+do $$ begin
+  if to_regprocedure('public.couple_scope_table(text)') is not null then
+    perform public.couple_scope_table('diet_plan');
+  else
+    alter table diet_plan enable row level security;
+    drop policy if exists casal on diet_plan;
+    create policy casal on diet_plan for all to authenticated using (true) with check (true);
+  end if;
+end $$;
 do $$ begin
   alter publication supabase_realtime add table diet_plan;
 exception when duplicate_object then null;

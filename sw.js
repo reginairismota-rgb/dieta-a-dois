@@ -1,5 +1,5 @@
-const CACHE = "dieta-a-dois-v10";
-const SHELL = ["./", "index.html", "config.js", "exercises.js", "exercises.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const CACHE = "dieta-a-dois-v11";
+const SHELL = ["./", "index.html", "config.js", "exercises.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})));
