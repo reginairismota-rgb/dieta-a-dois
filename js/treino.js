@@ -2,8 +2,8 @@
    Os arquivos de js/ compartilham o escopo global e são carregados em ordem pelo index.html. */
 "use strict";
 /* ---------- v4: navegação, treino (estilo Gym Day), histórico, estatísticas, backup ---------- */
-const GROUPS={hoje:[["hoje","Início"]],dieta:[["refeicoes","Refeições"],["receitas","Receitas"],["compras","Compras"],["peso","Corpo"]],treino:[["planos","Treinos"],["historico","Histórico"],["sttreinos","Estatísticas"]],fin:[["fgastos","Gastos"],["forc","Orçamento"],["fcontas","Contas"],["fmetas","Metas"]],mais:[["agenda","Agenda"],["nos","Nós"],["ajustes","Ajustes"],["backup","Dados"]]};
-const grpOf=t=>Object.keys(GROUPS).find(g=>GROUPS[g].some(x=>x[0]===t))||"hoje";
+const GROUPS={hoje:[["hoje","Início"]],dieta:[["refeicoes","Refeições"],["dieta","Plano"],["receitas","Receitas"],["compras","Compras"],["peso","Corpo"]],treino:[["planos","Treinos"],["historico","Histórico"],["sttreinos","Estatísticas"]],fin:[["fgastos","Gastos"],["forc","Orçamento"],["fcontas","Contas"],["fmetas","Metas"]],mais:[["agenda","Agenda"],["nos","Nós"],["ajustes","Ajustes"]]};
+const grpOf=t=>t==="backup"?"mais":Object.keys(GROUPS).find(g=>GROUPS[g].some(x=>x[0]===t))||"hoje";
 const MCOL={"Pernas":"#F97316","Glúteos":"#EC4899","Panturrilha":"#EAB308","Peito":"#EF4444","Costas":"#3B82F6","Ombros":"#8B5CF6","Bíceps":"#14B8A6","Tríceps":"#22C55E","Abdômen":"#06B6D4","Cardio":"#94A3B8","Outros":"#64748B"};
 const grpOfKey=(key)=>{const e=key&&exByKey(key);return e?e.g:"Outros";};
 const fmtDur=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+"h "+pad(m%60)+"min":m+" min";};

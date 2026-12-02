@@ -4,19 +4,32 @@
 /* ---------- render ---------- */
 /* cada aba lembra até onde foi rolada; ao voltar a ela, abre no mesmo lugar */
 const tabScroll={};
-function goTab(t){tabScroll[S.tab]=window.scrollY;S.exv=null;S.tab=t;if(t==="compras")S.dot=false;store();renderAll();window.scrollTo({top:tabScroll[t]||0});}
+function goTab(t){closeSheet(true);if(t!=="ajustes")S.aj=null;tabScroll[S.tab]=window.scrollY;S.exv=null;S.tab=t;if(t==="compras")S.dot=false;store();renderAll();window.scrollTo({top:tabScroll[t]||0});}
 let pend=false;function sched(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;renderAll();});}
 function renderAll(){
   if($("#app").hidden)return;
   if(S.me)S.sel=S.me;
   document.body.className=S.sel==="a"?"pa":"pb";
-  renderWho();renderNet();renderHoje();renderHojeTreino();renderNos();renderAgenda();fillPick();renderTreino();renderHistorico();renderStTreinos();renderBackup();renderPeso();renderReceitas();renderCompras();renderAjustes();renderFin();renderDiet();
+  renderWho();renderNet();renderHoje();renderHojeTreino();renderNos();renderAgenda();fillPick();renderTreino();renderHistorico();renderStTreinos();renderBackup();renderPeso();renderReceitas();renderCompras();renderAjustes();renderFin();renderDiet();renderHojePeso();renderFab();renderAjSec();
   const grp=grpOf(S.tab);S.subs[grp]=S.tab;
   const subs=GROUPS[grp];$("#subnav").hidden=subs.length<2||!!S.exv;
-  if(subs.length>1)$("#subnav").innerHTML=subs.map(([k,n])=>`<button type="button" data-act="tab" data-tab="${k}" aria-pressed="${S.tab===k}"${S.tab===k?' aria-current="page"':""}>${n}</button>`).join("");
+  const cur=S.tab==="backup"?"ajustes":S.tab;
+  if(subs.length>1)$("#subnav").innerHTML=subs.map(([k,n])=>`<button type="button" data-act="tab" data-tab="${k}" aria-pressed="${cur===k}"${cur===k?' aria-current="page"':""}>${n}</button>`).join("");
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.id==="tab-"+S.tab));
   document.querySelectorAll("nav.tabs button").forEach(b=>{if(b.dataset.g===grp)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
   $("nav.tabs [data-g=dieta]").classList.toggle("nw",S.dot);
+}
+/* atalho para a pesagem no Início: aparece quando faz uma semana (ou nunca) */
+function renderHojePeso(){
+  const el=$("#hoje-peso");if(!el)return;const w=pw(S.sel),last=w[w.length-1];
+  const days=last?dayNum(todayStr())-dayNum(last.date):null,show=days==null||days>=7;el.hidden=!show;if(!show)return;
+  const sig=String(days);if(el.dataset.sig===sig)return;el.dataset.sig=sig;
+  el.innerHTML=`<div class="row spread"><div><h2>Hora de se pesar</h2><p class="muted small">${days==null?"Você ainda não registrou nenhum peso.":"Faz "+days+" dias desde a última pesagem."}</p></div><button class="btn sm" type="button" data-act="sheet" data-id="sh-peso">Registrar</button></div>`;
+}
+function renderAjSec(){
+  const t=$("#tab-ajustes");if(!t)return;const k=S.tab==="ajustes"?S.aj:null;
+  t.querySelectorAll("[data-aj]").forEach(c=>c.classList.toggle("aj-off",c.dataset.aj!==k));
+  $("#aj-menu").hidden=!!k;$("#aj-back").hidden=!k;
 }
 function renderWho(){
   $("#who").innerHTML=`<span class="me-tag" title="Este celular está no espaço de ${esc(S.people[S.sel].name)}"><i class="dot-${S.sel}" aria-hidden="true"></i>${esc(S.people[S.sel].name)}</span>`;
@@ -214,9 +227,11 @@ const ACT={
     /* tocar de novo no grupo em que já está volta ao topo; trocar de grupo volta para onde parou */
     if(grpOf(S.tab)===g&&!S.exv){window.scrollTo({top:0,behavior:"smooth"});return;}
     goTab(g==="hoje"?"hoje":(S.subs[g]||GROUPS[g][0][0]));},
-  tab(b){if(b.dataset.tab===S.tab&&!S.exv){window.scrollTo({top:0,behavior:"smooth"});return;}goTab(b.dataset.tab);},
+  tab(b){if(b.dataset.tab==="ajustes"&&S.tab==="ajustes"&&S.aj){ACT.ajback();return;}if(b.dataset.tab===S.tab&&!S.exv){window.scrollTo({top:0,behavior:"smooth"});return;}goTab(b.dataset.tab);},
   goimport(){S.tab="receitas";store();renderAll();const d=$("#rc-box");if(d)d.open=true;setTimeout(()=>{const e=$("#rc-import");if(e)e.scrollIntoView({behavior:"smooth"});},50);},
-  ajgo(b){const e=document.getElementById(b.dataset.to);if(e)e.scrollIntoView({behavior:"smooth",block:"start"});},
+  /* Ajustes: lista de seções; cada uma abre só os seus cartões */
+  ajgo(b){const k=b.dataset.to;if(k==="dados"){S.aj=null;goTab("backup");return;}tabScroll.ajustes=window.scrollY;S.aj=k;store();renderAjSec();window.scrollTo({top:0});},
+  ajback(){if(S.tab==="backup"){goTab("ajustes");return;}S.aj=null;store();renderAjSec();window.scrollTo({top:tabScroll.ajustes||0});},
   filter(b){S.filter=b.dataset.f;renderCompras();},
   both(){S.both=!S.both;store();renderReceitas();},
   rtype(b){S.rtype=b.dataset.t;renderReceitas();},
@@ -225,8 +240,8 @@ const ACT={
     await delUndo("weights",{person:S.sel,date:d},["weights"],"Peso de "+fmtDM(d)+" apagado.");},
   async dellog(b){const x=S.logAll.find(y=>String(y.id)===b.dataset.id),msg=(x?x.name:"Refeição")+" removida.";
     if(delPending(b.dataset.id,msg))return;await delUndo("meal_log",{id:b.dataset.id},["log"],msg);},
-  regslot(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;S.tab="refeicoes";renderAll();$("#lf-slot").value=sl.id;$("#lf-carb").value="";$("#lf-fat").value="";$("#lf-time").value=nowHM();$("#lf-name").value=sl.name;$("#lf-kcal").value="";$("#lf-prot").value="";
-    {const it=dietOf(S.sel,sl.name);if(it.length){const t=dietSum(it);$("#lf-name").value=dietTxt(it);$("#lf-kcal").value=Math.round(t.kcal);$("#lf-prot").value=r1(t.prot);$("#lf-carb").value=r1(t.carb);$("#lf-fat").value=r1(t.fat);toast("Preenchi com o plano. Mude o que comeu diferente e registre.");}}$("#lf").scrollIntoView({behavior:"smooth",block:"center"});$("#lf-kcal").focus({preventScroll:true});},
+  regslot(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;fillSlotSelect();$("#lf-slot").value=sl.id;$("#lf-carb").value="";$("#lf-fat").value="";$("#lf-time").value=nowHM();$("#lf-name").value=sl.name;$("#lf-kcal").value="";$("#lf-prot").value="";
+    {const it=dietOf(S.sel,sl.name);if(it.length){const t=dietSum(it);$("#lf-name").value=dietTxt(it);$("#lf-kcal").value=Math.round(t.kcal);$("#lf-prot").value=r1(t.prot);$("#lf-carb").value=r1(t.carb);$("#lf-fat").value=r1(t.fat);toast("Preenchi com o plano. Mude o que comeu diferente e registre.");}}$("#lf-name").value=$("#lf-name").value||sl.name;openSheet("sh-meal");setTimeout(()=>$("#lf-kcal").focus({preventScroll:true}),80);},
   async applykcal(b){if(await mut(S.sb.from("people").update({kcal:+b.dataset.k}).eq("id",S.sel),["people"],"Meta ajustada para "+b.dataset.k+" kcal."));},
   async delavoid(b){const a=S.people[S.sel].avoid.slice();a.splice(+b.dataset.i,1);await mut(S.sb.from("people").update({avoid:a}).eq("id",S.sel),["people"]);},
   async ate(b){const r=allRecipes().find(x=>x.id===b.dataset.id);if(!r)return;await omut({table:"meal_log",op:"insert",loader:"log",row:{person:S.sel,date:todayStr(),slot_id:null,name:r.name,kcal:r.kcal,protein:r.prot,carbs:r.carb||0,fat:r.fat||0,eaten_at:nowHM()}},"Registrado para "+S.people[S.sel].name+".");},

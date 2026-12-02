@@ -21,7 +21,7 @@ test("abre e mostra todas as abas sem erro", async () => {
   try {
     const { page } = app;
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(9, 9, 11)", "o CSS carregou");
-    const tabs = ["hoje", "refeicoes", "receitas", "compras", "peso", "planos", "historico", "sttreinos", "fgastos", "forc", "fcontas", "fmetas", "agenda", "nos", "ajustes", "backup"];
+    const tabs = ["hoje", "refeicoes", "receitas", "compras", "peso", "planos", "historico", "sttreinos", "fgastos", "forc", "fcontas", "fmetas", "agenda", "nos", "ajustes", "backup", "dieta"];
     for (const t of tabs) {
       const ok = await page.evaluate((x) => { S.tab = x; S.exv = null; renderAll(); const e = document.getElementById("tab-" + x); return e.classList.contains("on") && e.offsetHeight > 50; }, t);
       assert.ok(ok, "a aba " + t + " abriu");
@@ -38,8 +38,10 @@ test("sem internet: abre com a cópia local e guarda os registros na fila", asyn
     const { page } = app;
     assert.ok(await page.isVisible("#app"), "o app abriu");
     assert.match(await page.textContent("#banner"), /Sem internet: mostrando os dados salvos/);
+    await page.click('#hoje-peso [data-act=sheet]'); // atalho "Hora de se pesar" abre a folha do peso
     await page.fill("#wf-kg", "63,8");
     await page.click("#wf button[type=submit]");
+    await page.waitForSelector("#sh-peso", { state: "hidden" });
     await page.evaluate(() => { S.tab = "compras"; S.filter = "todos"; renderAll(); });
     await page.check("[data-shop=leite]");
     await page.waitForFunction(() => OQ.length === 2);
@@ -106,6 +108,7 @@ test("apagar com Desfazer e segundo toque no que leva outras coisas junto", asyn
     await page.waitForFunction(() => S.log.length === 1);
     assert.equal(await page.evaluate(() => S.log[0].name), "Marmita", "voltou igual");
     await page.evaluate(() => { S.tab = "ajustes"; renderAll(); });
+    await page.click("[data-act=ajgo][data-to=dias]");
     await page.click("[data-act=deltype]");
     assert.equal(await page.textContent("[data-act=deltype]"), "Toque de novo para apagar");
     assert.equal(await page.evaluate(() => S.dayTypes.a.length), 1, "o primeiro toque não apaga");
@@ -168,7 +171,7 @@ test("alimentos e calculadora: envia o que estava no celular para o banco", asyn
     assert.ok(db.foods_custom.some((f) => f.name === "Cuscuz" && Number(f.kcal) === 112));
     assert.ok(await page.evaluate(() => foodSearch("cusc").some((f) => f[0] === "Cuscuz")));
     // a calculadora salva no banco
-    await page.evaluate(() => { S.tab = "ajustes"; renderAll(); calcInit(); });
+    await page.evaluate(() => { S.tab = "ajustes"; S.aj = "perfil"; renderAll(); calcInit(); });
     assert.equal(await page.inputValue("#cf-age"), "31");
     await page.fill("#cf-age", "32");
     await new Promise((r) => setTimeout(r, 1200));
@@ -269,14 +272,14 @@ test("notificação direta: ativar, testar e desativar neste celular", async () 
       toJSON: () => ({ endpoint: sub.endpoint, keys: { p256dh: "chave-p256dh", auth: "chave-auth" } }), unsubscribe: async () => { sub = null; return true; } }; return sub; };
   };
   // sem a chave em config.js: explica que falta configurar
-  let app = await openApp(server, { db: baseDb(), init, serviceWorkers: "allow", storage: { "dad-ui": '{"tab":"ajustes"}' } });
+  let app = await openApp(server, { db: baseDb(), init, serviceWorkers: "allow", storage: { "dad-ui": '{"tab":"ajustes","aj":"avisos"}' } });
   try {
     await app.page.waitForSelector("#push-box h3");
     assert.match(await app.page.textContent("#push-box"), /ainda não foi configurada/);
   } finally { await app.close(); }
   server.override["/config.js"] = cfg.replace('VAPID_PUBLIC_KEY: ""', 'VAPID_PUBLIC_KEY: "' + key + '"');
   const db = baseDb();
-  app = await openApp(server, { db, init, serviceWorkers: "allow", storage: { "dad-ui": '{"tab":"ajustes"}' } });
+  app = await openApp(server, { db, init, serviceWorkers: "allow", storage: { "dad-ui": '{"tab":"ajustes","aj":"avisos"}' } });
   try {
     const { page, mock } = app;
     await page.waitForSelector("[data-act=pushon]");
@@ -419,6 +422,56 @@ test("voltar do celular na tela de Trocar exercício volta para o treino", async
     assert.equal(await page.evaluate(() => S.tr.pick || !!S.tr.swap), false, "saiu da troca");
     assert.ok(await page.isVisible("#app"), "o app continua aberto");
     assert.equal(await page.evaluate(() => S.tr.plan), "p1", "continua no treino");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("botão + abre a folha da aba, salva, fecha e o voltar do celular fecha a folha", async () => {
+  const db = { ...baseDb(), fin_categories: [{ id: 1, name: "Mercado", position: 1 }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"compras"}' } });
+  try {
+    const { page, mock } = app;
+    assert.equal(await page.textContent("#fab-t"), "Adicionar item");
+    await page.click("#fab");
+    assert.ok(await page.isVisible("#sh-shop"), "a folha de compras abriu");
+    assert.ok(await page.isHidden("#fab"), "o botão some com a folha aberta");
+    await page.fill("#sf-name", "Café");
+    await page.click("#sf button[type=submit]");
+    await page.waitForSelector("#sh-shop", { state: "hidden" });
+    assert.ok(mock.state.writes.some((w) => w.table === "shopping" && w.rows && w.rows[0].name === "Café"));
+    // registrar refeição pelo + e fechar com o voltar
+    await page.click("[data-act=tab][data-tab=refeicoes]");
+    assert.equal(await page.textContent("#fab-t"), "Registrar");
+    await page.click("#fab");
+    assert.ok(await page.isVisible("#lf-name"));
+    await page.goBack();
+    await page.waitForSelector("#sh-meal", { state: "hidden" });
+    assert.equal(await page.evaluate(() => S.tab), "refeicoes", "o voltar fechou só a folha");
+    // "Outra coisa" de uma refeição abre a folha já com a refeição escolhida
+    await page.click('[data-act=regslot][data-id="20"]');
+    assert.ok(await page.isVisible("#sh-meal"));
+    assert.equal(await page.inputValue("#lf-slot"), "20");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("ajustes em seções: abre uma, volta para a lista e Dados volta aos Ajustes", async () => {
+  const app = await openApp(server, { db: baseDb(), storage: { "dad-ui": '{"tab":"ajustes"}' } });
+  try {
+    const { page } = app;
+    assert.ok(await page.isVisible("#aj-menu"));
+    assert.ok(await page.isHidden("#aj-perfil"), "as seções começam fechadas");
+    await page.click("[data-act=ajgo][data-to=perfil]");
+    assert.ok(await page.isVisible("#pf-name"));
+    assert.ok(await page.isHidden("#aj-menu"));
+    await page.goBack();
+    await page.waitForSelector("#aj-menu");
+    assert.equal(await page.evaluate(() => S.tab), "ajustes");
+    await page.click("[data-act=ajgo][data-to=dados]");
+    assert.equal(await page.evaluate(() => S.tab), "backup");
+    assert.equal(await page.getAttribute('#subnav [data-tab=ajustes]', "aria-pressed"), "true", "Dados fica sob Ajustes");
+    await page.click("#tab-backup [data-act=ajback]");
+    assert.equal(await page.evaluate(() => S.tab), "ajustes");
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });

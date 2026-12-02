@@ -82,15 +82,15 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=29;
+const APP_VERSION=30;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
   people:{a:{name:"Ela",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""},b:{name:"Ele",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""}},
   weights:[],meals:{a:[],b:[]},log:[],logAll:[],shop:{},dayTypes:{a:[],b:[]},mealTimes:{},week:{a:{},b:{}},over:{a:{},b:{}},plans:{a:[],b:[]},wsched:{a:[],b:[]},sets:[],sessions:[],custom:[],diet:{a:[],b:[]},dietOk:true,dietSig:"",dmSig:"",subs:{dieta:"refeicoes",treino:"planos",fin:"fgastos",mais:"agenda"},fin:{ok:true,month:todayStr().slice(0,7),income:[],cats:[],exp:[],setl:[],bills:[],pays:[],goals:[],moves:[]},hist:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,open:null},st:{per:"semana",off:0,metric:"volume"},exv:null,histFrom:dayStr(dayNum(todayStr())-120),cal:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,sel:todayStr()},tr:{plan:null,mode:"view",edit:false,pick:false,built:false,q:"",g:"Todos"},draft:{},sigs:{},mtType:null,sub:"peso",rest:null,confirmDel:null,delIds:[],dirtyMeals:false,mealSig:"",slotSig:"",installEvt:null};
-try{const v=JSON.parse(localStorage.getItem("dad-ui")||"null");if(v){if(["hoje","refeicoes","receitas","compras","planos","historico","sttreinos","peso","nos","agenda","ajustes","backup","fgastos","forc","fcontas","fmetas"].includes(v.tab))S.tab=v.tab;if(v.both===true)S.both=true;}
+try{const v=JSON.parse(localStorage.getItem("dad-ui")||"null");if(v){if(["hoje","refeicoes","receitas","compras","planos","historico","sttreinos","peso","nos","agenda","ajustes","backup","dieta","fgastos","forc","fcontas","fmetas"].includes(v.tab))S.tab=v.tab;if(v.both===true)S.both=true;if(S.tab==="ajustes"&&typeof v.aj==="string")S.aj=v.aj;}
   const me=localStorage.getItem("dad-me");if(me==="a"||me==="b"){S.me=me;S.sel=me;}}catch(e){}
-const store=()=>{try{localStorage.setItem("dad-ui",JSON.stringify({tab:S.tab,both:S.both}));if(S.me)localStorage.setItem("dad-me",S.me);if(S.couple)localStorage.setItem("dad-couple",S.couple.id);}catch(e){}};
+const store=()=>{try{localStorage.setItem("dad-ui",JSON.stringify({tab:S.tab,both:S.both,aj:S.aj||null}));if(S.me)localStorage.setItem("dad-me",S.me);if(S.couple)localStorage.setItem("dad-couple",S.couple.id);}catch(e){}};
 /* com vários casais, as chaves únicas incluem o casal */
 const oc=c=>S.multi?"couple_id,"+c:c;
 

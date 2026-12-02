@@ -89,15 +89,7 @@
     <div class="card" id="hoje-treino" hidden></div>
     <div class="card" id="hoje-next"></div>
     <div class="card" id="hoje-fin" hidden></div>
-    <div class="card">
-      <h2>Registrar peso</h2>
-      <form class="f" id="wf">
-        <label>Data<input type="date" id="wf-date" required></label>
-        <label>Peso (kg)<input type="text" id="wf-kg" inputmode="decimal" placeholder="Ex.: 102,4" required></label>
-        <button class="btn" type="submit">Salvar</button>
-      </form>
-      <p class="muted small">Pese-se sempre no mesmo dia da semana, de manhã, antes de comer.</p>
-    </div>
+    <div class="card" id="hoje-peso" hidden></div>
   </section>
 
   <!-- REFEIÇÕES -->
@@ -106,52 +98,12 @@
       <div class="row spread"><h2>Refeições de hoje</h2></div>
       <ul class="slots" id="slots"></ul>
       <div id="extra"></div>
-    </div>
-    <div class="card">
-      <h2>Registrar o que comi</h2>
       <div id="recent"></div>
-      <div><button type="button" class="btn ghost sm" data-act="plate">Montar prato (calcula calorias e macros)</button></div>
-      <div id="plate" class="card plate" hidden>
-        <label class="field-sm">Buscar alimento<input type="text" id="pl-q" placeholder="Ex.: arroz, frango, banana" autocomplete="off"></label>
-        <div class="tags" id="pl-res"></div>
-        <div id="pl-rows"></div>
-        <b class="tnum" id="pl-tot"></b>
-        <details><summary>Alimento que não está na lista</summary>
-          <div class="row tight"><label class="grow small muted">Nome<input type="text" id="plc-n" autocomplete="off"></label><label class="grow small muted">kcal em 100 g/ml<input type="number" inputmode="decimal" id="plc-k"></label><label class="grow small muted">Proteína<input type="number" inputmode="decimal" id="plc-p"></label><label class="grow small muted">Carboidrato<input type="number" inputmode="decimal" id="plc-c"></label><label class="grow small muted">Gordura<input type="number" inputmode="decimal" id="plc-f"></label></div>
-          <label class="sw mt8"><input type="checkbox" id="plc-l"><span>É líquido (medir em ml)</span></label>
-          <div class="mt8"><button type="button" class="btn ghost sm" data-act="plcustom">Adicionar ao prato</button></div>
-        </details>
-        <div class="row"><button class="btn" type="button" data-act="plateuse">Usar no registro</button><button class="btn ghost" type="button" data-act="plateclear">Limpar</button></div>
-        <p class="muted small">Valores aproximados por 100 g (ou 100 ml nos líquidos), de tabelas brasileiras de composição de alimentos. Pese o alimento já preparado (cozido).</p>
-      </div>
-      <form class="f" id="lf">
-        <label class="full">Refeição
-          <select id="lf-slot"><option value="">Fora do plano</option></select>
-        </label>
-        <label class="full">Receita pronta
-          <select id="lf-pick"><option value="">Escolher uma receita…</option></select>
-        </label>
-        <label class="full">O que comi
-          <input type="text" id="lf-name" placeholder="Ex.: marmita de frango" autocomplete="off" required>
-        </label>
-        <label>Horário que comi
-          <input type="time" id="lf-time" required>
-        </label>
-        <label>Calorias (kcal)
-          <input type="number" id="lf-kcal" inputmode="numeric" min="0" max="3000" required>
-        </label>
-        <label>Proteína (g)
-          <input type="number" id="lf-prot" inputmode="decimal" min="0" max="300" step="any">
-        </label>
-        <label>Carboidrato (g)
-          <input type="number" id="lf-carb" inputmode="decimal" min="0" max="500" step="any">
-        </label>
-        <label>Gordura (g)
-          <input type="number" id="lf-fat" inputmode="decimal" min="0" max="300" step="any">
-        </label>
-        <button class="btn" type="submit">Registrar</button>
-      </form>
     </div>
+  </section>
+
+  <!-- PLANO (DIETA PADRÃO) -->
+  <section class="tab" id="tab-dieta" aria-label="Plano">
     <div class="card" id="diet-card">
       <h2>Minha dieta padrão</h2>
       <p class="muted small">O que você planeja comer em cada refeição. Aparece em Refeições de hoje com o botão “Comi o plano”. Se comer algo diferente, use “Outra coisa” e ajuste à mão.</p>
@@ -200,6 +152,7 @@
 
   <!-- BACKUP -->
   <section class="tab" id="tab-backup" aria-label="Backup">
+    <button type="button" class="backbar" data-act="ajback">‹ Ajustes</button>
     <div class="card"><h2>Fazer backup</h2>
       <p class="muted small">Guarda os seus dados em um arquivo no celular: perfil, peso, refeições registradas, treinos, séries, sessões e gastos (os do casal e os só seus). Só os do espaço de <b id="bk-name"></b>.</p>
       <div><button class="btn" type="button" data-act="bkexport">Baixar backup (.json)</button></div>
@@ -292,40 +245,12 @@
       <p class="muted small">Soma a dieta padrão dos próximos dias e mostra o que comprar. As quantidades são as da dieta (alimento já preparado), então confira antes de ir ao mercado.</p>
       <div id="fd-body"></div>
     </div>
-    <div class="card">
-      <h2>Adicionar item</h2>
-      <form class="f" id="sf">
-        <label class="full">Item<input type="text" id="sf-name" placeholder="Ex.: leite" autocomplete="off" required></label>
-        <label>Quantidade<input type="text" id="sf-qty" placeholder="Ex.: 2 L" autocomplete="off"></label>
-        <label>Seção<select id="sf-cat"></select></label>
-        <button class="btn" type="submit">Adicionar</button>
-      </form>
-    </div>
   </section>
 
   <!-- FINANÇAS: GASTOS -->
   <section class="tab" id="tab-fgastos" aria-label="Gastos">
     <div class="card fin-need" hidden></div>
     <div class="hero" id="fg-top"></div>
-    <div class="card">
-      <h2>Lançar gasto</h2>
-      <form class="f" id="ff">
-        <label>Valor (R$)<input type="text" id="ff-amt" inputmode="decimal" placeholder="Ex.: 87,90" autocomplete="off" required></label>
-        <label>Data<input type="date" id="ff-date" required></label>
-        <label class="full">Descrição<input type="text" id="ff-desc" placeholder="Ex.: mercado da semana" autocomplete="off" required></label>
-        <label>Categoria<select id="ff-cat"></select></label>
-        <div class="row newcat" id="ff-nc" hidden><input type="text" id="ff-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria"><button class="btn sm" type="button" data-act="fnewcat" data-f="ff">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="ff" aria-label="Cancelar nova categoria">×</button></div>
-        <label>De quem é<select id="ff-scope"><option value="casal">Do casal</option><option value="me">Só meu</option></select></label>
-        <label id="ff-paid-l">Quem pagou<select id="ff-paid"></select></label>
-        <details id="ff-split" class="full"><summary>Divisão deste gasto</summary>
-          <div class="row tight">
-            <label class="grow small muted stack-xs">Como dividir<select id="ff-share"></select></label>
-            <label class="grow small muted stack-xs" id="ff-pct-l" hidden><span id="ff-pct-t">Parte dela (%)</span><input type="number" id="ff-pct" inputmode="numeric" min="0" max="100" value="50"></label>
-          </div>
-        </details>
-        <button class="btn" type="submit">Lançar</button>
-      </form>
-    </div>
     <div class="card" id="fg-acerto"></div>
     <div class="card" id="fg-list"></div>
   </section>
@@ -355,39 +280,19 @@
   <section class="tab" id="tab-fcontas" aria-label="Contas">
     <div class="card fin-need" hidden></div>
     <div class="card" id="fc-list"></div>
-    <div class="card"><h2>Nova conta fixa</h2>
-      <p class="muted small">Aluguel, luz, internet, fatura do cartão… Os avisos chegam pelo ntfy alguns dias antes e no dia do vencimento.</p>
-      <form class="f" id="fbf">
-        <label class="full">Nome<input type="text" id="fbf-name" placeholder="Ex.: aluguel" autocomplete="off" required></label>
-        <label>Valor (R$)<input type="text" id="fbf-amt" inputmode="decimal" placeholder="Ex.: 1.500,00" autocomplete="off" required></label>
-        <label>Vence no dia<input type="number" id="fbf-day" inputmode="numeric" min="1" max="31" required></label>
-        <label>Categoria<select id="fbf-cat"></select></label>
-        <div class="row newcat" id="fbf-nc" hidden><input type="text" id="fbf-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria"><button class="btn sm" type="button" data-act="fnewcat" data-f="fbf">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="fbf" aria-label="Cancelar nova categoria">×</button></div>
-        <label>De quem é<select id="fbf-scope"><option value="casal">Do casal</option><option value="me">Só minha</option></select></label>
-        <label>Avisar antes<select id="fbf-rem"><option value="1">1 dia</option><option value="3" selected>3 dias</option><option value="5">5 dias</option><option value="7">7 dias</option><option value="0">Só no dia</option></select></label>
-        <button class="btn" type="submit">Salvar conta</button>
-      </form>
-    </div>
   </section>
 
   <!-- FINANÇAS: METAS -->
   <section class="tab" id="tab-fmetas" aria-label="Metas">
     <div class="card fin-need" hidden></div>
     <div id="fm-list" class="stack"></div>
-    <div class="card"><h2>Nova meta</h2>
-      <form class="f" id="fgf">
-        <label class="full">Nome<input type="text" id="fgf-name" placeholder="Ex.: viagem, reserva de emergência" autocomplete="off" required></label>
-        <label>Valor alvo (R$)<input type="text" id="fgf-amt" inputmode="decimal" placeholder="Ex.: 5.000,00" autocomplete="off" required></label>
-        <label>Prazo (opcional)<input type="date" id="fgf-date"></label>
-        <button class="btn" type="submit">Criar meta</button>
-      </form>
-    </div>
   </section>
 
   <!-- AJUSTES -->
   <section class="tab" id="tab-ajustes" aria-label="Ajustes">
-    <nav class="card" id="aj-index" aria-label="Seções dos ajustes"><span class="label">Ir para</span><div class="pills"><button type="button" class="pill" data-act="ajgo" data-to="aj-perfil">Perfil e meta</button><button type="button" class="pill" data-act="ajgo" data-to="aj-refeicoes">Refeições</button><button type="button" class="pill" data-act="ajgo" data-to="aj-dias">Tipos de dia</button><button type="button" class="pill" data-act="ajgo" data-to="aj-treino">Treino</button><button type="button" class="pill" data-act="ajgo" data-to="aj-avisos">Avisos</button><button type="button" class="pill" data-act="ajgo" data-to="couple-card">Casal</button><button type="button" class="pill" data-act="ajgo" data-to="aj-celular">Este celular</button></div></nav>
-    <div class="card" id="aj-perfil">
+    <div class="card menu" id="aj-menu"><h2>Ajustes</h2><ul class="clean menu-list"><li><button type="button" class="menu-item" data-act="ajgo" data-to="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="t"><b>Perfil e metas</b><small>Nome, peso, calorias e macros</small></span><span class="chev" aria-hidden="true">›</span></button></li><li><button type="button" class="menu-item" data-act="ajgo" data-to="refeicoes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span class="t"><b>Refeições</b><small>Horários e lembretes</small></span><span class="chev" aria-hidden="true">›</span></button></li><li><button type="button" class="menu-item" data-act="ajgo" data-to="dias"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span class="t"><b>Tipos de dia</b><small>Faculdade, em casa… e a semana padrão</small></span><span class="chev" aria-hidden="true">›</span></button></li><li><button type="button" class="menu-item" data-act="ajgo" data-to="treino"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/></svg><span class="t"><b>Treino</b><small>Lembretes de treino</small></span><span class="chev" aria-hidden="true">›</span></button></li><li><button type="button" class="menu-item" data-act="ajgo" data-to="avisos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg><span class="t"><b>Avisos no celular</b><small>Notificação direta e ntfy</small></span><span class="chev" aria-hidden="true">›</span></button></li><li><button type="button" class="menu-item" data-act="ajgo" data-to="casal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><circle cx="16" cy="10" r="3"/><path d="M3 19c1-3 3.5-5 6-5s5 2 6 5M14 14.5c2.5-.5 5 1 6 4"/></svg><span class="t"><b>Nosso casal</b><small>Nome e código de convite</small></span><span class="chev" aria-hidden="true">›</span></button></li><li><button type="button" class="menu-item" data-act="ajgo" data-to="celular"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><span class="t"><b>Este celular</b><small>Instalar, sair da conta e versão</small></span><span class="chev" aria-hidden="true">›</span></button></li><li><button type="button" class="menu-item" data-act="ajgo" data-to="dados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t"><b>Dados e backup</b><small>Backup, importar e exportar</small></span><span class="chev" aria-hidden="true">›</span></button></li></ul></div>
+    <button type="button" class="backbar" id="aj-back" data-act="ajback" hidden>‹ Ajustes</button>
+    <div class="card" data-aj="perfil" id="aj-perfil">
       <h2>Perfil e metas</h2>
       <form class="f" id="pf">
         <label class="full">Nome<input type="text" id="pf-name" required></label>
@@ -400,7 +305,7 @@
         <button class="btn" type="submit">Salvar perfil</button>
       </form>
     </div>
-    <div class="card">
+    <div class="card" data-aj="perfil">
       <h2>Calcular minha meta diária</h2>
       <p class="muted small">Estimativa pela fórmula de Mifflin-St Jeor, com o seu peso atual e a altura do perfil.</p>
       <form class="f" id="cf" onsubmit="return false">
@@ -411,7 +316,7 @@
       </form>
       <div id="cf-out" class="stack-sm"></div>
     </div>
-    <div class="card" id="aj-refeicoes">
+    <div class="card" data-aj="refeicoes" id="aj-refeicoes">
       <h2>Horários das refeições</h2>
       <p class="muted small">O horário padrão é a hora do lembrete. Se você já registrou a refeição naquele dia, o lembrete não toca.</p>
       <form id="mf" class="stack-sm">
@@ -419,30 +324,30 @@
         <div class="row"><button class="btn ghost" type="button" data-act="addmeal">Adicionar refeição</button><button class="btn" type="submit">Salvar horários</button></div>
       </form>
     </div>
-    <div class="card" id="aj-dias">
+    <div class="card" data-aj="dias" id="aj-dias">
       <h2>Tipos de dia</h2>
       <p class="muted small">Crie tipos como “Faculdade” ou “Em casa”. Cada tipo pode ter horários de refeição próprios (mais abaixo).</p>
       <div id="dt-list"></div>
       <form class="f" id="dtf"><label>Novo tipo<input type="text" id="dtf-name" placeholder="Ex.: Fim de semana" autocomplete="off" required></label><button class="btn ghost" type="submit">Adicionar</button></form>
     </div>
-    <div class="card">
+    <div class="card" data-aj="dias">
       <h2>Semana padrão</h2>
       <p class="muted small">Escolha o tipo de cada dia da semana. Para mudar só uma data, abra a aba Agenda e toque no dia.</p>
       <div class="wkgrid" id="wk-grid"></div>
     </div>
-    <div class="card">
+    <div class="card" data-aj="dias">
       <h2>Horários por tipo de dia</h2>
       <p class="muted small">Se um horário ficar vazio, vale o horário padrão da refeição. É esse horário que dispara o lembrete.</p>
       <div class="seg" id="mt-types" role="group" aria-label="Tipo de dia"></div>
       <div id="mt-rows" class="stack-sm"></div>
     </div>
-    <div class="card" id="aj-treino">
+    <div class="card" data-aj="treino" id="aj-treino">
       <h2>Lembretes de treino</h2>
       <p class="muted small">Escolha o dia da semana, a hora e (se quiser) qual treino. O aviso não toca se você já registrou séries naquele dia.</p>
       <div id="ws-rows"></div>
       <div><button class="btn ghost" type="button" data-act="addws">Adicionar lembrete</button></div>
     </div>
-    <div class="card" id="aj-avisos">
+    <div class="card" data-aj="avisos" id="aj-avisos">
       <h2>Avisos no celular</h2>
       <p class="muted small">Lembretes de refeição e de treino, compras e contas a pagar. Escolha como receber neste celular: pela notificação direta, pelo app ntfy ou pelos dois.</p>
       <div id="push-box" class="stack-sm"></div>
@@ -455,11 +360,11 @@
         <button class="btn sm" type="button" data-act="testnotif">Enviar teste</button>
       </div>
     </div>
-    <div class="card" id="couple-card">
+    <div class="card" data-aj="casal" id="couple-card">
       <h2>Nosso casal</h2>
       <div id="couple-body"></div>
     </div>
-    <div class="card" id="aj-celular">
+    <div class="card" data-aj="celular" id="aj-celular">
       <h2>Este celular</h2>
       <p class="muted small">Este celular está no espaço de <b id="meName"></b>.</p>
       <div class="row">
@@ -483,6 +388,139 @@
 </nav>
 <div id="rest" hidden><div class="rt"><div><span class="label">Descanso</span><div class="rtime tnum" id="rest-t">0:00</div></div><div class="row"><button class="btn ghost sm" type="button" data-act="restadd">+15 s</button><button class="btn sm" type="button" data-act="restskip">Pular</button></div></div><div class="bar"><span id="rest-b" style="width:0%"></span></div></div>
 </div>
+<button type="button" class="fab" id="fab" data-act="fab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="fab-t"></span></button>
+<div class="sheet" id="sh-peso" hidden><div class="sheet-bg" data-act="sheetclose"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sh-peso-t">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 id="sh-peso-t">Registrar peso</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
+    <div class="sheet-body">
+      <form class="f" id="wf">
+        <label>Data<input type="date" id="wf-date" required></label>
+        <label>Peso (kg)<input type="text" id="wf-kg" inputmode="decimal" placeholder="Ex.: 102,4" required></label>
+        <button class="btn" type="submit">Salvar</button>
+      </form>
+      <p class="muted small">Pese-se sempre no mesmo dia da semana, de manhã, antes de comer.</p>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="sh-meal" hidden><div class="sheet-bg" data-act="sheetclose"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sh-meal-t">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 id="sh-meal-t">Registrar o que comi</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
+    <div class="sheet-body">
+      <div><button type="button" class="btn ghost sm" data-act="plate">Montar prato: calcula calorias e macros</button></div>
+      <div id="plate" class="card plate" hidden>
+        <label class="field-sm">Buscar alimento<input type="text" id="pl-q" placeholder="Ex.: arroz, frango, banana" autocomplete="off"></label>
+        <div class="tags" id="pl-res"></div>
+        <div id="pl-rows"></div>
+        <b class="tnum" id="pl-tot"></b>
+        <details><summary>Alimento que não está na lista</summary>
+          <div class="row tight"><label class="grow small muted">Nome<input type="text" id="plc-n" autocomplete="off"></label><label class="grow small muted">kcal em 100 g/ml<input type="number" inputmode="decimal" id="plc-k"></label><label class="grow small muted">Proteína<input type="number" inputmode="decimal" id="plc-p"></label><label class="grow small muted">Carboidrato<input type="number" inputmode="decimal" id="plc-c"></label><label class="grow small muted">Gordura<input type="number" inputmode="decimal" id="plc-f"></label></div>
+          <label class="sw mt8"><input type="checkbox" id="plc-l"><span>É líquido (medir em ml)</span></label>
+          <div class="mt8"><button type="button" class="btn ghost sm" data-act="plcustom">Adicionar ao prato</button></div>
+        </details>
+        <div class="row"><button class="btn" type="button" data-act="plateuse">Usar no registro</button><button class="btn ghost" type="button" data-act="plateclear">Limpar</button></div>
+        <p class="muted small">Valores aproximados por 100 g (ou 100 ml nos líquidos), de tabelas brasileiras de composição de alimentos. Pese o alimento já preparado (cozido).</p>
+      </div>
+      <form class="f" id="lf">
+        <label class="full">Refeição
+          <select id="lf-slot"><option value="">Fora do plano</option></select>
+        </label>
+        <label class="full">Receita pronta
+          <select id="lf-pick"><option value="">Escolher uma receita…</option></select>
+        </label>
+        <label class="full">O que comi
+          <input type="text" id="lf-name" placeholder="Ex.: marmita de frango" autocomplete="off" required>
+        </label>
+        <label>Horário que comi
+          <input type="time" id="lf-time" required>
+        </label>
+        <label>Calorias (kcal)
+          <input type="number" id="lf-kcal" inputmode="numeric" min="0" max="3000" required>
+        </label>
+        <details class="full" id="lf-more"><summary>Proteína, carboidrato e gordura (opcional)</summary>
+          <div class="row tight">
+            <label>Proteína (g)<input type="number" id="lf-prot" inputmode="decimal" min="0" max="300" step="any"></label>
+            <label>Carboidrato (g)<input type="number" id="lf-carb" inputmode="decimal" min="0" max="500" step="any"></label>
+            <label>Gordura (g)<input type="number" id="lf-fat" inputmode="decimal" min="0" max="300" step="any"></label>
+          </div>
+        </details>
+        <button class="btn" type="submit">Registrar</button>
+      </form>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="sh-shop" hidden><div class="sheet-bg" data-act="sheetclose"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sh-shop-t">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 id="sh-shop-t">Adicionar item</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
+    <div class="sheet-body">
+      <form class="f" id="sf">
+        <label class="full">Item<input type="text" id="sf-name" placeholder="Ex.: leite" autocomplete="off" required></label>
+        <label>Quantidade<input type="text" id="sf-qty" placeholder="Ex.: 2 L" autocomplete="off"></label>
+        <label>Seção<select id="sf-cat"></select></label>
+        <button class="btn" type="submit">Adicionar</button>
+      </form>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="sh-gasto" hidden><div class="sheet-bg" data-act="sheetclose"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sh-gasto-t">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 id="sh-gasto-t">Lançar gasto</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
+    <div class="sheet-body">
+      <form class="f" id="ff">
+        <label>Valor (R$)<input type="text" id="ff-amt" inputmode="decimal" placeholder="Ex.: 87,90" autocomplete="off" required></label>
+        <label>Data<input type="date" id="ff-date" required></label>
+        <label class="full">Descrição<input type="text" id="ff-desc" placeholder="Ex.: mercado da semana" autocomplete="off" required></label>
+        <label>Categoria<select id="ff-cat"></select></label>
+        <div class="row newcat" id="ff-nc" hidden><input type="text" id="ff-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria"><button class="btn sm" type="button" data-act="fnewcat" data-f="ff">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="ff" aria-label="Cancelar nova categoria">×</button></div>
+        <label>De quem é<select id="ff-scope"><option value="casal">Do casal</option><option value="me">Só meu</option></select></label>
+        <label id="ff-paid-l">Quem pagou<select id="ff-paid"></select></label>
+        <details id="ff-split" class="full"><summary>Divisão deste gasto</summary>
+          <div class="row tight">
+            <label class="grow small muted stack-xs">Como dividir<select id="ff-share"></select></label>
+            <label class="grow small muted stack-xs" id="ff-pct-l" hidden><span id="ff-pct-t">Parte dela (%)</span><input type="number" id="ff-pct" inputmode="numeric" min="0" max="100" value="50"></label>
+          </div>
+        </details>
+        <button class="btn" type="submit">Lançar</button>
+      </form>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="sh-conta" hidden><div class="sheet-bg" data-act="sheetclose"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sh-conta-t">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 id="sh-conta-t">Nova conta fixa</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
+    <div class="sheet-body">
+      <p class="muted small">Aluguel, luz, internet, fatura do cartão… Os avisos chegam pelo ntfy alguns dias antes e no dia do vencimento.</p>
+      <form class="f" id="fbf">
+        <label class="full">Nome<input type="text" id="fbf-name" placeholder="Ex.: aluguel" autocomplete="off" required></label>
+        <label>Valor (R$)<input type="text" id="fbf-amt" inputmode="decimal" placeholder="Ex.: 1.500,00" autocomplete="off" required></label>
+        <label>Vence no dia<input type="number" id="fbf-day" inputmode="numeric" min="1" max="31" required></label>
+        <label>Categoria<select id="fbf-cat"></select></label>
+        <div class="row newcat" id="fbf-nc" hidden><input type="text" id="fbf-nc-in" placeholder="Nome da nova categoria" autocomplete="off" aria-label="Nome da nova categoria"><button class="btn sm" type="button" data-act="fnewcat" data-f="fbf">Criar</button><button class="x" type="button" data-act="fnewcatx" data-f="fbf" aria-label="Cancelar nova categoria">×</button></div>
+        <label>De quem é<select id="fbf-scope"><option value="casal">Do casal</option><option value="me">Só minha</option></select></label>
+        <label>Avisar antes<select id="fbf-rem"><option value="1">1 dia</option><option value="3" selected>3 dias</option><option value="5">5 dias</option><option value="7">7 dias</option><option value="0">Só no dia</option></select></label>
+        <button class="btn" type="submit">Salvar conta</button>
+      </form>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="sh-meta" hidden><div class="sheet-bg" data-act="sheetclose"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sh-meta-t">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 id="sh-meta-t">Nova meta</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
+    <div class="sheet-body">
+      <form class="f" id="fgf">
+        <label class="full">Nome<input type="text" id="fgf-name" placeholder="Ex.: viagem, reserva de emergência" autocomplete="off" required></label>
+        <label>Valor alvo (R$)<input type="text" id="fgf-amt" inputmode="decimal" placeholder="Ex.: 5.000,00" autocomplete="off" required></label>
+        <label>Prazo (opcional)<input type="date" id="fgf-date"></label>
+        <button class="btn" type="submit">Criar meta</button>
+      </form>
+    </div>
+  </div>
+</div>
 <div id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
@@ -490,6 +528,7 @@
 <script src="config.js"></script>
 <script src="js/nucleo.js"></script>
 <script src="js/telas.js"></script>
+<script src="js/folha.js"></script>
 <script src="js/agenda.js"></script>
 <script src="js/treino.js"></script>
 <script src="js/voltar.js"></script>

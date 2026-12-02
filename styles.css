@@ -322,3 +322,45 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   .subtabs button,.pill,.seg button,.chip{transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),border-color var(--dur) var(--ease)}
 }
 html{scroll-behavior:auto}
+/* ---------- folha inferior e botão "+" ---------- */
+.sheet{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end}
+.sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.sheet-panel{position:relative;width:100%;max-width:720px;margin:0 auto;max-height:88vh;max-height:88dvh;display:flex;flex-direction:column;
+  background:var(--surface);border:1px solid var(--line-soft);border-bottom:0;border-radius:var(--r-xl) var(--r-xl) 0 0;box-shadow:var(--shadow-pop);
+  padding:0 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.sheet-grab{width:40px;height:5px;border-radius:var(--r-pill);background:var(--line);margin:8px auto 2px;flex:none}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 8px;flex:none;touch-action:none}
+.sheet-body{overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:2px 2px 4px;margin:0 -2px}
+body.sheet-open{overflow:hidden}
+body.sheet-open #toast{z-index:30}
+@media (prefers-reduced-motion:no-preference){
+  .sheet:not([hidden]) .sheet-bg{animation:fadein .2s ease}
+  .sheet:not([hidden]) .sheet-panel{animation:sheetup .26s var(--ease)}
+  @keyframes fadein{from{opacity:0}}
+  @keyframes sheetup{from{transform:translateY(100%)}}
+  .sheet-panel{transition:transform .12s ease}
+}
+.fab{position:fixed;z-index:7;right:max(16px,calc((100vw - 720px)/2 + 16px));bottom:calc(84px + env(safe-area-inset-bottom,0px));
+  display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 20px 0 16px;border:0;border-radius:var(--r-pill);
+  background:var(--me);color:var(--on-me);font-weight:700;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.fab svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
+.fab:active{filter:brightness(.9)}
+@media (prefers-reduced-motion:no-preference){.fab:not([hidden]){animation:fabin .22s var(--ease)}@keyframes fabin{from{opacity:0;transform:scale(.8)}}}
+/* espaço no fim das abas com botão "+", para ele não cobrir o último item */
+body:has(#fab:not([hidden])) .page{padding-bottom:64px}
+/* ---------- ajustes em seções ---------- */
+.aj-off{display:none!important}
+.menu{padding:8px 8px 4px}
+.menu>h2{padding:8px 8px 0}
+.menu-list>li{padding:0;border-top-color:var(--line-soft)}
+.menu-item{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:10px 8px;background:transparent;border:0;border-radius:var(--r-md);text-align:left}
+.menu-item:active{background:var(--surface2)}
+.menu-item svg{width:36px;height:36px;padding:7px;flex:none;border-radius:var(--r-sm);background:var(--me-soft);stroke:var(--me);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.menu-item .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.menu-item .t b{font-weight:600}
+.menu-item .t small{font-size:13px;color:var(--ink2)}
+.menu-item .chev{color:var(--ink2);font-size:22px;line-height:1}
+.backbar{align-self:flex-start;background:transparent;border:0;color:var(--me);font-weight:600;font-size:15px;min-height:44px;padding:0 4px}
+/* na folha, no máximo dois campos por linha, para nada ficar cortado */
+.sheet-body form.f label{flex-basis:140px}
+.sheet-body form.f label.full,.sheet-body form.f .full{flex-basis:100%}

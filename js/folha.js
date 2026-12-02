@@ -1,0 +1,43 @@
+/* A Dois · Folha inferior (painel que sobe de baixo) e botão "+" de cada tela.
+   Os formulários de criar (registrar refeição e peso, item de compra, gasto, conta e meta) moram em folhas
+   no fim do index.html; o botão "+" abre a da aba atual. Os arquivos de js/ compartilham o escopo global. */
+"use strict";
+/* aba → [folha, texto do botão] */
+const FAB={refeicoes:["sh-meal","Registrar"],peso:["sh-peso","Registrar peso"],compras:["sh-shop","Adicionar item"],
+  fgastos:["sh-gasto","Lançar gasto"],fcontas:["sh-conta","Nova conta"],fmetas:["sh-meta","Nova meta"]};
+let sheetFrom=null;
+const shown=el=>!!(el&&el.offsetParent!==null);
+function openSheet(id){
+  if(S.sheet===id)return;
+  closeSheet(true);
+  const el=document.getElementById(id);if(!el)return;
+  if(id==="sh-meal"&&!$("#lf-name").value)$("#lf-time").value=nowHM();
+  if(id==="sh-peso"&&!$("#wf-date").value)$("#wf-date").value=todayStr();
+  sheetFrom=document.activeElement;S.sheet=id;el.hidden=false;el.querySelector(".sheet-body").scrollTop=0;
+  document.body.classList.add("sheet-open");renderFab();
+  /* o primeiro campo de texto já vem com o cursor, para digitar direto */
+  const first=[...el.querySelectorAll("input[type=text],input[type=number],input:not([type])")].find(shown);
+  if(first)setTimeout(()=>{if(S.sheet===id)try{first.focus({preventScroll:true});}catch(e){}},60);
+}
+function closeSheet(quiet){
+  if(!S.sheet)return;const el=document.getElementById(S.sheet);if(el)el.hidden=true;S.sheet=null;
+  document.body.classList.remove("sheet-open");renderFab();
+  if(!quiet&&sheetFrom&&document.contains(sheetFrom))try{sheetFrom.focus({preventScroll:true});}catch(e){}
+  sheetFrom=null;
+}
+/* depois de salvar com sucesso */
+function sheetDone(){closeSheet();}
+function renderFab(){
+  const b=$("#fab");if(!b)return;const f=FAB[S.tab],finOff=/^f/.test(S.tab)&&S.fin&&!S.fin.ok;
+  b.hidden=!f||!!S.sheet||!!S.exv||finOff||$("#app").hidden;if(f)$("#fab-t").textContent=f[1];
+}
+ACT.fab=()=>{const f=FAB[S.tab];if(f)openSheet(f[0]);};
+ACT.sheet=b=>openSheet(b.dataset.id);
+ACT.sheetclose=()=>closeSheet();
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.sheet)closeSheet();});
+/* arrastar a alça (ou o título) para baixo fecha */
+{let y0=null,panel=null;
+  document.addEventListener("touchstart",e=>{const h=e.target.closest(".sheet-grab,.sheet-head");if(!h||!S.sheet)return;panel=h.closest(".sheet-panel");y0=e.touches[0].clientY;},{passive:true});
+  document.addEventListener("touchmove",e=>{if(y0==null)return;const dy=Math.max(0,e.touches[0].clientY-y0);panel.style.transform=dy?`translateY(${dy}px)`:"";},{passive:true});
+  document.addEventListener("touchend",e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;panel.style.transform="";y0=null;if(dy>80)closeSheet();panel=null;});
+}

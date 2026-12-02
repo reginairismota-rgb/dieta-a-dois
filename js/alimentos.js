@@ -71,7 +71,7 @@ Object.assign(ACT,{
     $("#lf-kcal").value=Math.round(t.k);$("#lf-prot").value=r1(t.p);$("#lf-carb").value=r1(t.c);$("#lf-fat").value=r1(t.f);
     if(!$("#lf-time").value)$("#lf-time").value=nowHM();
     $("#plate").hidden=true;S.plate=[];
-    $("#lf").scrollIntoView({behavior:"smooth",block:"center"});toast("Calorias e macros calculados. Escolha a refeição e toque em Registrar.",4500);},
+    $("#lf-slot").scrollIntoView({behavior:"smooth",block:"start"});toast("Calorias e macros calculados. Escolha a refeição e toque em Registrar.",4500);},
   async plcustom(){
     const n=$("#plc-n").value.trim(),f=id=>parseFloat(String($(id).value).replace(",","."))||0,k=f("#plc-k"),liq=$("#plc-l").checked;
     if(!n||!(k>=0)){toast("Informe o nome e as calorias por 100 g (ou 100 ml).");return;}
@@ -129,11 +129,11 @@ document.addEventListener("change",async e=>{const c=e.target.closest("[data-sho
 document.addEventListener("input",e=>{if(e.target.closest("#mf"))S.dirtyMeals=true;});
 
 $("#wf").addEventListener("submit",async e=>{e.preventDefault();const kg=num($("#wf-kg").value),d=$("#wf-date").value;if(!kg||kg<20||kg>400||!d){toast("Confira a data e o peso.");return;}
-  if(await omut({table:"weights",op:"upsert",loader:"weights",conflict:"person,date",row:{person:S.sel,date:d,kg}},"Peso salvo."))$("#wf-kg").value="";});
+  if(await omut({table:"weights",op:"upsert",loader:"weights",conflict:"person,date",row:{person:S.sel,date:d,kg}},"Peso salvo.")){$("#wf-kg").value="";sheetDone();}});
 $("#lf").addEventListener("submit",async e=>{e.preventDefault();const name=$("#lf-name").value.trim(),kcal=num($("#lf-kcal").value),time=$("#lf-time").value;
   if(!name||!kcal||!time){toast("Informe o que comeu, as calorias e o horário.");return;}
   const ok=await omut({table:"meal_log",op:"insert",loader:"log",row:{person:S.sel,date:todayStr(),slot_id:$("#lf-slot").value||null,name,kcal,protein:num($("#lf-prot").value)||0,carbs:num($("#lf-carb").value)||0,fat:num($("#lf-fat").value)||0,eaten_at:time}},"Refeição registrada.");
-  if(ok){["#lf-name","#lf-kcal","#lf-prot","#lf-carb","#lf-fat"].forEach(s=>$(s).value="");$("#lf-pick").value="";$("#lf-slot").value="";$("#lf-time").value=nowHM();}});
+  if(ok){["#lf-name","#lf-kcal","#lf-prot","#lf-carb","#lf-fat"].forEach(s=>$(s).value="");$("#lf-pick").value="";$("#lf-slot").value="";$("#lf-time").value=nowHM();sheetDone();}});
 $("#lf-pick").addEventListener("change",e=>{const r=allRecipes().find(x=>x.id===e.target.value);if(!r)return;$("#lf-name").value=r.name;$("#lf-kcal").value=r.kcal;$("#lf-prot").value=r.prot;$("#lf-carb").value=r.carb||0;$("#lf-fat").value=r.fat||0;});
 $("#pf").addEventListener("submit",async e=>{e.preventDefault();
   await mut(S.sb.from("people").update({name:$("#pf-name").value.trim()||S.people[S.sel].name,height_cm:num($("#pf-h").value),goal_kg:num($("#pf-goal").value),kcal:num($("#pf-kcal").value),protein:num($("#pf-prot").value),carbs:num($("#pf-carb").value),fat:num($("#pf-fat").value)}).eq("id",S.sel),["people"],"Perfil salvo.");});
@@ -156,4 +156,4 @@ $("#af").addEventListener("submit",async e=>{e.preventDefault();const v=$("#af-i
   if(await mut(S.sb.from("people").update({avoid:own.concat([v])}).eq("id",S.sel),["people"]))$("#af-in").value="";});
 $("#sf").addEventListener("submit",async e=>{e.preventDefault();const name=$("#sf-name").value.trim();if(!name)return;
   if(S.shop[slug(name)]){toast("Esse item já está na lista.");return;}
-  if(await mut(S.sb.from("shopping").insert({id:slug(name),name,qty:$("#sf-qty").value.trim(),cat:$("#sf-cat").value,note:"",bought:false}),["shopping"])){$("#sf-name").value="";$("#sf-qty").value="";}});
+  if(await mut(S.sb.from("shopping").insert({id:slug(name),name,qty:$("#sf-qty").value.trim(),cat:$("#sf-cat").value,note:"",bought:false}),["shopping"])){$("#sf-name").value="";$("#sf-qty").value="";sheetDone();}});

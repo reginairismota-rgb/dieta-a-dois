@@ -231,7 +231,7 @@ document.addEventListener("submit",async e=>{
       else if(sh==="pct"){const p=parseFloat($("#ff-pct").value);if(!(p>=0&&p<=100)){toast("A parte deve ficar entre 0 e 100%.");return;}sa=p/100;}
       else sa=propShareA();}
     const row={date,description:desc,amount:amt,category_id:catVal("ff-cat"),paid_by:casal?$("#ff-paid").value:S.sel,scope:casal?"casal":S.sel,share_a:casal?r4(sa):null};
-    if(await mut(S.sb.from("fin_expenses").insert(row),["fin"],"Gasto lançado.")){$("#ff-amt").value="";$("#ff-desc").value="";$("#ff-share").value="prop";$("#ff-paid").value=S.sel;if(date.slice(0,7)!==S.fin.month){S.fin.month=date.slice(0,7);renderAll();}}
+    if(await mut(S.sb.from("fin_expenses").insert(row),["fin"],"Gasto lançado.")){$("#ff-amt").value="";$("#ff-desc").value="";$("#ff-share").value="prop";$("#ff-paid").value=S.sel;sheetDone();if(date.slice(0,7)!==S.fin.month){S.fin.month=date.slice(0,7);renderAll();}}
   }else if(id==="fsf"){const d=debt(),v=money($("#fs-amt").value);if(!d)return;if(!v){toast("Confira o valor.");return;}
     await mut(S.sb.from("fin_settlements").insert({date:todayStr(),from_person:d.from,to_person:d.to,amount:v}),["fin"],"Acerto registrado.");
   }else if(id==="fcf"){const n=$("#fcf-name").value.trim();if(!n)return;
@@ -240,8 +240,8 @@ document.addEventListener("submit",async e=>{
     if(await mut(S.sb.from("fin_income").insert({person:S.sel,name:n,amount:v}),["fin"],"Renda salva.")){$("#fif-name").value="";$("#fif-amt").value="";}
   }else if(id==="fbf"){const n=$("#fbf-name").value.trim(),v=money($("#fbf-amt").value),d=parseInt($("#fbf-day").value,10);
     if(!n||!v||!(d>=1&&d<=31)){toast("Confira o nome, o valor e o dia.");return;}
-    if(await mut(S.sb.from("fin_bills").insert({name:n,amount:v,due_day:d,category_id:catVal("fbf-cat"),scope:$("#fbf-scope").value==="casal"?"casal":S.sel,remind_days:+$("#fbf-rem").value}),["fin"],"Conta salva.")){$("#fbf-name").value="";$("#fbf-amt").value="";$("#fbf-day").value="";}
+    if(await mut(S.sb.from("fin_bills").insert({name:n,amount:v,due_day:d,category_id:catVal("fbf-cat"),scope:$("#fbf-scope").value==="casal"?"casal":S.sel,remind_days:+$("#fbf-rem").value}),["fin"],"Conta salva.")){$("#fbf-name").value="";$("#fbf-amt").value="";$("#fbf-day").value="";sheetDone();}
   }else if(id==="fgf"){const n=$("#fgf-name").value.trim(),v=money($("#fgf-amt").value);if(!n||!v){toast("Confira o nome e o valor.");return;}
-    if(await mut(S.sb.from("fin_goals").insert({name:n,target:v,deadline:$("#fgf-date").value||null}),["fin"],"Meta criada.")){$("#fgf-name").value="";$("#fgf-amt").value="";$("#fgf-date").value="";}
+    if(await mut(S.sb.from("fin_goals").insert({name:n,target:v,deadline:$("#fgf-date").value||null}),["fin"],"Meta criada.")){$("#fgf-name").value="";$("#fgf-amt").value="";$("#fgf-date").value="";sheetDone();}
   }
 });
