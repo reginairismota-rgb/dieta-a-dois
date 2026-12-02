@@ -13,11 +13,13 @@ const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "
 
 /* ---------- servidor estático ---------- */
 function startServer() {
+  const override = {}; // caminho -> conteúdo, para simular uma versão nova publicada
   const umd = require.resolve("@supabase/supabase-js/dist/umd/supabase.js");
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
     if (p === "/") p = "/index.html";
     if (p === "/__supabase.js") { res.writeHead(200, { "content-type": TYPES[".js"] }); return fs.createReadStream(umd).pipe(res); }
+    if (override[p] != null) { res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "text/plain" }); return res.end(override[p]); }
     const file = path.join(ROOT, p);
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
     let body = fs.readFileSync(file);
@@ -26,7 +28,7 @@ function startServer() {
     res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
     res.end(body);
   });
-  return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() })));
+  return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${server.address().port}`, override, close: () => server.close() })));
 }
 
 /* ---------- Supabase simulado ---------- */
@@ -98,9 +100,9 @@ function mockSupabase(db, opts = {}) {
 
 /* ---------- abrir o app ---------- */
 const AUTH_KEY = "sb-xkxqlfqitbhyyesbasii-auth-token";
-async function openApp(server, { db = {}, storage = {}, online = true, missing, viewport = { width: 390, height: 844 } } = {}) {
+async function openApp(server, { db = {}, storage = {}, online = true, missing, viewport = { width: 390, height: 844 }, serviceWorkers = "block" } = {}) {
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport, serviceWorkers: "block" });
+  const context = await browser.newContext({ viewport, serviceWorkers });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

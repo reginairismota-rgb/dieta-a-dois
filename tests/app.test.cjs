@@ -134,3 +134,18 @@ test("cálculos: dinheiro, CSV, 1RM e gráficos acessíveis", async () => {
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("avisa quando sai uma versão nova", async () => {
+  const app = await openApp(server, { db: baseDb(), serviceWorkers: "allow" });
+  try {
+    const { page } = app;
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 10000 });
+    assert.ok(await page.evaluate(() => document.getElementById("update").hidden), "na primeira instalação não avisa");
+    const fs = require("fs"), path = require("path");
+    server.override["/sw.js"] = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8") + "\n// versão nova\n";
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+    await page.waitForSelector("#update:not([hidden])", { timeout: 10000 });
+    assert.match(await page.textContent("#update"), /versão nova/);
+    assert.deepEqual(app.errors, []);
+  } finally { delete server.override["/sw.js"]; await app.close(); }
+});

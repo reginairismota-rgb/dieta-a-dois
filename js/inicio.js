@@ -111,8 +111,19 @@ function fillPick(){const sig=allRecipes().map(r=>r.id).join("|");if(S.pickSig==
 window.addEventListener("scroll",()=>{const a=document.querySelector(".appbar");if(a)a.classList.toggle("scrolled",window.scrollY>4);},{passive:true});
 /* altura do cabeçalho fixo, para o que gruda logo abaixo dele (cronômetro do treino) */
 {const ab=document.querySelector(".appbar");if(ab&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--abh",ab.offsetHeight+"px")).observe(ab);}
+/* versão nova: o service worker novo assume o controle (skipWaiting + clients.claim) e o app avisa.
+   Na primeira instalação não há controle anterior, então não avisa. */
+function watchUpdates(reg){
+  let prev=navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(prev)showUpdate();prev=navigator.serviceWorker.controller;});
+  const check=()=>{reg.update().catch(()=>{});};
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)check();});
+  setInterval(check,60*60*1000);
+}
+function showUpdate(){const el=$("#update");if(el)el.hidden=false;}
+ACT.appupdate=()=>{location.reload();};
 async function start(){
-  if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").then(watchUpdates).catch(()=>{});
   const C=window.APP_CONFIG||{};
   if(!C.SUPABASE_URL||!C.SUPABASE_ANON_KEY||/COLE|xxxx/i.test(C.SUPABASE_URL+C.SUPABASE_ANON_KEY)){show("need");return;}
   if(!window.supabase){$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>Sem internet para carregar o app. Conecte e abra de novo.</p>";return;}
