@@ -112,7 +112,7 @@ function renderFin(){
   const byDay={};sm.ex.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id).forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e);});
   const expRow=e=>{const who=e.scope==="casal"?`pago por ${esc(pname(e.paid_by))} · sua parte ${brl(e.amount*shareOf(e,me))}`:`<span class="badge">só seu</span>`;
     return `<li><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(e.desc)}</b><span class="muted small">${esc(catName(e.cat))} · ${who}</span></span><span class="tnum" style="white-space:nowrap">${brl(e.amount)}</span><button class="x${armCls("e"+e.id)}" type="button" data-act="fdelexp" data-id="${e.id}" aria-label="Apagar ${esc(e.desc)}">${armTxt("e"+e.id,"×",1)}</button></li>`;};
-  setHTML($("#fg-list"),"fglist",`<div class="row spread"><h2>Lançamentos</h2><span class="muted small">${sm.ex.length} no mês</span></div>`+(sm.ex.length?Object.keys(byDay).map(k=>`<div class="grp"><h3 class="cap">${esc(new Date(k+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"short"}))}</h3><ul class="clean">${byDay[k].map(expRow).join("")}</ul></div>`).join(""):`<p class="empty">Nenhum gasto neste mês.</p>`));
+  setHTML($("#fg-list"),"fglist",`<div class="row spread"><h2>Lançamentos</h2><span class="muted small">${sm.ex.length} no mês</span></div>`+(sm.ex.length?Object.keys(byDay).map(k=>`<div class="grp"><h3 class="cap">${esc(new Date(k+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"short"}))}</h3><ul class="clean">${byDay[k].map(expRow).join("")}</ul></div>`).join(""):emptyBox("money","Nenhum gasto neste mês","Lance o primeiro e acompanhe para onde vai o dinheiro.",emptyBtn("sheet",'data-id="sh-gasto"',"Lançar gasto"))));
 
   /* Orçamento */
   const left=sm.myLeft;
@@ -152,7 +152,7 @@ function renderFin(){
       <button class="x" type="button" data-act="fdelbill" data-id="${b.id}" aria-label="Apagar conta ${esc(b.name)}">×</button></li>`;};
   const open=bills.filter(b=>!billPay(b,m)),tot=sum(bills.map(b=>b.amount)),openTot=sum(open.map(b=>b.amount));
   setHTML($("#fc-list"),"fclist",monthNav()+`<div class="row spread"><h2>Contas do mês</h2><span class="muted small tnum">${bills.length-open.length} de ${bills.length} pagas</span></div>`+
-    (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul><p class="muted small">“Paguei” lança o gasto automaticamente, com a divisão proporcional quando a conta é do casal.</p>`:`<p class="empty">Nenhuma conta fixa cadastrada.</p>`));
+    (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul><p class="muted small">“Paguei” lança o gasto automaticamente, com a divisão proporcional quando a conta é do casal.</p>`:emptyBox("bill","Nenhuma conta fixa","Aluguel, luz, internet… com aviso antes de vencer.",emptyBtn("sheet",'data-id="sh-conta"',"Nova conta"))));
 
   /* Metas */
   const goals=F.goals.filter(g=>!g.archived);
@@ -163,7 +163,7 @@ function renderFin(){
       <div class="bar"><span style="width:${pct.toFixed(0)}%"></span></div>
       <p class="small muted">${esc(pname("a"))} ${brl(goalSaved(g,"a"))} · ${esc(pname("b"))} ${brl(goalSaved(g,"b"))}${rest>0?" · faltam "+brl(rest):" · meta alcançada!"}</p>
       ${pace?`<p class="small">${esc(pace)}</p>`:""}
-      <div class="row" style="gap:8px"><input type="text" inputmode="decimal" placeholder="Valor (R$)" style="flex:1 1 120px" data-goalamt="${g.id}" aria-label="Valor para ${esc(g.name)}"><button class="btn sm" type="button" data-act="fgoal" data-id="${g.id}" data-s="1">Guardar</button><button class="btn ghost sm" type="button" data-act="fgoal" data-id="${g.id}" data-s="-1">Retirar</button></div></div>`;}).join(""):`<div class="card"><h2>Metas de economia</h2><p class="empty">Nenhuma meta ainda. Crie uma abaixo, como uma viagem ou a reserva de emergência.</p></div>`);
+      <div class="row" style="gap:8px"><input type="text" inputmode="decimal" placeholder="Valor (R$)" style="flex:1 1 120px" data-goalamt="${g.id}" aria-label="Valor para ${esc(g.name)}"><button class="btn sm" type="button" data-act="fgoal" data-id="${g.id}" data-s="1">Guardar</button><button class="btn ghost sm" type="button" data-act="fgoal" data-id="${g.id}" data-s="-1">Retirar</button></div></div>`;}).join(""):`<div class="card"><h2>Metas de economia</h2>${emptyBox("goal","Nenhuma meta ainda","Uma viagem, a reserva de emergência… guardem juntos.",emptyBtn("sheet",'data-id="sh-meta"',"Criar meta"))}</div>`);
 }
 function renderHojeFin(){
   const el=$("#hoje-fin");if(!el)return;el.hidden=!S.fin.ok;if(!S.fin.ok)return;

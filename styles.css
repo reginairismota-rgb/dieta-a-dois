@@ -364,3 +364,31 @@ body:has(#fab:not([hidden])) .page{padding-bottom:64px}
 /* na folha, no máximo dois campos por linha, para nada ficar cortado */
 .sheet-body form.f label{flex-basis:140px}
 .sheet-body form.f label.full,.sheet-body form.f .full{flex-basis:100%}
+/* ---------- Início: anéis do dia e peso compacto ---------- */
+.rings{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:14px;align-items:center}
+.ring{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;width:92px}
+.ring svg{width:92px;height:92px;display:block}
+.ring circle{fill:none;stroke-width:8}
+.ring .trk{stroke:rgba(255,255,255,.08)}
+.ring .val{stroke:var(--me);stroke-linecap:round}
+.ring.rp .val{stroke:var(--info)}
+.ring.rk.over .val{stroke:var(--warn)}
+.ring .rc{position:absolute;top:0;left:0;width:92px;height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.ring .rc b{font-family:var(--font-display);font-size:20px}
+.ring .rc small{font-size:11px;color:var(--ink2)}
+.ring .rl{font-size:12px;color:var(--ink2);font-weight:600;white-space:nowrap}
+.minis{display:flex;flex-direction:column;gap:12px;min-width:0}
+.mini .bar{height:6px;margin-top:4px}
+@media (max-width:360px){.rings{grid-template-columns:auto auto}.minis{grid-column:1/-1}}
+@media (prefers-reduced-motion:no-preference){.ring .val{transition:stroke-dasharray .5s var(--ease)}}
+.big2{font-family:var(--font-display);font-weight:700;font-size:34px;line-height:1;letter-spacing:-.02em}
+.big2 small{font-size:16px;font-weight:600;margin-left:4px;color:var(--ink2)}
+.wrow{align-items:flex-end}
+/* ---------- telas vazias ---------- */
+.emptybox{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:18px 8px}
+.emptybox svg{width:52px;height:52px;padding:12px;border-radius:50%;background:var(--me-soft);stroke:var(--me);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.emptybox b{font-family:var(--font-display);font-size:17px}
+.emptybox p{max-width:300px}
+.emptybox .btn{margin-top:4px}
+li:has(>.emptybox){justify-content:center}
+.mini .row{flex-direction:column;align-items:flex-start;gap:0}

@@ -475,3 +475,21 @@ test("ajustes em seções: abre uma, volta para a lista e Dados volta aos Ajuste
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("Início com anéis do dia e telas vazias com botão que resolve", async () => {
+  const db = { ...baseDb(), meal_log: [{ id: 1, person: "a", date: day(0), slot_id: 10, name: "Pão", kcal: 450, protein: 30, carbs: 40, fat: 10, eaten_at: "07:10" }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page } = app;
+    assert.equal(await page.getAttribute("#hoje-day .ring.rk", "aria-label"), "Calorias: 450 de 1800 kcal");
+    assert.match(await page.textContent("#hoje-day"), /Faltam 1350 kcal/);
+    assert.ok(await page.isHidden("#hoje-top"), "sem pesagem, o cartão de peso some (fica o atalho)");
+    await page.click("#hoje-day [data-act=ajopen]");
+    assert.equal(await page.evaluate(() => S.tab + ":" + S.aj), "ajustes:perfil");
+    assert.ok(await page.isVisible("#pf-carb"));
+    await page.evaluate(() => { S.tab = "fmetas"; renderAll(); });
+    await page.click("#fm-list .emptybox [data-act=sheet]");
+    assert.ok(await page.isVisible("#fgf-name"), "o botão da tela vazia abre a folha da meta");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

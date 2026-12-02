@@ -133,7 +133,7 @@ function renderDiet(){
     const all=S.diet[p]||[],names=(S.meals[p]||[]).map(m=>m.name);
     all.forEach(x=>{if(!names.some(n=>norm(n)===norm(x.meal)))names.push(x.meal);});
     const groups=names.map(n=>({n,it:dietOf(p,n),known:(S.meals[p]||[]).some(m=>norm(m.name)===norm(n))})).filter(g=>g.it.length);
-    if(!groups.length)h=`<p class="empty">Nenhum alimento na dieta padrão ainda. Adicione à mão abaixo ou importe um arquivo CSV.</p>`;
+    if(!groups.length)h=emptyBox("meal","Dieta padrão vazia","Adicione os alimentos de cada refeição logo abaixo ou importe um arquivo CSV.");
     else{const tot=dietSum(all),k=S.people[p].kcal;
       h=groups.map(g=>{const t=dietSum(g.it);return `<div style="margin-top:10px"><div class="row spread"><b>${esc(g.n)}</b><span class="muted small tnum">${Math.round(t.kcal)} kcal</span></div>${g.known?"":`<p class="muted small">Essa refeição não está nos seus horários. Crie em Mais, Ajustes com o mesmo nome.</p>`}
         <ul class="clean">${g.it.map(x=>`<li><span>${esc(x.food)}${x.qty?` <span class="muted">${esc(x.qty)}</span>`:""}<br><span class="muted small tnum">${macroTxt(x)}</span></span><button class="x" type="button" data-act="dtdel" data-id="${esc(x.id)}" aria-label="Tirar ${esc(x.food)} da dieta">×</button></li>`).join("")}</ul></div>`;}).join("")

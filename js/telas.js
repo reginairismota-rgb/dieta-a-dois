@@ -58,27 +58,37 @@ const shortName=n=>{n=String(n);return n.length>38?n.slice(0,36)+"…":n;};
 const logRow=(x,slot)=>({person:S.sel,date:todayStr(),slot_id:slot==null?null:slot,name:x.name,kcal:Math.round(x.kcal),protein:r1(x.prot||0),carbs:r1(x.carb||0),fat:r1(x.fat||0),eaten_at:nowHM()});
 function renderRecent(){const p=S.sel,list=recentFoods(p);S.recent=list;
   $("#recent").innerHTML=list.length?`<div class="recent"><span class="label">Comer de novo · um toque registra agora</span><div class="pills">${list.map((x,i)=>`<button type="button" class="pill" data-act="relog" data-i="${i}" aria-label="Registrar agora: ${esc(x.name)}, ${Math.round(x.kcal)} kcal"><span>${esc(shortName(x.name))}</span><small class="tnum">${Math.round(x.kcal)} kcal · P ${Math.round(x.prot||0)}</small></button>`).join("")}</div></div>`:"";}
+/* tela vazia: ícone, título curto, uma frase e (se houver) o botão que resolve */
+const EMPTY_IC={meal:'<path d="M5 11h14a7 7 0 0 1-14 0zM8 7c0-1.5 1-2 1-3M12 7c0-1.5 1-2 1-3M16 7c0-1.5 1-2 1-3"/>',
+  scale:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9a4 4 0 0 1 6 0l-2 2"/>',
+  money:'<circle cx="12" cy="12" r="8.5"/><path d="M14.6 9.4c-.5-.9-1.5-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1.1 1.6 2.6 2 2.6.8 2.6 2-1.1 2-2.6 2c-1.1 0-2.1-.5-2.6-1.4M12 6.4V8M12 16v1.6"/>',
+  bill:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  goal:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+  gym:'<path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'};
+function emptyBox(ic,title,text,btn){return `<div class="emptybox"><svg viewBox="0 0 24 24" aria-hidden="true">${EMPTY_IC[ic]||""}</svg><b>${title}</b>${text?`<p class="muted small">${text}</p>`:""}${btn||""}</div>`;}
+const emptyBtn=(act,extra,label)=>`<button class="btn sm" type="button" data-act="${act}" ${extra}>${label}</button>`;
+/* anel de progresso (calorias, proteína) */
+function ring(val,goal,label,unit,cls){
+  const R=34,C=2*Math.PI*R,pct=goal?Math.min(1,val/goal):0,over=goal&&val>goal;
+  return `<div class="ring ${cls}${over?" over":""}" role="img" aria-label="${label}: ${Math.round(val)}${goal?" de "+goal:""} ${unit}"><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="${R}"/><circle class="val" cx="40" cy="40" r="${R}" stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 40 40)"/></svg><div class="rc"><b class="tnum">${Math.round(val)}</b><small class="tnum">${goal?"de "+goal:unit}</small></div><span class="rl">${label}${goal?" ("+unit+")":""}</span></div>`;
+}
 function renderHoje(){
   const p=S.sel,per=S.people[p],s=stats(p),t=totals(p);
-  {const tp=typeFor(p,todayStr());$("#today-label").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})+(tp?" · "+tp.name:"");}
-  let top;
-  if(!s.n){top=`<p class="label">${esc(per.name)}</p><p class="empty">Nenhum peso registrado ainda. Use o formulário “Registrar peso” abaixo para começar.</p>`;}
-  else{
-    const goalTxt=s.goal?`Meta ${f1(s.goal)} kg, faltam ${f1(Math.max(0,s.toGoal))} kg`:"Defina uma meta em Ajustes, Perfil e metas";
-    top=`<p class="label">${esc(per.name)} · peso atual</p>
-     <div class="big tnum">${f1(s.last.kg)}<small>kg</small></div>
-     <p class="muted">${goalTxt}</p>
+  {const tp=typeFor(p,todayStr()),h=new Date().getHours(),hi=h<5?"Boa noite":h<12?"Bom dia":h<18?"Boa tarde":"Boa noite";
+   const k=per.kcal,pr=per.protein,left=k?Math.round(k-t.kcal):null;
+   const mini=(lab,val,goal,cls)=>`<div class="mini"><div class="row spread"><span class="small">${lab}</span><span class="small muted tnum">${Math.round(val)}${goal?" / "+goal:""} g</span></div><div class="bar ${cls}"><span style="width:${goal?Math.min(100,val/goal*100).toFixed(0):0}%"></span></div></div>`;
+   setHTML($("#hoje-day"),"hojeday",`<div><p class="label">${hi}, ${esc(per.name)}</p><h2 class="cap" id="today-label">${esc(new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})+(tp?" · "+tp.name:""))}</h2></div>
+    <div class="rings">${ring(t.kcal,k,"Calorias","kcal","rk")}${ring(t.prot,pr,"Proteína","g","rp")}
+      <div class="minis">${mini("Carboidrato",t.carb,per.carbs,"c1")}${mini("Gordura",t.fat,per.fat,"c2")}</div></div>
+    <p class="small tnum ${left!=null&&left<0?"late":"muted"}">${left==null?"Sem meta de calorias.":left>=0?"Faltam <b>"+left+" kcal</b> para a meta de hoje.":"Passou <b>"+(-left)+" kcal</b> da meta de hoje."}</p>
+    ${!k||!(per.carbs||per.fat)?`<div><button class="btn ghost sm" type="button" data-act="ajopen" data-to="perfil">${k?"Definir metas de carboidrato e gordura":"Definir minhas metas"}</button></div>`:""}`);}
+  /* peso: cartão compacto (sem pesagem, o atalho "Hora de se pesar" já aparece) */
+  {const el=$("#hoje-top");el.hidden=!s.n;
+   if(s.n)setHTML(el,"hojetop",`<div class="row spread"><h2>Peso</h2><button class="btn ghost sm" type="button" data-act="tab" data-tab="peso">Ver evolução</button></div>
+     <div class="row spread wrow"><div class="big2 tnum">${f1(s.last.kg)}<small>kg</small></div><span class="muted small">${s.goal?`Meta ${f1(s.goal)} kg · faltam ${f1(Math.max(0,s.toGoal))} kg`:"Sem meta de peso"}</span></div>
      ${s.pct!=null?`<div class="bar" aria-label="Progresso até a meta"><span style="width:${s.pct.toFixed(0)}%"></span></div>`:""}
-     <div class="stats">
-       <div class="stat"><span class="muted small">Variação</span><b class="tnum">${s.lost>=0?"−":"+"}${f1(Math.abs(s.lost))} kg</b></div>
-       <div class="stat"><span class="muted small">Ritmo</span><b class="tnum">${s.rate==null?"—":f1(s.rate)+" kg/sem"}</b></div>
-       <div class="stat"><span class="muted small">IMC</span><b class="tnum">${s.bmi?f1(s.bmi):"—"}</b></div>
-     </div>`;
-  }
-  $("#hoje-top").innerHTML=top;
-  const k=per.kcal,pr=per.protein,pctK=k?Math.min(100,t.kcal/k*100):0,over=k&&t.kcal>k;
-  const mrow=(lab,val,goal,cls,unit)=>`<div class="macro"><div class="row"><span class="tnum"><b>${Math.round(val)}</b>${goal?" de "+goal:""} ${unit}${lab?" · "+lab:""}</span>${goal?`<span class="muted small">${val>=goal?(cls?"meta atingida":"acima em "+Math.round(val-goal)+" kcal"):"faltam "+Math.round(goal-val)+(cls?" g":" kcal")}</span>`:""}</div><div class="bar ${cls}${goal&&val>goal&&!cls?" over":""}"><span style="width:${goal?Math.min(100,val/goal*100).toFixed(0):0}%"></span></div></div>`;
-  $("#hoje-day").innerHTML=mrow("",t.kcal,k,"","kcal")+mrow("proteína",t.prot,pr,"c0","g")+mrow("carboidrato",t.carb,per.carbs,"c1","g")+mrow("gordura",t.fat,per.fat,"c2","g")+(k?`<p class="muted small tnum">${Math.round(t.kcal/k*100)}% da meta de calorias${per.carbs||per.fat?"":". Defina as metas de carboidrato e gordura em Mais, Ajustes."}</p>`:`<p class="muted small">Defina as metas em Mais, Ajustes.</p>`);
+     <p class="muted small tnum">Variação ${s.lost>=0?"−":"+"}${f1(Math.abs(s.lost))} kg · Ritmo ${s.rate==null?"—":f1(s.rate)+" kg/sem"} · IMC ${s.bmi?f1(s.bmi):"—"}</p>`);}
   const slots=(S.meals[p]||[]).map(m=>({...m,time:effTime(p,m,todayStr())})),now=nowHM(),used=new Set();
   const entry=(x,sl)=>`<div class="ate tnum"><span class="good">Comi às <b>${esc(x.at)}</b></span>${sl?`<span class="muted">${esc(diffTxt(diffMin(x.at,sl.time)))}</span>`:""}<span>${esc(x.name)} · ${Math.round(x.kcal)} kcal · P ${Math.round(x.prot)} C ${Math.round(x.carb||0)} G ${Math.round(x.fat||0)}${pendTag(x)}</span><button class="x" type="button" data-act="dellog" data-id="${esc(x.id)}" aria-label="Remover ${esc(x.name)}">×</button></div>`;
   $("#slots").innerHTML=slots.length?slots.map(sl=>{
@@ -91,7 +101,7 @@ function renderHoje(){
         if(done.length)return `<button class="btn sm ghost" type="button" data-act="regslot" data-id="${esc(sl.id)}">Outra</button>`;
         const plan=dietOf(p,sl.name).length,rp=lastSlotDay(p,sl.id);
         const repBtn=rp?`<button class="btn sm${plan?" ghost":""}" type="button" data-act="repslot" data-id="${esc(sl.id)}" title="${esc(repTitle(rp))}" aria-label="${esc(repLabel(rp.date))}: ${esc(repTitle(rp))}">${repLabel(rp.date)}</button>`:"";
-        return (plan?`<button class="btn sm" type="button" data-act="ateplan" data-id="${esc(sl.id)}">Comi o plano</button>`:"")+repBtn+`<button class="btn sm ghost" type="button" data-act="regslot" data-id="${esc(sl.id)}">${plan||rp?"Outra coisa":"Registrar"}</button>`;})()}</div></li>`;}).join(""):`<li class="empty">Nenhuma refeição no plano. Crie em Ajustes, Horários das refeições.</li>`;
+        return (plan?`<button class="btn sm" type="button" data-act="ateplan" data-id="${esc(sl.id)}">Comi o plano</button>`:"")+repBtn+`<button class="btn sm ghost" type="button" data-act="regslot" data-id="${esc(sl.id)}">${plan||rp?"Outra coisa":"Registrar"}</button>`;})()}</div></li>`;}).join(""):`<li>${emptyBox("meal","Nenhuma refeição no plano","Crie café, almoço, jantar… com o horário de cada uma.",emptyBtn("ajopen",'data-to="refeicoes"',"Criar refeições"))}</li>`;
   const extra=t.e.filter(x=>!used.has(x.id));
   $("#extra").innerHTML=extra.length?`<h3 class="label" style="margin:8px 0 0">Fora do plano</h3>${extra.map(x=>entry(x,null)).join("")}`:"";
   fillSlotSelect();renderRecent();
@@ -102,7 +112,7 @@ function renderHoje(){
 function niceTicks(lo,hi){const r=hi-lo;return r<=6?1:r<=14?2:r<=35?5:10;}
 function renderPeso(){
   const ws=pw(S.sel);
-  if(!ws.length){$("#chart").innerHTML=`<p class="empty">Registre o primeiro peso na aba Início para ver o gráfico.</p>`;$("#legend").innerHTML="";}
+  if(!ws.length){$("#chart").innerHTML=emptyBox("scale","Sem pesagens ainda","Registre o primeiro peso e o gráfico aparece aqui.",emptyBtn("sheet",'data-id="sh-peso"',"Registrar peso"));$("#legend").innerHTML="";}
   else{
     const W=640,H=260,L=46,R=50,T=14,B=30;
     const ds=ws.map(x=>dayNum(x.date)),minD=Math.min(...ds),maxD=Math.max(...ds,dayNum(todayStr()),minD+14),span=maxD-minD;
@@ -181,7 +191,7 @@ function dietShopping(days,who){
     .sort((a,b)=>CATS.indexOf(a.cat)-CATS.indexOf(b.cat)||a.name.localeCompare(b.name,"pt-BR"));}
 function renderFromDiet(){const el=$("#fd-body");if(!el)return;const fd=S.fd=S.fd||{days:7,who:"casal",off:{}};
   const has=["a","b"].some(p=>(S.diet[p]||[]).length);
-  if(!has){el.innerHTML=`<p class="empty">Nenhum de vocês tem dieta padrão ainda. Crie em Dieta, Refeições, “Minha dieta padrão”.</p>`;return;}
+  if(!has){el.innerHTML=emptyBox("list","Sem dieta padrão","Monte a dieta de cada um e a lista sai daqui.",emptyBtn("tab",'data-tab="dieta"',"Montar a dieta"));return;}
   const list=dietShopping(fd.days,fd.who),chk=i=>fd.off[i.id]!=null?!fd.off[i.id]:i.state!=="na lista",n=list.filter(chk).length;
   el.innerHTML=`<div class="row" style="gap:8px 16px"><div class="pills" role="group" aria-label="Para quantos dias">${[3,7,14].map(d=>`<button type="button" class="pill" data-act="fddays" data-d="${d}" aria-pressed="${fd.days===d}">${d} dias</button>`).join("")}</div>
     <div class="pills" role="group" aria-label="Dieta de quem">${[["casal","Os dois"],["eu","Só eu"]].map(([k,t])=>`<button type="button" class="pill" data-act="fdwho" data-w="${k}" aria-pressed="${fd.who===k}">${t}</button>`).join("")}</div></div>
@@ -231,6 +241,8 @@ const ACT={
   goimport(){S.tab="receitas";store();renderAll();const d=$("#rc-box");if(d)d.open=true;setTimeout(()=>{const e=$("#rc-import");if(e)e.scrollIntoView({behavior:"smooth"});},50);},
   /* Ajustes: lista de seções; cada uma abre só os seus cartões */
   ajgo(b){const k=b.dataset.to;if(k==="dados"){S.aj=null;goTab("backup");return;}tabScroll.ajustes=window.scrollY;S.aj=k;store();renderAjSec();window.scrollTo({top:0});},
+  /* abre uma seção dos Ajustes vindo de outra tela */
+  ajopen(b){S.aj=b.dataset.to;goTab("ajustes");},
   ajback(){if(S.tab==="backup"){goTab("ajustes");return;}S.aj=null;store();renderAjSec();window.scrollTo({top:tabScroll.ajustes||0});},
   filter(b){S.filter=b.dataset.f;renderCompras();},
   both(){S.both=!S.both;store();renderReceitas();},
