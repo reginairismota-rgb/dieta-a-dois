@@ -400,3 +400,25 @@ test("erro num botão aparece na tela em vez de sumir", async () => {
     assert.match(await page.textContent("#toast"), /Erro \(zzfalha\): falhou de propósito/);
   } finally { await app.close(); }
 });
+
+test("voltar do celular na tela de Trocar exercício volta para o treino", async () => {
+  const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
+    plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page } = app;
+    await page.click("nav.tabs [data-g=treino]");
+    await page.evaluate(() => { S.tab = "planos"; renderAll(); });
+    await page.click("[data-act=openplan]");
+    await page.click("[data-act=trstart]");
+    await page.click("[data-act=exmenu][data-id=e1]");
+    await page.click("[data-act=exswap][data-id=e1]");
+    await page.waitForSelector("[data-act=pkback]");
+    await page.goBack();
+    await page.waitForSelector("[data-act=exmenu][data-id=e1]");
+    assert.equal(await page.evaluate(() => S.tr.pick || !!S.tr.swap), false, "saiu da troca");
+    assert.ok(await page.isVisible("#app"), "o app continua aberto");
+    assert.equal(await page.evaluate(() => S.tr.plan), "p1", "continua no treino");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

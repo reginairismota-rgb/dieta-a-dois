@@ -146,7 +146,7 @@ Object.assign(ACT,{
     const f=b.dataset.f,[mn,mx,step]=EXLIM[f],cur=f==="rest_s"?ex.rest:ex[f],n=Math.max(mn,Math.min(mx,cur+step*(+b.dataset.d)));if(n===cur)return;
     if(f==="rest_s")ex.rest=n;else ex[f]=n;S.sigs.treino="";renderTreino();
     await mut(S.sb.from("plan_exercises").update({[f]:n}).eq("id",ex.id),["plans"]);S.sigs.treino="";renderTreino();},
-  exswap(b){S.tr.swap=b.dataset.id;S.tr.pick=true;S.tr.built=false;S.tr.q="";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
+  exswap(b){S.tr.swap=b.dataset.id;S.tr.open=null;S.tr.pick=true;S.tr.built=false;S.tr.q="";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
   exrm(b){const id=b.dataset.id;S.tr.open=null;delUndo("plan_exercises",{id},["plans"],"Exercício removido do treino.",()=>{S.sigs.treino="";renderTreino();});},
   seted(b){S.tr.eset=b.dataset.id;S.sigs.treino="";renderTreino();const k=$("#es-kg");if(k){k.focus();k.select();}},
   setcancel(){S.tr.eset=null;trRefresh();},

@@ -9,12 +9,19 @@ const tabHist=[];let curTab=S.tab,backing=false;
   if(S.tab!==curTab){if(!backing&&tabHist[tabHist.length-1]!==curTab){tabHist.push(curTab);if(tabHist.length>30)tabHist.shift();}curTab=S.tab;}
   _renderAll();};}
 function prevTab(){while(tabHist.length){const t=tabHist.pop();if(t!==S.tab)return t;}return S.tab!=="hoje"?"hoje":null;}
-function armBack(){if(!(history.state&&history.state.dad))try{history.pushState({dad:1},"");}catch(e){}}
+/* O Chrome do Android pula, no voltar, entradas criadas sem toque do usuário (a de quando o app abre e a que
+   recriamos depois de cada voltar). Por isso, no primeiro toque depois disso, criamos uma guarda nova, "com toque". */
+let armedByTap=false;
+const onGuard=()=>!!(history.state&&history.state.dad);
+function armBack(tap){
+  if(tap){if(armedByTap&&onGuard())return;try{history.pushState({dad:1},"");armedByTap=true;}catch(e){}return;}
+  if(!onGuard())try{history.pushState({dad:1},"");armedByTap=false;}catch(e){}
+}
 function backStep(){
-  if(S.tab==="planos"&&S.tr.open){S.tr.open=null;S.tr.eset=null;trRefresh();return true;}
-  if(S.tr.menu){S.tr.menu=null;S.confirmDel=null;S.sigs.treino="";renderTreino();return true;}
   if(S.tr.pick){ACT.pkback();return true;}
   if(S.exv){ACT.exvback();return true;}
+  if(S.tab==="planos"&&S.tr.open){S.tr.open=null;S.tr.eset=null;trRefresh();return true;}
+  if(S.tr.menu){S.tr.menu=null;S.confirmDel=null;S.sigs.treino="";renderTreino();return true;}
   if(S.tab==="planos"&&S.tr.plan){ACT.trback();return true;}
   const t=prevTab();
   if(t){S.exv=null;S.tab=t;if(t==="compras")S.dot=false;store();renderAll();window.scrollTo({top:0});return true;}
@@ -23,9 +30,12 @@ function backStep(){
 window.addEventListener("popstate",()=>{
   if($("#app").hidden)return;
   backing=true;let ok;try{ok=backStep();}finally{backing=false;}
-  if(ok)armBack();
-  else toast("Toque em voltar de novo para sair",2500);
+  if(ok){armedByTap=false;armBack();return;}
+  armedByTap=false;
+  /* sobrou guarda extra embaixo: desce até a base, para o próximo voltar sair de fato */
+  if(onGuard()){try{history.back();}catch(e){}return;}
+  toast("Toque em voltar de novo para sair",2500);
 });
 /* depois do aviso de saída (ou se o navegador ignorou a guarda criada sem toque), qualquer toque arma de novo */
-document.addEventListener("click",()=>{if(!$("#app").hidden)armBack();},true);
+document.addEventListener("click",()=>{if(!$("#app").hidden)armBack(true);},true);
 armBack();
