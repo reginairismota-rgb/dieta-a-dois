@@ -6,12 +6,31 @@ App de celular (PWA) para casais: dieta, treino, lista de compras e finanças, c
 
 | Arquivo | Para que serve |
 |---|---|
-| `index.html` | O app inteiro (tela, estilos e código). |
+| `index.html` | A estrutura das telas. |
+| `styles.css` | Os estilos. |
+| `js/*.js` | O código, em partes (veja abaixo). |
 | `config.js` | Endereço e chave pública do Supabase. |
 | `exercises.js` | Catálogo de exercícios com imagens. |
 | `sw.js` | Service worker: guarda os arquivos do app para abrir mais rápido. |
 | `manifest.webmanifest`, `icon-*.png` | Instalação na tela inicial do celular. |
 | `*.sql` | Scripts do banco de dados (veja a ordem abaixo). |
+
+### O código em `js/`
+
+Não há build: o `index.html` carrega os arquivos nesta ordem, e todos compartilham o mesmo escopo global. Um arquivo pode usar o que foi definido nos anteriores. O que é usado só depois que o app abre (dentro de funções) pode estar em qualquer um deles.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `nucleo.js` | Utilidades, dados fixos, estado (`S`), carga dos dados e modo sem internet. |
+| `telas.js` | Desenho das telas principais e ações gerais (`ACT`). |
+| `agenda.js` | Calendário, tipos de dia, Nós, cronômetro de descanso, exclusão com "Desfazer". |
+| `treino.js` | Navegação, gráficos, treinos, histórico e estatísticas. |
+| `dados.js` | Backup, importação e exportação (JSON e CSV). |
+| `alimentos.js` | Tabela de alimentos, montar prato e calculadora de meta. |
+| `financas.js` | Finanças do casal. |
+| `inicio.js` | Login, casal, tempo real e início do app. Precisa ser o último. |
+
+Ao criar um arquivo novo, inclua-o no `index.html` e na lista `SHELL` do `sw.js`.
 
 ## Instalação
 

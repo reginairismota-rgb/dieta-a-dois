@@ -1,0 +1,253 @@
+/* A Dois · Utilidades, dados fixos, estado, cálculos, carga dos dados e modo sem internet.
+   Os arquivos de js/ compartilham o escopo global e são carregados em ordem pelo index.html. */
+"use strict";
+/* ---------- utilidades ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
+const nowHM=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes());};
+const dayNum=s=>{const [y,m,d]=s.split("-").map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5);};
+const dayStr=n=>{const d=new Date(n*864e5);return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate());};
+const fmtDM=s=>{const p=s.split("-");return p[2]+"/"+p[1];};
+const f1=n=>(Math.round(n*10)/10).toFixed(1).replace(".",",");
+const num=v=>{const n=parseFloat(String(v).replace(",","."));return isFinite(n)&&n>0?n:null;};
+const norm=s=>String(s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+const slug=s=>norm(s).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60)||"item";
+const toMin=t=>(+t.slice(0,2))*60+(+t.slice(3,5));
+const diffMin=(a,b)=>toMin(a)-toMin(b);
+function diffTxt(d){if(d===0)return "na hora";const a=Math.abs(d),t=a>=60?Math.floor(a/60)+" h"+(a%60?" "+a%60+" min":""):a+" min";return (d>0?"+":"−")+t;}
+
+/* ---------- dados fixos ---------- */
+const CATS=["Proteínas","Laticínios","Grãos e massas","Verduras e legumes","Frutas","Outros"];
+const DEFAULT_AVOID=["amendoim","abobrinha","berinjela","chuchu","jiló","couve-flor","grão-de-bico"];
+const ALERGIA="Conferir o rótulo: pode conter amendoim";
+const DEFAULT_SHOP=[
+ ["Ovos","60 un (5 dúzias)","Proteínas"],["Sobrecoxa de frango","3 kg","Proteínas"],["Carne moída","1 kg","Proteínas"],
+ ["Sardinha em lata","8 latas (125 g)","Proteínas"],["Fígado ou moela","500 g","Proteínas"],
+ ["Arroz","2 kg","Grãos e massas"],["Feijão","1 kg","Grãos e massas"],["Macarrão","1 kg","Grãos e massas"],
+ ["Aveia em flocos","400 g","Grãos e massas",ALERGIA],["Pão francês","28 un (1,4 kg)","Grãos e massas",ALERGIA],
+ ["Cenoura","2 kg","Verduras e legumes"],["Tomate","2 kg","Verduras e legumes"],["Repolho","2 un (~2 kg)","Verduras e legumes"],
+ ["Couve","4 maços","Verduras e legumes"],["Batata ou mandioca","2 kg","Verduras e legumes"],["Cebola","1 kg","Verduras e legumes"],
+ ["Alho","2 cabeças","Verduras e legumes"],["Frutas da estação (maçã, laranja, mamão)","4 kg","Frutas"],
+ ["Óleo","1 un (900 ml)","Outros"],["Sal e temperos","a gosto","Outros"]
+];
+const I=(n,q,c)=>({n,q,cat:c});
+const P="Proteínas",G="Grãos e massas",V="Verduras e legumes",F="Frutas",O="Outros",L="Laticínios";
+const RECIPES=[
+ {id:"brownie-aveia",tipo:"doce",name:"Brownie de aveia e cacau",tempo:35,porcoes:6,kcal:125,prot:6,custo:1,
+  ing:[I("Ovos","150 g (3 un)",P),I("Aveia em flocos","80 g",G),I("Cacau em pó","20 g",O),I("Açúcar","40 g",O),I("Leite","100 ml",L),I("Fermento em pó","5 g",O)],
+  steps:["Bata tudo no liquidificador até virar uma massa lisa.","Despeje em uma forma pequena untada.","Asse a 180 °C por cerca de 25 minutos e corte em 6 pedaços. "+ALERGIA+"."]},
+ {id:"bolo-caneca-cacau",tipo:"doce",name:"Bolo de caneca de chocolate",tempo:5,porcoes:1,kcal:230,prot:12,custo:1,
+  ing:[I("Ovos","50 g (1 un)",P),I("Aveia em flocos","20 g",G),I("Cacau em pó","8 g",O),I("Açúcar","10 g",O),I("Leite","50 ml",L)],
+  steps:["Misture tudo em uma caneca grande.","Leve ao micro-ondas por 1 min 30 s a 2 min.","Espere amornar antes de comer. "+ALERGIA+"."]},
+ {id:"mousse-mamao-cacau",tipo:"doce",name:"Mousse de mamão com cacau",tempo:10,porcoes:1,kcal:145,prot:6,custo:2,
+  ing:[I("Mamão","150 g",F),I("Iogurte natural","100 g",L),I("Cacau em pó","8 g",O)],
+  steps:["Bata o mamão com o cacau até ficar cremoso.","Misture ao iogurte e leve à geladeira por 30 minutos."]},
+ {id:"arroz-doce",tipo:"doce",name:"Arroz doce cremoso",tempo:15,porcoes:1,kcal:210,prot:6,custo:1,
+  ing:[I("Arroz","80 g cozido",G),I("Leite","150 ml",L),I("Açúcar","8 g",O),I("Canela","a gosto",O)],
+  steps:["Cozinhe o arroz com o leite e o açúcar em fogo baixo, mexendo, por cerca de 10 minutos.","Finalize com canela e sirva morno ou gelado."]},
+ {id:"maca-assada",tipo:"doce",name:"Maçã assada com canela e aveia",tempo:20,porcoes:1,kcal:155,prot:3,custo:1,
+  ing:[I("Maçã","150 g",F),I("Aveia em flocos","15 g",G),I("Açúcar","5 g",O),I("Canela","a gosto",O)],
+  steps:["Corte a maçã ao meio e tire o miolo.","Recheie com aveia, açúcar e canela.","Asse a 180 °C por 20 minutos, ou 4 minutos no micro-ondas. "+ALERGIA+"."]},
+ {id:"bolo-laranja",tipo:"doce",name:"Bolo de laranja de liquidificador",tempo:45,porcoes:12,kcal:130,prot:3,custo:1,
+  ing:[I("Ovos","150 g (3 un)",P),I("Laranja","1 un, com casca bem lavada",F),I("Óleo","30 ml",O),I("Açúcar","100 g",O),I("Farinha de trigo","180 g",G),I("Fermento em pó","10 g",O)],
+  steps:["Bata no liquidificador os ovos, a laranja sem sementes, o óleo e o açúcar.","Misture à farinha e ao fermento, sem bater demais.","Asse a 180 °C por cerca de 35 minutos e corte em 12 fatias. "+ALERGIA+"."]},
+ {id:"pizza-pao",tipo:"salgado",name:"Pizza de pão francês no forno",tempo:15,porcoes:1,kcal:285,prot:13,custo:2,
+  ing:[I("Pão francês","1 un (50 g)",G),I("Molho de tomate","40 g",O),I("Mussarela","40 g",L),I("Orégano","a gosto",O)],
+  steps:["Abra o pão ao meio e espalhe o molho.","Cubra com a mussarela e o orégano.","Leve ao forno a 200 °C por 8 a 10 minutos. "+ALERGIA+"."]},
+ {id:"pizza-frigideira",tipo:"salgado",name:"Pizza de frigideira com massa de iogurte",tempo:25,porcoes:1,kcal:420,prot:18,custo:2,
+  ing:[I("Farinha de trigo","60 g",G),I("Iogurte natural","60 g",L),I("Fermento em pó","3 g",O),I("Molho de tomate","40 g",O),I("Mussarela","40 g",L),I("Cebola","20 g",V),I("Óleo","3 g",O)],
+  steps:["Misture a farinha, o iogurte, o fermento e uma pitada de sal até soltar das mãos.","Abra um disco fino e doure dos dois lados em frigideira untada.","Cubra com molho, queijo e cebola e tampe até derreter."]},
+ {id:"hamburguer-caseiro",tipo:"salgado",name:"Hambúrguer caseiro no pão",tempo:20,porcoes:1,kcal:370,prot:31,custo:2,
+  ing:[I("Carne moída","100 g",P),I("Pão francês","1 un (50 g)",G),I("Tomate","30 g",V),I("Alface","10 g",V),I("Cebola","10 g",V)],
+  steps:["Tempere a carne com sal, alho e cebola ralada e modele o hambúrguer.","Grelhe 4 minutos de cada lado.","Monte no pão com tomate e alface. "+ALERGIA+"."]},
+ {id:"escondidinho",tipo:"salgado",name:"Escondidinho de mandioca com carne",tempo:40,porcoes:1,kcal:470,prot:32,custo:2,
+  ing:[I("Batata ou mandioca","150 g cozida",V),I("Carne moída","100 g",P),I("Cebola","30 g",V),I("Mussarela","20 g",L)],
+  steps:["Amasse a mandioca cozida até virar purê.","Refogue a carne com a cebola.","Monte em camadas: carne, purê e queijo, e gratine por 10 minutos."]},
+ {id:"panqueca-frango",tipo:"salgado",name:"Panqueca de frango",tempo:30,porcoes:1,kcal:390,prot:31,custo:2,
+  ing:[I("Ovos","50 g (1 un)",P),I("Farinha de trigo","30 g",G),I("Leite","60 ml",L),I("Sobrecoxa de frango","80 g cozido e desfiado",P),I("Tomate","40 g",V),I("Cebola","20 g",V),I("Óleo","3 g",O)],
+  steps:["Bata o ovo, a farinha e o leite e doure uma massa fina em frigideira untada.","Refogue o frango com tomate e cebola.","Recheie, enrole e sirva. "+ALERGIA+"."]},
+ {id:"nuggets-assados",tipo:"salgado",name:"Nuggets de frango assados",tempo:25,porcoes:1,kcal:340,prot:35,custo:2,
+  ing:[I("Sobrecoxa de frango","120 g cozido e desfiado",P),I("Ovos","25 g (½ un)",P),I("Aveia em flocos","25 g",G)],
+  steps:["Misture o frango, o ovo, a aveia e sal.","Modele cerca de 6 nuggets.","Asse a 200 °C por 15 minutos, virando na metade. "+ALERGIA+"."]},
+ {id:"yakisoba",tipo:"salgado",name:"Yakisoba simples",tempo:25,porcoes:1,kcal:480,prot:31,custo:2,
+  ing:[I("Macarrão","150 g cozido",G),I("Sobrecoxa de frango","80 g cozido e desfiado",P),I("Repolho","80 g",V),I("Cenoura","50 g",V),I("Cebola","30 g",V),I("Shoyu","15 ml",O),I("Óleo","5 g",O)],
+  steps:["Refogue a cebola, a cenoura em tiras e o repolho em fogo alto.","Junte o frango, o macarrão e o shoyu.","Misture por 2 minutos e sirva."]},
+ {id:"tapioca-frango",tipo:"salgado",name:"Tapioca de frango com queijo",tempo:10,porcoes:1,kcal:310,prot:20,custo:2,
+  ing:[I("Goma de tapioca","40 g",G),I("Sobrecoxa de frango","60 g cozido e desfiado",P),I("Mussarela","20 g",L),I("Tomate","20 g",V)],
+  steps:["Espalhe a goma em frigideira quente até formar a massa.","Recheie com frango, queijo e tomate e dobre.","Deixe o queijo derreter e sirva."]}
+];
+
+
+
+/* ---------- estado ---------- */
+const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
+  people:{a:{name:"Ela",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""},b:{name:"Ele",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""}},
+  weights:[],meals:{a:[],b:[]},log:[],logAll:[],shop:{},dayTypes:{a:[],b:[]},mealTimes:{},week:{a:{},b:{}},over:{a:{},b:{}},plans:{a:[],b:[]},wsched:{a:[],b:[]},sets:[],sessions:[],custom:[],diet:{a:[],b:[]},dietOk:true,dietSig:"",dmSig:"",subs:{dieta:"refeicoes",treino:"planos",fin:"fgastos",mais:"agenda"},fin:{ok:true,month:todayStr().slice(0,7),income:[],cats:[],exp:[],setl:[],bills:[],pays:[],goals:[],moves:[]},hist:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,open:null},st:{per:"semana",off:0,metric:"volume"},exv:null,histFrom:dayStr(dayNum(todayStr())-120),cal:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,sel:todayStr()},tr:{plan:null,mode:"view",edit:false,pick:false,built:false,q:"",g:"Todos"},draft:{},sigs:{},mtType:null,sub:"peso",rest:null,confirmDel:null,delIds:[],dirtyMeals:false,mealSig:"",slotSig:"",installEvt:null};
+try{const v=JSON.parse(localStorage.getItem("dad-ui")||"null");if(v){if(["hoje","refeicoes","receitas","compras","planos","historico","sttreinos","peso","nos","agenda","ajustes","backup","fgastos","forc","fcontas","fmetas"].includes(v.tab))S.tab=v.tab;if(v.both===true)S.both=true;}
+  const me=localStorage.getItem("dad-me");if(me==="a"||me==="b"){S.me=me;S.sel=me;}}catch(e){}
+const store=()=>{try{localStorage.setItem("dad-ui",JSON.stringify({tab:S.tab,both:S.both}));if(S.me)localStorage.setItem("dad-me",S.me);if(S.couple)localStorage.setItem("dad-couple",S.couple.id);}catch(e){}};
+/* com vários casais, as chaves únicas incluem o casal */
+const oc=c=>S.multi?"couple_id,"+c:c;
+
+/* ---------- cálculos ---------- */
+function pw(p){return S.weights.filter(w=>w.person===p).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);}
+function stats(p){
+  const arr=pw(p),per=S.people[p];if(!arr.length)return{n:0,per};
+  const first=arr[0],last=arr[arr.length-1],lastD=dayNum(last.date);
+  const win=arr.filter(w=>lastD-dayNum(w.date)<=21),a0=win[0],span=lastD-dayNum(a0.date);
+  const rate=span>=7?(a0.kg-last.kg)/span*7:null;
+  const bmi=per.height?last.kg/Math.pow(per.height/100,2):null;
+  const goal=per.goal,tot=goal?first.kg-goal:null;
+  const pct=tot&&tot>0?Math.max(0,Math.min(100,(first.kg-last.kg)/tot*100)):null;
+  return{n:arr.length,per,first,last,lost:first.kg-last.kg,rate,bmi,goal,pct,toGoal:goal?last.kg-goal:null};
+}
+function coach(p){
+  const s=stats(p),name=S.people[p].name;
+  if(!s.n)return{tone:"",text:"Registre o primeiro peso de "+name+" para começar o acompanhamento."};
+  if(s.rate==null)return{tone:"",text:"Registre o peso por pelo menos uma semana para eu avaliar o ritmo de "+name+"."};
+  const r=s.rate;let proj="";
+  if(s.goal&&s.toGoal>0&&r>0.05){const wk=s.toGoal/r;proj=" Nesse ritmo a meta chega por volta de "+new Date(Date.now()+wk*7*864e5).toLocaleDateString("pt-BR",{month:"long",year:"numeric"})+".";}
+  if(r>1.2)return{tone:"warn",text:"Ritmo de "+f1(r)+" kg por semana, acima do ideal. Mantenha as calorias e a proteína e não corte mais."+proj};
+  if(r>=0.3)return{tone:"ok",text:"Ritmo de "+f1(r)+" kg por semana, dentro do esperado. Mantenha o plano."+proj};
+  const k=S.people[p].kcal,nk=k?Math.max(1200,k-100):null;
+  if(r>0)return{tone:"warn",text:"Ritmo lento, "+f1(r)+" kg por semana. Antes de cortar comida, pese as porções por uma semana. Se continuar assim, tire cerca de 100 kcal por dia (meio pão francês e um pouco de arroz) ou some uma caminhada de 30 minutos.",apply:nk&&nk<k?nk:null};
+  return{tone:"bad",text:"O peso está parado ou subindo. Revise porções, bebidas e beliscos por uma semana, pesando tudo, antes de reduzir mais. Não fique abaixo de 1.200 kcal por dia.",apply:nk&&nk<k?nk:null};
+}
+function totals(p){const e=S.log.filter(x=>x.person===p).sort((x,y)=>x.at<y.at?-1:x.at>y.at?1:0);return{kcal:e.reduce((a,x)=>a+x.kcal,0),prot:e.reduce((a,x)=>a+x.prot,0),carb:e.reduce((a,x)=>a+(x.carb||0),0),fat:e.reduce((a,x)=>a+(x.fat||0),0),e};}
+function effAvoid(){return S.both?S.people.a.avoid.concat(S.people.b.avoid):S.people[S.sel].avoid;}
+function visibleRecipes(list){const av=effAvoid().map(norm).filter(Boolean);return list.filter(r=>{const t=norm(r.name+" "+r.ing.map(i=>i.n).join(" "));return !av.some(a=>t.includes(a));});}
+
+/* ---------- dados ---------- */
+function banner(t){const b=$("#banner");b.textContent=t||"";b.hidden=!t;}
+let tt;function toast(t,ms){const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{el.hidden=true;},ms||3200);}
+async function q(p){const r=await p;if(r.error)throw r.error;return r.data;}
+const mapPerson=r=>({name:r.name,height:r.height_cm==null?null:Number(r.height_cm),goal:r.goal_kg==null?null:Number(r.goal_kg),kcal:r.kcal,protein:r.protein,carbs:r.carbs==null?null:r.carbs,fat:r.fat==null?null:r.fat,avoid:Array.isArray(r.avoid)?r.avoid:[],topic:r.ntfy_topic||""});
+async function qAll(mk){let out=[],from=0;for(;;){const r=await q(mk().range(from,from+999));out=out.concat(r||[]);if(!r||r.length<1000)break;from+=1000;}return out;}
+const LOAD={
+  async people(){(await q(S.sb.from("people").select("*"))).forEach(r=>{if(r.id==="a"||r.id==="b")S.people[r.id]=mapPerson(r);});},
+  async weights(){S.weights=(await q(S.sb.from("weights").select("*").order("date"))).map(r=>({person:r.person,date:r.date,kg:Number(r.kg)}));},
+  async meals(){const m={a:[],b:[]};(await q(S.sb.from("meals").select("*").order("position"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name,time:String(r.default_time).slice(0,5),remind:r.remind});});S.meals=m;},
+  async log(){S.day=todayStr();S.logAll=(await qAll(()=>S.sb.from("meal_log").select("*").gte("date",S.histFrom).order("date").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,slot_id:r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein),carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5)}));S.log=S.logAll.filter(x=>x.date===S.day);},
+  async shopping(){const s={};(await q(S.sb.from("shopping").select("*"))).forEach(r=>{s[r.id]={name:r.name,qty:r.qty,cat:r.cat,note:r.note,bought:r.bought,by:r.bought_by,at:r.bought_at};});S.shop=s;},
+  async dayTypes(){const m={a:[],b:[]};(await q(S.sb.from("day_types").select("*").order("position"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name});});S.dayTypes=m;},
+  async mealTimes(){const m={};(await q(S.sb.from("meal_times").select("*"))).forEach(r=>{(m[r.day_type_id]=m[r.day_type_id]||{})[r.meal_id]=String(r.time).slice(0,5);});S.mealTimes=m;},
+  async week(){const w={a:{},b:{}};(await q(S.sb.from("week_plan").select("*"))).forEach(r=>{if(w[r.person])w[r.person][r.dow]=r.day_type_id;});S.week=w;},
+  async over(){const o={a:{},b:{}};(await q(S.sb.from("day_overrides").select("*").gte("date",S.histFrom))).forEach(r=>{if(o[r.person])o[r.person][r.date]=r.day_type_id;});S.over=o;},
+  async plans(){const m={a:[],b:[]};const ps=await q(S.sb.from("workout_plans").select("*").order("position"));const es=await q(S.sb.from("plan_exercises").select("*").order("position"));
+    ps.forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name,exs:[]});});
+    es.forEach(e=>{for(const p of ["a","b"]){const pl=m[p].find(x=>x.id===e.plan_id);if(pl){pl.exs.push({id:e.id,pos:e.position,key:e.ex_key,name:e.ex_name,sets:e.sets,reps:e.reps,rest:e.rest_s});break;}}});S.plans=m;},
+  async wsched(){const m={a:[],b:[]};(await q(S.sb.from("workout_schedule").select("*"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,dow:r.dow,time:String(r.time).slice(0,5),plan:r.plan_id,remind:r.remind});});S.wsched=m;},
+  async sets(){S.sets=(await qAll(()=>S.sb.from("workout_sets").select("*").gte("date",S.histFrom).order("date").order("created_at").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at}));},
+  async sessions(){S.sessions=(await qAll(()=>S.sb.from("workout_sessions").select("*").gte("date",S.histFrom).order("started_at").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:r.ended_at}));},
+  async fin(){await finLoad();},
+  async diet(){try{const m={a:[],b:[]};(await q(S.sb.from("diet_plan").select("*").order("position").order("id"))).forEach(x=>{if(m[x.person])m[x.person].push({id:x.id,meal:x.meal,food:x.food,qty:x.qty||"",kcal:Number(x.kcal)||0,prot:Number(x.protein)||0,carb:Number(x.carbs)||0,fat:Number(x.fat)||0,pos:x.position});});S.diet=m;S.dietOk=true;}catch(e){console.warn("diet_plan",e);S.diet={a:[],b:[]};S.dietOk=false;}},
+  async custom(){S.custom=(await q(S.sb.from("recipes_custom").select("*").order("created_at"))).map(r=>({...(r.data||{}),id:"c-"+r.id,cid:r.id,custom:true,by:r.person}));}
+};
+const ALL=["people","weights","meals","dayTypes","mealTimes","week","over","log","plans","wsched","sets","sessions","custom","shopping","fin","diet"];
+async function load(...names){let ok=true;
+  try{await Promise.all(names.map(n=>LOAD[n]()));S.offline=false;banner("");}
+  catch(e){ok=false;console.error(e);
+    if(isNetErr(e)){S.offline=true;offlineBanner();}
+    else banner("Não consegui carregar os dados. Confira a internet. Se você acabou de atualizar o app, rode o script do banco de dados de novo (guia, parte de atualização).");}
+  applyPending();sched();return ok;}
+let busyBtn=null;
+/* o botão tocado fica "ocupado" enquanto salva: evita salvar duas vezes */
+const armBusy=b=>{busyBtn=b||null;setTimeout(()=>{if(busyBtn===b)busyBtn=null;},0);};
+document.addEventListener("submit",e=>armBusy(e.submitter||e.target.querySelector('[type=submit]')),true);
+document.addEventListener("click",e=>{const b=e.target.closest("button.btn");if(b&&b.type!=="submit")armBusy(b);},true);
+async function mut(promise,loaders,okMsg){
+  const bb=busyBtn;busyBtn=null;if(bb){bb.disabled=true;bb.setAttribute("aria-busy","true");}
+  try{return await mutRun(promise,loaders,okMsg);}finally{if(bb){bb.disabled=false;bb.removeAttribute("aria-busy");}}
+}
+async function mutRun(promise,loaders,okMsg){
+  try{await q(promise);}catch(e){console.error(e);
+    toast(saveErr(e));return false;}
+  if(loaders&&loaders.length)await load(...loaders);if(okMsg)toast(okMsg);return true;
+}
+/* recarga completa: guarda quando foi e de que dia, para não recarregar tudo à toa */
+let lastFull=0,lastFullDay="";
+async function refreshAll(){lastFull=Date.now();lastFullDay=todayStr();
+  if(await load(...ALL)){S.hasData=true;snapSave();return true;}
+  if(S.offline&&!S.hasData&&snapLoad()){S.hasData=true;offlineBanner();sched();}
+  return false;}
+
+/* ---------- sem internet: cópia local dos dados e fila de gravações ---------- */
+const isNetErr=e=>!navigator.onLine||/failed to fetch|fetch failed|networkerror|network request|load failed|err_internet|timeout/i.test(String((e&&(e.message||e.details))||e||""));
+const isAuthErr=e=>!!e&&(e.code==="PGRST301"||e.status===401||/JWT/i.test(e.message||""));
+const saveErr=e=>e&&e.code==="23505"?"Esse item já existe.":isAuthErr(e)?"Sessão expirada. Saia e entre de novo.":isNetErr(e)?"Sem internet: isto só pode ser salvo com conexão.":"Não consegui salvar. Confira a internet.";
+/* cópia dos dados: o app abre com ela quando está sem internet */
+const SNAP_KEYS=["people","weights","meals","logAll","shop","dayTypes","mealTimes","week","over","plans","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom"];
+const snapKey=()=>"dad-snap-"+(S.couple?S.couple.id:"single");
+function snapSave(){try{const o={t:Date.now()};SNAP_KEYS.forEach(k=>{o[k]=S[k];});
+  ["weights","logAll","sets","sessions"].forEach(k=>{o[k]=o[k].filter(x=>!x.pend);});
+  localStorage.setItem(snapKey(),JSON.stringify(o));}catch(e){console.warn("Não consegui guardar a cópia local",e);}}
+function snapLoad(){try{const o=JSON.parse(localStorage.getItem(snapKey())||"null");if(!o||!o.t)return 0;
+  const month=S.fin.month;SNAP_KEYS.forEach(k=>{if(o[k]!==undefined)S[k]=o[k];});S.fin.month=month;
+  S.day=todayStr();S.log=S.logAll.filter(x=>x.date===S.day);S.snapAt=o.t;applyPending();return o.t;}catch(e){console.warn(e);return 0;}}
+function offlineBanner(){
+  if(!S.snapAt&&!S.hasData){banner("Sem internet. Conecte para carregar os dados.");return;}
+  const t=S.snapAt?new Date(S.snapAt):null;
+  banner("Sem internet"+(t?": mostrando os dados salvos em "+pad(t.getDate())+"/"+pad(t.getMonth()+1)+" às "+pad(t.getHours())+":"+pad(t.getMinutes()):"")+". O que você registrar será enviado quando a conexão voltar.");}
+/* fila: {qid, table, op:"insert"|"upsert"|"update", row, eq, conflict, loader, at} */
+let OQ=[];try{OQ=JSON.parse(localStorage.getItem("dad-queue")||"[]");if(!Array.isArray(OQ))OQ=[];}catch(e){OQ=[];}
+function oqSave(){try{localStorage.setItem("dad-queue",JSON.stringify(OQ));}catch(e){}renderNet();}
+function oqQuery(o){let b=S.sb.from(o.table);
+  if(o.op==="insert")return b.insert(o.row);
+  if(o.op==="upsert")return b.upsert(o.row,{onConflict:oc(o.conflict)});
+  b=b.update(o.row);Object.keys(o.eq||{}).forEach(k=>{const v=o.eq[k];b=v===null?b.is(k,null):b.eq(k,v);});return b;}
+/* grava; sem internet, guarda na fila e já mostra na tela */
+async function omut(o,okMsg){
+  const bb=busyBtn;busyBtn=null;if(bb){bb.disabled=true;bb.setAttribute("aria-busy","true");}
+  try{
+    if(navigator.onLine){let r;try{r=await oqQuery(o);}catch(e){r={error:e};}
+      if(!r.error){await load(o.loader);if(okMsg)toast(okMsg);return true;}
+      if(!isNetErr(r.error)){console.error(r.error);toast(saveErr(r.error));return false;}}
+    o.qid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);o.at=new Date().toISOString();
+    /* a mesma marcação de compra ou o mesmo peso do dia: só vale a última */
+    if(o.table==="shopping")OQ=OQ.filter(x=>!(x.table==="shopping"&&x.eq.id===o.eq.id));
+    if(o.table==="weights")OQ=OQ.filter(x=>!(x.table==="weights"&&x.row.person===o.row.person&&x.row.date===o.row.date));
+    OQ.push(o);oqSave();applyPending();sched();
+    toast((okMsg?okMsg+" ":"")+"Sem internet: ficou salvo no celular e vai ser enviado quando a conexão voltar.",4500);return true;
+  }finally{if(bb){bb.disabled=false;bb.removeAttribute("aria-busy");}}
+}
+/* põe na tela o que ainda está na fila (cada recarga do servidor apagaria) */
+function applyPending(){
+  S.weights=S.weights.filter(x=>!x.pend);S.logAll=S.logAll.filter(x=>!x.pend);S.sets=S.sets.filter(x=>!x.pend);S.sessions=S.sessions.filter(x=>!x.pend);
+  for(const o of OQ){const r=o.row,id="tmp-"+o.qid;
+    if(o.table==="weights"){S.weights=S.weights.filter(w=>!(w.person===r.person&&w.date===r.date));S.weights.push({person:r.person,date:r.date,kg:Number(r.kg),pend:true});}
+    else if(o.table==="meal_log")S.logAll.push({id,person:r.person,date:r.date,slot_id:r.slot_id==null||r.slot_id===""?null:isNaN(+r.slot_id)?r.slot_id:+r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein)||0,carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5),pend:true});
+    else if(o.table==="workout_sets")S.sets.push({id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at,pend:true});
+    else if(o.table==="workout_sessions"){
+      if(o.op==="insert")S.sessions.push({id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:null,pend:true});
+      else S.sessions.forEach(x=>{if(x.person===o.eq.person&&x.date===o.eq.date&&x.plan===o.eq.plan_id&&!x.end)x.end=r.ended_at;});}
+    else if(o.table==="shopping"&&S.shop[o.eq.id])Object.assign(S.shop[o.eq.id],{bought:r.bought,by:r.bought_by,at:r.bought_at});
+  }
+  S.log=S.logAll.filter(x=>x.date===S.day);
+}
+/* apagar ou corrigir algo que ainda não foi enviado: mexe só na fila */
+function pendEdit(id,fn){id=String(id);if(!id.startsWith("tmp-"))return false;const i=OQ.findIndex(o=>o.qid===id.slice(4));
+  if(i>=0){fn(OQ[i],i);oqSave();applyPending();sched();}return true;}
+/* envia a fila, na ordem; para no primeiro erro de rede */
+let flushing=false;
+async function flushQueue(){
+  if(flushing||!OQ.length||!S.sb||!navigator.onLine)return;flushing=true;
+  const touched=new Set();let sent=0,dropped=0;
+  try{while(OQ.length){const o=OQ[0];let r;try{r=await oqQuery(o);}catch(e){r={error:e};}
+      if(r.error){if(isNetErr(r.error)||isAuthErr(r.error))break;console.error("Registro descartado",o,r.error);dropped++;}else sent++;
+      OQ.shift();oqSave();touched.add(o.loader);}}
+  finally{flushing=false;}
+  if(touched.size)await load(...touched);
+  if(dropped)toast(dropped+" registro(s) feito(s) sem internet não puderam ser salvos (já existiam ou foram recusados).",6000);
+  else if(sent)toast(sent===1?"O registro feito sem internet foi enviado.":sent+" registros feitos sem internet foram enviados.");
+  renderNet();
+}
+function renderNet(){const el=$("#netpill");if(!el)return;const n=OQ.length,off=!navigator.onLine||!!S.offline;
+  el.hidden=!n&&!off;el.classList.toggle("sync",!off);
+  el.textContent=n?(n===1?"1 para enviar":n+" para enviar"):"Sem internet";
+  el.setAttribute("aria-label",(off?"Sem internet. ":"")+(n?n+" registro(s) aguardando envio. Toque para enviar agora.":""));}
+const pendTag=x=>x&&x.pend?' <span class="pendtag">aguardando envio</span>':"";
+const STALE_MS=5*60*1000;
+/* ao voltar para o app: só recarrega se o tempo real caiu, se passou um tempo ou se virou o dia */
+function refreshIfStale(){flushQueue();if(!rtOk||Date.now()-lastFull>STALE_MS||lastFullDay!==todayStr())refreshAll();}
