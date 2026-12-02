@@ -14,6 +14,7 @@ App de celular (PWA) para casais: dieta, treino, lista de compras e finanças, c
 | `sw.js` | Service worker: guarda os arquivos do app para abrir mais rápido. |
 | `manifest.webmanifest`, `icon-*.png` | Instalação na tela inicial do celular. |
 | `*.sql` | Scripts do banco de dados (veja a ordem abaixo). |
+| `android/` | App Android "A Dois · Gastos", que repassa as notificações do banco (veja Gastos automáticos). |
 
 ### O código em `js/`
 
@@ -139,18 +140,41 @@ Se um celular for trocado ou desativar as notificações, a inscrição antiga �
 
 Quando o banco ou a carteira avisam no celular que houve uma compra, o gasto aparece em **Finanças › Gastos**, no cartão **Gastos detectados**. Lá, cada um é lançado com um toque ou descartado. Nada entra nas contas sem confirmação. Na primeira vez numa loja, o app abre a folha de lançamento já preenchida. Depois disso, ele lembra a categoria e a divisão escolhidas e oferece **Lançar como sugerido**.
 
-Um site (PWA) não consegue ler as notificações de outros apps. Por isso, quem lê é o **MacroDroid**, um app grátis de automação. Ele repassa o texto da notificação para a Edge Function `supabase/functions/gasto`, que tira dali o valor e a loja.
+Um site (PWA) não consegue ler as notificações de outros apps. Por isso, quem lê é um app Android pequeno, o **A Dois · Gastos** (pasta `android/`). Ele não tem anúncios nem dependências. Repassa só as notificações dos apps de banco marcados que mostram um valor em R$, e o resto não sai do celular. Quem recebe é a Edge Function `supabase/functions/gasto`, que tira dali o valor e a loja.
 
 1. Rode o `gastos_detectados.sql` (passo 7 da ordem do banco).
-2. **Publique a função** (o `PUSH_SECRET` e as chaves VAPID não são necessários para ela):
+2. **Publique a função.** Ela não precisa do `PUSH_SECRET` nem das chaves VAPID. Há dois jeitos:
+   - **Pelo painel do Supabase:** Edge Functions → Deploy a new function → Via Editor. Use o nome `gasto` e crie os dois arquivos, `index.ts` e `parse.ts`, com o conteúdo de `supabase/functions/gasto/`. Depois do deploy, desligue **Enforce JWT Verification** nos ajustes da função.
+   - **Pela Supabase CLI:**
+     ```bash
+     supabase functions deploy gasto --no-verify-jwt
+     ```
+
+   A verificação de JWT precisa ficar desligada porque quem chama é o app do celular, com o endereço pessoal, e não um usuário logado.
+3. **Gere o APK.** O GitHub gera sozinho (`.github/workflows/android.yml`) quando algo em `android/` muda. Na `main`, o APK é publicado em Releases, num endereço fixo que o A Dois já conhece. Em outras branches, ele fica nos artefatos da execução, na aba Actions.
+4. **No celular de cada um:** abra A Dois → Mais → Ajustes → **Gastos automáticos** e siga os passos da tela:
+   - Toque em **Baixar o app** e instale. O Android pede para permitir instalar apps baixados pelo navegador.
+   - Toque em **Abrir no app de gastos**: o endereço vai sozinho.
+   - No app de gastos, toque em **Permitir** e ligue o acesso às notificações. Se o Android disser que é uma "configuração restrita", abra Informações do app → menu ⋮ → **Permitir configurações restritas** e tente de novo.
+   - Toque em **Enviar um gasto de teste**. Um gasto de R$ 1,xx deve aparecer em Finanças › Gastos. Descarte-o por lá.
+
+**Atualizar o app de gastos sem desinstalar (opcional).** Sem configurar nada, cada APK sai com uma chave de depuração diferente. Nesse caso, para instalar uma versão nova, é preciso desinstalar a anterior, e aí o endereço e a permissão precisam ser refeitos. Para que todo APK saia com a mesma chave, faça isto uma vez, num computador com Java:
+1. Gere a chave:
    ```bash
-   supabase functions deploy gasto --no-verify-jwt
+   keytool -genkeypair -v -keystore gastos.jks -alias gastos -keyalg RSA -keysize 2048 -validity 10000
    ```
-   O `--no-verify-jwt` é necessário porque quem chama é o MacroDroid, com o endereço pessoal, e não um usuário logado.
-3. **No celular de cada um:** A Dois → Mais → Ajustes → **Gastos automáticos**. Copie o endereço e siga os passos que aparecem na tela:
-   - **Gatilho:** Notificação recebida, com os apps do banco e da carteira.
-   - **Ação:** Requisição HTTP POST com o corpo JSON `{"app": …, "title": …, "text": …}`. Cada campo recebe o texto mágico correspondente do MacroDroid.
-4. Toque em **Enviar teste**. Um gasto de R$ 1,xx deve aparecer em Finanças › Gastos. Descarte-o por lá.
+2. Converta para texto:
+   ```bash
+   base64 -w0 gastos.jks
+   ```
+3. No GitHub, em Settings → Secrets and variables → Actions, crie os segredos:
+   - `GASTOS_KEYSTORE_BASE64`: o texto gerado no passo 2.
+   - `GASTOS_KEYSTORE_PASSWORD` e `GASTOS_KEY_PASSWORD`: as senhas escolhidas no passo 1.
+   - `GASTOS_KEY_ALIAS`: `gastos`.
+
+Guarde o `gastos.jks` fora do repositório.
+
+Outro app de automação (Tasker, MacroDroid…) também serve: basta fazer um POST para o endereço pessoal com o corpo JSON `{"app": …, "title": …, "text": …}`. O modelo está em Ajustes › Gastos automáticos.
 
 Detalhes:
 

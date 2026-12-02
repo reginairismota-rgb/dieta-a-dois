@@ -625,6 +625,10 @@ test("gastos automáticos em Ajustes: mostra o endereço pessoal, troca com segu
     await page.waitForSelector("#cap-url");
     assert.match(await page.textContent("#cap-url"), /\/functions\/v1\/gasto\?k=e{64}$/);
     assert.deepEqual(app.mock.state.writes.find((w) => w.table === "fin_capture_key").args, { p_person: "a", p_renew: false });
+    const open = await page.getAttribute("#cap-open", "href");
+    assert.ok(open.startsWith("adois://gasto?url="), "botão que abre o app de gastos");
+    assert.match(decodeURIComponent(open.split("url=")[1]), /\/functions\/v1\/gasto\?k=e{64}$/, "leva o endereço junto");
+    assert.match(await page.getAttribute("#cap-apk", "href"), /releases\/download\/gastos-android\/a-dois-gastos\.apk$/);
     await page.click("[data-act=caprenew]");
     assert.match(await page.textContent("#cap-url"), /k=e{64}$/, "o primeiro toque não troca");
     await page.click("[data-act=caprenew]");
