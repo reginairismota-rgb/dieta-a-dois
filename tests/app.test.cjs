@@ -646,3 +646,27 @@ test("gastos automáticos em Ajustes: mostra o endereço pessoal, troca com segu
     assert.deepEqual(sem.errors, []);
   } finally { await sem.close(); }
 });
+
+test("orçamento: o que falta gastar do limite (ex.: Mercado) já sai da sobra", async () => {
+  const m = day(0).slice(0, 7), prev = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+  const db = { ...baseDb(),
+    fin_income: [{ id: 1, person: "a", name: "Salário", amount: 6000, active: true }, { id: 2, person: "b", name: "Salário", amount: 4000, active: true }],
+    fin_categories: [{ id: 1, name: "Mercado", position: 1, monthly_limit: 2000 }, { id: 2, name: "Lazer", position: 2 }],
+    fin_expenses: [{ id: 1, date: m + "-01", description: "Feira", amount: 500, category_id: 1, paid_by: "a", scope: "casal" },
+                   { id: 2, date: prev + "-10", description: "Feira", amount: 500, category_id: 1, paid_by: "a", scope: "casal" }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"forc"}' } });
+  try {
+    const { page } = app;
+    // Ana ganha 60% da renda: parte dela na feira 300, e dos 1.500 que faltam do Mercado, 900 já ficam separados
+    const sm = await page.evaluate((x) => { const s = monthSummary(x); return [s.resvAll, s.myResv, s.myLeft]; }, m);
+    assert.deepEqual(sm.map((v) => Math.round(v * 100) / 100), [1500, 900, 4800]);
+    const top = (await page.textContent("#fo-top")).replace(/ /g, " ");
+    assert.match(top, /Sua sobraR\$ 4\.800,00/);
+    assert.match(top, /já sem R\$ 900,00 separados para Mercado/);
+    assert.match(top, /sobra do casal R\$ 8\.000,00/);
+    assert.match((await page.textContent("#fo-cats")).replace(/ /g, " "), /Restam R\$ 1\.500,00/);
+    // mês encerrado não guarda mais nada do limite
+    assert.equal(await page.evaluate((x) => monthSummary(x).myResv, prev), 0);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
