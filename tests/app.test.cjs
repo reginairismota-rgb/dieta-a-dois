@@ -83,9 +83,9 @@ test("registro rápido: igual a ontem e comer de novo", async () => {
   const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"refeicoes"}' } });
   try {
     const { page, mock } = app;
-    assert.equal(await page.textContent('[data-act=repslot][data-id="10"]'), "Igual a ontem");
+    assert.equal(await page.textContent('#slots [data-act=repslot][data-id="10"]'), "Igual a ontem");
     assert.equal(await page.textContent("#recent .pill >> nth=0"), "Marmita550 kcal · P 42", "a mais frequente vem primeiro");
-    await page.click('[data-act=repslot][data-id="10"]');
+    await page.click('#slots [data-act=repslot][data-id="10"]');
     await page.waitForFunction(() => S.log.length === 2);
     assert.deepEqual(mock.state.writes.map((w) => w.rows[0].name), ["Pão com ovo", "Café com leite"]);
     await page.click('#recent .pill:has-text("Marmita")');
@@ -448,7 +448,7 @@ test("botão + abre a folha da aba, salva, fecha e o voltar do celular fecha a f
     await page.waitForSelector("#sh-meal", { state: "hidden" });
     assert.equal(await page.evaluate(() => S.tab), "refeicoes", "o voltar fechou só a folha");
     // "Outra coisa" de uma refeição abre a folha já com a refeição escolhida
-    await page.click('[data-act=regslot][data-id="20"]');
+    await page.click('#slots [data-act=regslot][data-id="20"]');
     assert.ok(await page.isVisible("#sh-meal"));
     assert.equal(await page.inputValue("#lf-slot"), "20");
     assert.deepEqual(app.errors, []);
@@ -601,7 +601,7 @@ test("gastos detectados: lança pela folha, aprende a loja, lança com um toque 
     await page.click("[data-act=fibdel][data-id='3']");
     await page.waitForSelector("#toast .undo");
     assert.equal(db.fin_inbox[2].status, "descartado");
-    assert.ok(await page.isHidden("#fg-inbox"), "a caixa vazia some");
+    await page.waitForSelector("#fg-inbox", { state: "hidden" }); // a caixa vazia some
     await page.click("#toast .undo");
     await page.waitForFunction(() => document.querySelectorAll("#fg-inbox li").length === 1);
     assert.equal(db.fin_inbox[2].status, "novo");
