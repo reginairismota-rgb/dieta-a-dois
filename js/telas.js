@@ -22,9 +22,18 @@ function renderAll(){
   document.querySelectorAll("nav.tabs button").forEach(b=>{if(b.dataset.g===grp)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
   /* indicadores que deslizam até o item ativo (barra de baixo e sub-abas) */
   $("nav.tabs .in").style.setProperty("--gi",Object.keys(GROUPS).indexOf(grp));
-  {const sn=$("#subnav");sn.style.setProperty("--sn",subs.length);sn.style.setProperty("--si",Math.max(0,subs.findIndex(x=>x[0]===cur)));}
+  placeSubnav();
   $("nav.tabs [data-g=dieta]").classList.toggle("nw",S.dot);
 }
+/* sublinhado da sub-aba ativa: mede o botão (larguras variam com o texto e o tamanho de fonte do sistema) e rola a faixa até ele */
+function placeSubnav(){
+  const sn=$("#subnav"),b=sn&&!sn.hidden&&sn.querySelector('[aria-pressed="true"]');if(!b)return;
+  sn.style.setProperty("--sx",b.offsetLeft+"px");sn.style.setProperty("--sw",b.offsetWidth+"px");
+  const l=b.offsetLeft,r=l+b.offsetWidth;
+  if(l<sn.scrollLeft+16)sn.scrollLeft=Math.max(0,l-16);else if(r>sn.scrollLeft+sn.clientWidth-16)sn.scrollLeft=r-sn.clientWidth+16;
+}
+addEventListener("resize",placeSubnav);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(placeSubnav);
 /* atalho para a pesagem no Início: aparece quando faz uma semana (ou nunca) */
 function renderHojePeso(){
   const el=$("#hoje-peso");if(!el)return;const w=pw(S.sel),last=w[w.length-1];

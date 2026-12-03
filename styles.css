@@ -156,7 +156,8 @@ nav.tabs button[aria-current="page"]{color:var(--me);background:var(--me-soft);f
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:var(--r-sm);font-size:14px;z-index:9;max-width:calc(100vw - 32px);text-align:center}
 @media (prefers-reduced-motion:no-preference){.bar>span{transition:width .3s ease}}
 
-#subnav{display:flex;width:100%}#subnav button{flex:1}
+#subnav{display:flex;width:100%;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}#subnav::-webkit-scrollbar{display:none}
+#subnav button{flex:1 0 auto;padding:12px 10px;white-space:nowrap}
 .cal-h{font-size:11px;color:var(--ink2);text-align:center;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .cal-d{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;min-height:58px;padding:5px 2px 4px;border-radius:var(--r-sm);border:1.5px solid var(--line);background:var(--surface2);overflow:hidden}
@@ -221,8 +222,9 @@ input::placeholder,textarea::placeholder{color:var(--ink3)}
 .sec{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 0}
 .hero{border-radius:var(--r-xl);padding:20px;background:linear-gradient(150deg,var(--me-soft),var(--surface-end) 72%);border:1px solid var(--line-soft);display:flex;flex-direction:column;gap:12px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tile{background:var(--surface2);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px;min-width:0}
-.tile b{font-family:var(--font-display);font-size:22px;line-height:1.1}
+.tile{background:var(--surface2);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px;min-width:0;container-type:inline-size}
+/* valor encolhe com a largura do card (fonte grande do sistema ou tela estreita); se ainda não couber, quebra entre o R$ e o número */
+.tile b{font-family:var(--font-display);font-size:min(22px,14cqi);line-height:1.15;overflow-wrap:anywhere}
 .tile.hl{background:var(--me-soft);box-shadow:inset 0 0 0 1px var(--me)}
 .subtabs{display:flex;border-bottom:1px solid var(--line);margin:0 -2px}
 .subtabs button{flex:1;background:transparent;border:0;border-bottom:3px solid transparent;padding:12px 4px;font-weight:600;color:var(--ink2);min-height:46px}
@@ -454,14 +456,18 @@ nav.tabs .in::before{content:"";position:absolute;top:0;bottom:0;left:0;width:20
 nav.tabs button{z-index:1}
 nav.tabs button[aria-current="page"]{background:transparent}
 #subnav{position:relative}
-#subnav::after{content:"";position:absolute;left:0;bottom:0;height:3px;border-radius:3px;width:calc(100%/var(--sn,1));background:var(--me);transform:translateX(calc(var(--si,0)*100%))}
+/* posição e largura medidas do botão ativo (os botões têm larguras diferentes) */
+#subnav::after{content:"";position:absolute;left:0;bottom:0;height:3px;border-radius:3px;width:var(--sw,0);background:var(--me);transform:translateX(var(--sx,0))}
 #subnav button[aria-pressed="true"]{border-bottom-color:transparent}
 @media (prefers-reduced-motion:no-preference){
   nav.tabs .in::before{transition:transform .28s var(--ease)}
-  #subnav::after{transition:transform .25s var(--ease)}
+  #subnav::after{transition:transform .25s var(--ease),width .25s var(--ease)}
 }
 
 /* gastos detectados: botões numa linha própria */
 ul.clean>li.ibx{flex-wrap:wrap}
 .ibx .acts{display:flex;gap:8px;width:100%;justify-content:flex-end;align-items:center}
 .steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+/* Compras: filtro ocupa a largura e "Nova semana" fica à direita quando quebra de linha */
+#seg{flex:1 1 auto}#seg button{flex:1}
+#newweek{margin-left:auto}
