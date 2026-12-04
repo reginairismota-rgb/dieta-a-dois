@@ -166,7 +166,7 @@ function rcpCard(r){
 function renderReceitas(){
   const own=S.people[S.sel].avoid,other=S.people[S.sel==="a"?"b":"a"].name;
   $("#avoid-title").textContent="O que não entra para "+S.people[S.sel].name;
-  $("#avoid-help").textContent=S.both?"Cozinhando para os dois: também escondo o que "+other+" não come.":"Alergias e alimentos que "+S.people[S.sel].name+" não come. As receitas abaixo já escondem tudo isso.";
+  $("#avoid-help").textContent=S.both?"Também escondo o que "+other+" não come.":"As receitas já escondem estes alimentos.";
   $("#bothbtn").setAttribute("aria-pressed",S.both?"true":"false");
   document.querySelectorAll("[data-act=rtype]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===S.rtype?"true":"false"));
   $("#avoid").innerHTML=own.length?own.map((a,i)=>`<span class="tag">${esc(a)}<button class="x" type="button" data-act="delavoid" data-i="${i}" aria-label="Remover ${esc(a)}">×</button></span>`).join(""):`<span class="empty">Nada na lista.</span>`;

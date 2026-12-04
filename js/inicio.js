@@ -7,12 +7,12 @@ function show(id){["boot","need","auth","casal","pick","app"].forEach(x=>{$("#"+
   if(id!=="app"){closeSheet(true);$("#fab").hidden=true;}}
 function showAuth(){show("auth");$("#lg-msg").textContent="";lgModeUI();}
 function lgModeUI(){const up=S.signup;$("#lg-title").textContent=up?"Criar conta":"Entrar";$("#lg-btn").textContent=up?"Criar conta":"Entrar";
-  $("#lg-pass").autocomplete=up?"new-password":"current-password";$("#lg-mode").textContent=up?"Já tenho conta: entrar":"Não tenho conta: criar conta";$("#lg-msg").textContent=up?"A senha precisa ter pelo menos 6 caracteres.":"";}
+  $("#lg-pass").autocomplete=up?"new-password":"current-password";$("#lg-mode").textContent=up?"Já tenho conta":"Criar conta";$("#lg-msg").textContent=up?"A senha precisa ter pelo menos 6 caracteres.":"";}
 $("#loginf").addEventListener("submit",async e=>{e.preventDefault();const msg=$("#lg-msg"),email=$("#lg-email").value.trim(),password=$("#lg-pass").value;
   if(S.signup){msg.textContent="Criando conta…";
     const {data,error}=await S.sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
     if(error){msg.textContent=/not allowed|disabled/i.test(error.message||"")?"A criação de contas está desligada no Supabase. Peça para quem cuida do app criar a sua conta.":/registered|exists/i.test(error.message||"")?"Esse e-mail já tem conta. Toque em “Já tenho conta: entrar”.":/password/i.test(error.message||"")?"Senha fraca. Use pelo menos 6 caracteres.":"Não consegui criar a conta: "+(error.message||"confira a internet.");return;}
-    if(!data.session){msg.textContent="Conta criada. Abra o e-mail que chegou para confirmar e depois entre aqui.";S.signup=false;$("#lg-title").textContent="Entrar";$("#lg-btn").textContent="Entrar";$("#lg-mode").textContent="Não tenho conta: criar conta";$("#lg-pass").value="";return;}
+    if(!data.session){msg.textContent="Conta criada. Abra o e-mail que chegou para confirmar e depois entre aqui.";S.signup=false;$("#lg-title").textContent="Entrar";$("#lg-btn").textContent="Entrar";$("#lg-mode").textContent="Criar conta";$("#lg-pass").value="";return;}
     $("#lg-pass").value="";await enter();return;}
   msg.textContent="Entrando…";
   const {error}=await S.sb.auth.signInWithPassword({email,password});
@@ -31,14 +31,14 @@ async function loadCouple(){
 }
 function renderCouple(){
   const el=$("#couple-body");if(!el)return;
-  if(!S.multi){el.innerHTML=`<p class="muted small">Para ter espaços separados para outros casais, rode uma vez o arquivo <b>casais.sql</b> no Supabase (SQL Editor, New query, cole tudo e Run) e abra o app de novo.</p>`;return;}
+  if(!S.multi){el.innerHTML=`<p class="muted small">Para separar casais, rode o <b>casais.sql</b> no Supabase e abra o app de novo.</p>`;return;}
   const c=S.couple;if(!c)return;
   const sig=c.id+c.name+c.invite_code+S.members;if(el.dataset.sig===sig&&el.innerHTML)return;el.dataset.sig=sig;
   el.innerHTML=`<form class="f" id="cnf"><label>Nome do casal<input type="text" id="cn-name" value="${esc(c.name)}" autocomplete="off" required></label><button class="btn ghost" type="submit">Salvar nome</button></form>
-    <p class="muted small">${S.members>=2?"As duas contas do casal já estão aqui.":"Para a outra pessoa entrar neste espaço: ela cria a conta dela no app e digita este código de convite."}</p>
+    <p class="muted small">${S.members>=2?"As duas contas já estão aqui.":"Código para a outra pessoa entrar:"}</p>
     <div class="code">${esc(c.invite_code)}</div>
     <div class="row"><button class="btn ghost sm" type="button" data-act="copyinvite">Enviar convite</button><button class="btn ghost sm" type="button" data-act="newinvite">Gerar código novo</button></div>
-    <p class="muted small">Outro casal (por exemplo, amigos) não usa este código: cada pessoa de lá cria a própria conta e toca em “Criar o espaço de um casal novo”. Os dados de cada casal ficam separados.</p>`;
+    ${info("Outro casal não usa este código: cria a própria conta e toca em “Criar um casal novo”.")}`;
 }
 document.addEventListener("submit",async e=>{
   const id=e.target.id;if(!["cjf","ccf","cnf"].includes(id))return;e.preventDefault();

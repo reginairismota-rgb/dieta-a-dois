@@ -66,7 +66,7 @@ function renderRelatorio(){
       <div class="small muted">Só de ${esc(S.people.a.name)}: ${brl(fin.own.a)} · só de ${esc(S.people.b.name)}: ${brl(fin.own.b)}${fin.bills?` · contas fixas pagas: ${fin.paid} de ${fin.bills}`:""}</div></div>`:"";
   const html=`<div class="mnav"><button class="btn ghost sm" type="button" data-act="repm" data-d="-1" aria-label="Mês anterior">‹</button><h3 class="cap">${esc(fMonthName(m))}</h3><button class="btn ghost sm" type="button" data-act="repm" data-d="1" aria-label="Próximo mês"${m>=curMonth()?" disabled":""}>›</button></div>
     <div class="duo">${rs.map((r,i)=>repPersonHTML(i?"b":"a",r)).join("")}</div>${ft}
-    <p class="muted small">Dias na meta: entre 80% e 105% da meta de calorias, contando só os dias com refeição registrada.</p>
+    ${info("Dias na meta: entre 80% e 105% das calorias, só nos dias com refeição registrada.")}
     <div><button class="btn ghost sm" type="button" data-act="repshare">Compartilhar resumo</button></div>`;
   setHTML(el,"rep",html);
 }

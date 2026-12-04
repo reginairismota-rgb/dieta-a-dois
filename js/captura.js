@@ -27,21 +27,21 @@ function renderCapture(){const el=$("#cap-box");if(!el||!S.me)return;const C=S.c
     ${C.err?`<p class="small late">${esc(C.err)}</p><div><button class="btn ghost sm" type="button" data-act="caprefresh">Tentar de novo</button></div>`
       :url?`<div class="code" id="cap-url">${esc(url)}</div>
     <div class="row"><button class="btn sm" type="button" data-act="capcopy">Copiar endereço</button><button class="btn ghost sm" type="button" data-act="captest">Enviar teste</button><button class="btn ghost sm${armCls("caprenew")}" type="button" data-act="caprenew">${armTxt("caprenew","Trocar endereço")}</button></div>
-    <p class="muted small">Este endereço é só seu e funciona como uma senha: quem tiver ele consegue pôr gastos na sua caixa. Se vazar, toque em Trocar endereço.</p>`
+    <p class="muted small">Funciona como senha. Se vazar, troque.</p>`
       :`<p class="muted small">Buscando…</p>`}
     <h3>No celular (Android)</h3>
     <ol class="steps small">
-      <li>Baixe e instale o app <b>A Dois · Gastos</b> (grátis, sem anúncios). O Android vai pedir para permitir instalar apps baixados pelo navegador.</li>
-      <li>Toque em <b>Abrir no app de gastos</b>. O endereço vai sozinho. Se não abrir, copie o endereço e cole lá.</li>
+      <li>Baixe e instale o app <b>A Dois · Gastos</b> (grátis, sem anúncios). </li>
+      <li>Toque em <b>Abrir no app de gastos</b>. Se não abrir, copie o endereço e cole lá.</li>
       <li>No app de gastos, toque em <b>Permitir</b> e ligue o acesso às notificações. Depois, toque em <b>Enviar um gasto de teste</b>.</li>
     </ol>
     <div class="row"><a class="btn sm" id="cap-apk" href="${esc(capApk())}">Baixar o app</a>${url?`<a class="btn ghost sm" id="cap-open" href="${esc(capLink(C.token))}">Abrir no app de gastos</a>`:""}</div>
     <details class="small"><summary>Usar outro app de automação (Tasker, MacroDroid…)</summary>
-      <p class="muted small">Crie uma ação de requisição HTTP <b>POST</b> para o endereço acima, disparada quando chegar uma notificação do banco, com este corpo em <b>JSON</b>. Troque cada texto em maiúsculas pelo nome do app, pelo título e pelo texto da notificação.</p>
+      <p class="muted small"><b>POST</b> para o endereço acima a cada notificação do banco, com este <b>JSON</b> (troque o que está em maiúsculas).</p>
       <div class="code">${esc(CAP_BODY)}</div>
       <div><button class="btn ghost sm" type="button" data-act="capcopybody">Copiar corpo</button></div>
     </details>
-    <p class="muted small">Reconhece Nubank, Itaú, Bradesco, Santander, Inter, C6, PicPay, Mercado Pago, Google Wallet e Samsung Wallet, e tenta ler os outros bancos. Pix e transferências recebidas, estornos e avisos de fatura são ignorados. Nada é lançado sozinho: os gastos esperam sua confirmação em Finanças › Gastos.</p>`);}
+    ${info("Reconhece Nubank, Itaú, Bradesco, Santander, Inter, C6, PicPay, Mercado Pago, Google Wallet e Samsung Wallet, e tenta os outros. Ignora Pix recebido, estornos e faturas. Nada é lançado sem sua confirmação.")}`);}
 async function capCopy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok);}catch(e){toast("Toque e segure no texto para copiar.");}}
 Object.assign(ACT,{
   capcopy(){if(S.cap.token)capCopy(capUrl(S.cap.token),"Endereço copiado. Cole no app A Dois · Gastos.");},

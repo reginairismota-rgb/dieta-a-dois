@@ -101,7 +101,7 @@ function billStatus(b,m){
 function goalSaved(g,p){return sum(S.fin.moves.filter(x=>x.goal===g.id&&(!p||x.person===p)));}
 
 /* telas */
-function finNeedHTML(){return `<h2>Falta preparar o banco</h2><p class="muted small">Para usar as finanças, rode uma vez o arquivo <b>financas.sql</b> no Supabase (SQL Editor, New query, cole tudo e Run). Depois recarregue o app.</p>`;}
+function finNeedHTML(){return `<h2>Falta preparar o banco</h2><p class="muted small">Rode o <b>financas.sql</b> no Supabase e recarregue o app.</p>`;}
 function fillSelect(el,opts,keep){const sig=JSON.stringify(opts);if(el.dataset.sig===sig)return;const cur=el.value;el.innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join("");el.dataset.sig=sig;if(keep!==false&&opts.some(o=>String(o[0])===cur))el.value=cur;}
 function monthNav(){const m=S.fin.month;return `<div class="mnav"><button class="btn ghost sm" type="button" data-act="fmonth" data-k="-1" aria-label="Mês anterior">‹</button><h2 class="cap">${esc(fMonthName(m))}</h2><button class="btn ghost sm" type="button" data-act="fmonth" data-k="1" aria-label="Próximo mês">›</button></div>${m!==curMonth()?`<button class="btn ghost sm" type="button" data-act="fmonth" data-k="0" style="align-self:flex-start">Voltar para este mês</button>`:""}`;}
 function shareOpts(){const sa=propShareA(),a=Math.round(sa*100);return[["prop","Proporcional à renda ("+pname("a")+" "+a+"%, "+pname("b")+" "+(100-a)+"%)"],["50","Meio a meio"],["a","Só "+pname("a")+" (100%)"],["b","Só "+pname("b")+" (100%)"],["pct","Outra divisão…"]];}
@@ -127,12 +127,11 @@ function renderFin(){
     <div class="tile"><span class="muted small">Gastos do casal</span><b class="tnum">${brl(sm.casalTot)}</b>${varTxt(sm.casalTot,prev.casalTot)}</div>
     <div class="tile hl"><span class="muted small">Sua parte + só seus</span><b class="tnum">${brl(sm.myPart+sm.mineTot)}</b>${varTxt(sm.myPart+sm.mineTot,prev.myPart+prev.mineTot)}</div></div>`);
   const ib=myInbox(),ibEl=$("#fg-inbox");ibEl.hidden=!ib.length;
-  setHTML(ibEl,"fginbox",ib.length?`<div class="row spread"><h2>Gastos detectados</h2><span class="badge">${ib.length}</span></div><p class="muted small">Vieram das notificações do banco. Confira e lance, ou descarte.</p><ul class="clean">${ib.map(x=>{const r=finRule(x.merchant),sug=r?" · "+esc(catName(r.cat))+" · "+(r.casal?"do casal":"só seu"):"";
+  setHTML(ibEl,"fginbox",ib.length?`<div class="row spread"><h2>Gastos detectados</h2><span class="badge">${ib.length}</span></div><ul class="clean">${ib.map(x=>{const r=finRule(x.merchant),sug=r?" · "+esc(catName(r.cat))+" · "+(r.casal?"do casal":"só seu"):"";
     return `<li class="ibx"><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(x.merchant||"Loja não identificada")}</b><span class="muted small">${esc([x.source,ibWhen(x.at)].filter(Boolean).join(" · "))}${sug}</span></span><span class="tnum" style="white-space:nowrap"><b>${brl(x.amount)}</b></span>
       <span class="acts"><button class="x" type="button" data-act="fibdel" data-id="${x.id}" aria-label="Descartar ${esc(x.merchant||"gasto")}">×</button>${r?`<button class="btn ghost sm" type="button" data-act="fibedit" data-id="${x.id}">Mudar</button>`:""}<button class="btn sm" type="button" data-act="fibok" data-id="${x.id}">${r?"Lançar como sugerido":"Lançar"}</button></span></li>`;}).join("")}</ul>`:"");
   const d=debt(),ls=F.setl.slice(-4).reverse();
   setHTML($("#fg-acerto"),"fgacerto",`<h2>Acerto do casal</h2>`+(d?`<p><b class="${d.from===me?"late":"good"}">${esc(pname(d.from))} deve ${brl(d.amount)} para ${esc(pname(d.to))}.</b></p>
-    <p class="muted small">Soma de todos os gastos do casal, já descontada a parte de cada um e os acertos feitos.</p>
     <form class="f" id="fsf"><label>Valor do acerto (R$)<input type="text" id="fs-amt" inputmode="decimal" value="${esc(String(d.amount.toFixed(2)).replace(".",","))}" autocomplete="off"></label><button class="btn" type="submit">Registrar que ${esc(pname(d.from))} pagou</button></form>`
     :`<p class="good">Tudo acertado entre vocês.</p>`)+
     (ls.length?`<details><summary>Últimos acertos</summary><ul class="clean">${ls.map(s=>`<li><span class="small"><span class="tnum">${fmtDM(s.date)}</span> · ${esc(pname(s.from))} pagou ${brl(s.amount)} para ${esc(pname(s.to))}</span><button class="x" type="button" data-act="fdelsetl" data-id="${s.id}" aria-label="Apagar acerto">×</button></li>`).join("")}</ul></details>`:""));
@@ -153,7 +152,7 @@ function renderFin(){
   const fixRow=b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp),v=pe?pe.amount:b.amount,part=b.scope==="casal"?(pe?v*shareOf(pe,me):v*(me==="a"?propShareA():1-propShareA())):v;
     return `<li><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(b.name)} ${b.scope==="casal"?"":'<span class="badge">só seu</span>'}</b><span class="muted small">dia ${b.day} · ${esc(catName(b.cat))} · <span class="${pay?"good":"late"}">${pay?"paga":"a pagar"}</span>${b.scope==="casal"?" · sua parte "+brl(part):""}</span></span><span class="tnum" style="white-space:nowrap">${brl(v)}</span></li>`;};
   const fixTot=sum(fixAll.map(b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp);return pe?pe.amount:b.amount;}));
-  setHTML($("#fo-fix"),"fofix",`<div class="row spread"><h2>Gastos fixos do mês</h2><span class="tnum"><b>${brl(fixTot)}</b></span></div>`+(fixAll.length?`<ul class="clean">${fixAll.map(fixRow).join("")}</ul><p class="muted small">Do casal e os só seus. Cadastre ou marque como paga na aba Contas.</p>`:`<p class="empty">Nenhuma conta fixa. Cadastre aluguel, luz, internet etc. na aba Contas.</p><div><button class="btn ghost sm" type="button" data-act="tab" data-tab="fcontas">Ir para Contas</button></div>`));
+  setHTML($("#fo-fix"),"fofix",`<div class="row spread"><h2>Gastos fixos do mês</h2><span class="tnum"><b>${brl(fixTot)}</b></span></div>`+(fixAll.length?`<ul class="clean">${fixAll.map(fixRow).join("")}</ul>`:`<p class="empty">Nenhuma conta fixa. Cadastre aluguel, luz, internet etc. na aba Contas.</p><div><button class="btn ghost sm" type="button" data-act="tab" data-tab="fcontas">Ir para Contas</button></div>`));
   const spent={},pend={},pspent={};
   sm.ex.forEach(e=>{spent[e.cat||0]=(spent[e.cat||0]||0)+e.amount;});
   sm.fix.forEach(b=>{if(b.scope!=="casal"&&b.scope!==me)return;spent[b.cat||0]=(spent[b.cat||0]||0)+b.amount;pend[b.cat||0]=(pend[b.cat||0]||0)+b.amount;});
@@ -179,7 +178,7 @@ function renderFin(){
       <button class="x" type="button" data-act="fdelbill" data-id="${b.id}" aria-label="Apagar conta ${esc(b.name)}">×</button></li>`;};
   const open=bills.filter(b=>!billPay(b,m)),tot=sum(bills.map(b=>b.amount)),openTot=sum(open.map(b=>b.amount));
   setHTML($("#fc-list"),"fclist",monthNav()+`<div class="row spread"><h2>Contas do mês</h2><span class="muted small tnum">${bills.length-open.length} de ${bills.length} pagas</span></div>`+
-    (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul><p class="muted small">“Paguei” lança o gasto automaticamente, com a divisão proporcional quando a conta é do casal.</p>`:emptyBox("bill","Nenhuma conta fixa","Aluguel, luz, internet… com aviso antes de vencer.",emptyBtn("sheet",'data-id="sh-conta"',"Nova conta"))));
+    (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul>${info("“Paguei” lança o gasto, dividido proporcionalmente quando a conta é do casal.")}`:emptyBox("bill","Nenhuma conta fixa","Aluguel, luz, internet… com aviso antes de vencer.",emptyBtn("sheet",'data-id="sh-conta"',"Nova conta"))));
 
   /* Metas */
   const goals=F.goals.filter(g=>!g.archived);

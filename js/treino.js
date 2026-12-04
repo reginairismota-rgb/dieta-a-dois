@@ -74,8 +74,8 @@ function trList(){
   else h+=`<div class="card">${emptyBox("gym","Nenhum treino ainda","Crie o primeiro logo abaixo (ex.: Treino A, pernas) ou importe um arquivo CSV.")}</div>`;
   h+=`<div class="card"><form class="f" id="np-form"><label style="flex-basis:100%">Novo treino<input type="text" id="np-name" placeholder="Ex.: Treino A, pernas e glúteos" autocomplete="off" required></label><button class="btn" type="submit">Criar treino</button></form>
     <div class="row" style="margin-top:12px"><label class="btn ghost sm">Importar CSV<input type="file" class="csvin" data-auto="plano" multiple hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="treino">Baixar modelo</button>${plans.length?`<button class="btn ghost sm" type="button" data-act="bkcsv" data-k="fichas">Exportar</button>`:""}</div>
-    <p class="muted small">Ou mande um arquivo CSV com as colunas <b>treino, exercicio, series, repeticoes, descanso_s</b>. Cada treino do arquivo vira um card aqui em Meus treinos, pronto para iniciar.</p>${S.trImp?`<p class="small ${S.trImp.ok?"good":"late"}" role="status">${esc(S.trImp.t)}</p>`:""}</div>`;
-  h+=`<div class="card"><h3>Cronômetro de descanso</h3><p class="muted small">Ao registrar uma série ele começa sozinho. Para usar solto:</p><div class="row">${[30,60,90,120].map(s=>`<button class="btn ghost sm" type="button" data-act="freerest" data-s="${s}">${s} s</button>`).join("")}</div></div>`;
+    ${info("Colunas do CSV: <b>treino, exercicio, series, repeticoes, descanso_s</b>. Cada treino vira um card aqui.")}${S.trImp?`<p class="small ${S.trImp.ok?"good":"late"}" role="status">${esc(S.trImp.t)}</p>`:""}</div>`;
+  h+=`<div class="card"><h3>Cronômetro de descanso</h3>${info("Começa sozinho ao registrar uma série.")}<div class="row">${[30,60,90,120].map(s=>`<button class="btn ghost sm" type="button" data-act="freerest" data-s="${s}">${s} s</button>`).join("")}</div></div>`;
   return h;
 }
 function trOverview(pl){
@@ -117,7 +117,7 @@ function trSession(pl){
     h+=`</article>`;
   });
   if(edit)h+=`<div><button class="btn" type="button" data-act="addex">Adicionar exercício</button></div>`;
-  else h+=`<button class="btn ghost bigbtn" type="button" data-act="addex">+ Adicionar exercício</button><p class="muted small">No menu ⋯ de cada exercício você muda séries, repetições e descanso, troca, reordena ou remove. As mudanças ficam salvas no treino para as próximas vezes.</p>`;
+  else h+=`<button class="btn ghost bigbtn" type="button" data-act="addex">+ Adicionar exercício</button>${info("No menu ⋯ de cada exercício: séries, repetições, descanso, trocar, reordenar ou remover. Fica salvo no treino.")}`;
   return h;
 }
 /* painel de edição de um exercício durante o treino (estilo Gym Day) */

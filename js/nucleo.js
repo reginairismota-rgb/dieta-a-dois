@@ -10,6 +10,7 @@ const nowHM=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinute
 const dayNum=s=>{const [y,m,d]=s.split("-").map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5);};
 const dayStr=n=>{const d=new Date(n*864e5);return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate());};
 const fmtDM=s=>{const p=s.split("-");return p[2]+"/"+p[1];};
+const info=t=>`<details class="info"><summary aria-label="Mais informações">ⓘ</summary><p class="muted small">${t}</p></details>`;
 const f1=n=>(Math.round(n*10)/10).toFixed(1).replace(".",",");
 const num=v=>{const n=parseFloat(String(v).replace(",","."));return isFinite(n)&&n>0?n:null;};
 const norm=s=>String(s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
@@ -82,7 +83,7 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=38;
+const APP_VERSION=39;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),

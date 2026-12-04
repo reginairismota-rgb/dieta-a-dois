@@ -121,6 +121,13 @@ ul.clean>li:first-child{border-top:0}
 .coach.warn{border-left-color:var(--warn)} .coach.ok{border-left-color:var(--ok)} .coach.bad{border-left-color:var(--bad)}
 details>summary{cursor:pointer;font-weight:600;padding:4px 0;min-height:32px}
 details[open]>summary{margin-bottom:8px}
+.info>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;padding:0;border-radius:50%;color:var(--ink2);font-weight:500;font-size:17px}
+.info>summary::-webkit-details-marker{display:none}
+.info[open]>summary{color:var(--me);margin-bottom:0}
+.info>p{margin:0}
+.card{position:relative}
+.card>.info>summary{position:absolute;top:10px;right:10px}
+.card>.info:not([open]){margin-top:-12px}
 
 .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:var(--surface)}
 .seg button{background:transparent;border:0;padding:8px 14px;min-height:44px;font-weight:500}

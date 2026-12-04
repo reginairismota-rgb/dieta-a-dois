@@ -67,7 +67,7 @@ function renderAgenda(){
   $("#ag-detail").innerHTML=`<h2 class="cap">${esc(fmtLong(ds))}</h2>
     <div><p class="label">Tipo de dia${ovId?" (só esta data)":" (semana padrão)"}</p>
     <div class="row" style="margin-top:6px">${types.map(x=>`<button type="button" class="chip" data-act="setover" data-t="${esc(x.id)}" aria-pressed="${t&&t.id===x.id}">${esc(x.name)}</button>`).join("")||`<span class="empty">Crie tipos em Mais, Ajustes.</span>`}${ovId?`<button type="button" class="btn ghost sm" data-act="clearover">Voltar ao padrão</button>`:""}</div>
-    <p class="muted small" style="margin-top:6px">Mudar aqui altera só este dia. Os horários e lembretes seguem o tipo escolhido.</p></div>
+    ${info("Muda só este dia. Horários e lembretes seguem o tipo escolhido.")}</div>
     <div><p class="label">Refeições</p><ul class="clean">${meals||`<li class="empty">Sem refeições no plano.</li>`}</ul>${extra?`<p class="muted small">Fora do plano: ${extra} registro${extra>1?"s":""}.</p>`:""}</div>
     ${w?`<p><span class="label">Peso</span> <b class="tnum">${f1(w.kg)} kg</b></p>`:""}
     <div><p class="label">Treino</p>${wk.length?`<ul class="clean">${wk.map(g=>`<li style="align-items:flex-start"><span>${esc(g.name)}</span><span class="muted small tnum" style="text-align:right">${g.sets.map(s=>kgTxt(s.kg)+" kg × "+s.reps).join(" · ")}</span></li>`).join("")}</ul>`:`<p class="empty">Nenhum treino registrado.</p>`}</div>`;
@@ -124,7 +124,7 @@ function trPickerShell(){
   return `<div class="row spread"><button class="btn ghost sm" type="button" data-act="pkback">← Voltar</button><h2>${S.tr.swap?"Trocar exercício":"Escolher exercício"}</h2></div>
     <div class="card"><input type="text" id="pk-q" placeholder="Buscar (ex.: agachamento, rosca, prancha)" autocomplete="off" value="${esc(S.tr.q)}"><div class="row" id="pk-g"></div></div>
     <div id="pk-list" style="display:flex;flex-direction:column;gap:8px"></div>
-    <div class="card"><h3>Exercício personalizado</h3><p class="muted small">Sem foto. Use para algo que não está na lista.</p><div class="row"><input type="text" id="pk-custom" placeholder="Nome do exercício" autocomplete="off" class="grow"><button class="btn ghost" type="button" data-act="pkcustom">Adicionar</button></div></div>`;
+    <div class="card"><h3>Exercício personalizado</h3><div class="row"><input type="text" id="pk-custom" placeholder="Nome do exercício" autocomplete="off" class="grow"><button class="btn ghost" type="button" data-act="pkcustom">Adicionar</button></div></div>`;
 }
 /* ----- cronômetro de descanso ----- */
 let restT=null,actx=null,wl=null;

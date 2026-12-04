@@ -21,11 +21,11 @@ async function pushSave(sub){const j=sub.toJSON();
   await q(S.sb.from("push_subscriptions").upsert({person:S.me,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,user_agent:navigator.userAgent.slice(0,200)},{onConflict:"endpoint"}));}
 const PUSH_TXT={
   "sem-chave":"A notificação direta ainda não foi configurada neste app (falta a chave em config.js; veja o README).",
-  "sem-suporte":"Este navegador não aceita notificação direta. Use o ntfy.",
-  "ios-instalar":"No iPhone, a notificação direta só funciona com o app instalado: toque em Compartilhar e depois em “Adicionar à Tela de Início”, abra o app por lá e volte aqui.",
-  "bloqueado":"As notificações deste app estão bloqueadas no celular. Libere nas configurações do navegador (Notificações) e volte aqui.",
-  "ativo":"Ativada neste celular. Os lembretes e avisos chegam aqui mesmo com o app fechado.",
-  "inativo":"Receba os avisos direto no celular, sem precisar do ntfy."};
+  "sem-suporte":"Este navegador não aceita. Use o ntfy.",
+  "ios-instalar":"No iPhone, instale antes: Compartilhar › “Adicionar à Tela de Início”.",
+  "bloqueado":"Bloqueadas. Libere nas configurações do navegador.",
+  "ativo":"Ativada neste celular.",
+  "inativo":"Avisos direto no celular, sem o ntfy."};
 async function renderPush(){const el=$("#push-box");if(!el)return;const st=await pushState();S.pushSt=st;
   if(st==="ativo"&&!S.pushSynced&&navigator.onLine){S.pushSynced=true;const sub=await pushSub();if(sub)pushSave(sub).catch(e=>console.warn("inscrição",e));}
   const btns=st==="inativo"?`<button class="btn sm" type="button" data-act="pushon">Ativar neste celular</button>`

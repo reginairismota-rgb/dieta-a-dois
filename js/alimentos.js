@@ -105,9 +105,9 @@ function calcRender(){
   const base=per.goal||w*0.85,pr=Math.min(200,Math.round(1.4*base)),fat=Math.round(k*0.27/9),carb=Math.max(0,Math.round((k-4*pr-9*fat)/4));
   const wk=Math.max(0,(tdee-k)*7/7700);
   out.innerHTML=`<div class="tiles"><div class="tile"><span class="muted small">Metabolismo basal</span><b class="tnum">${Math.round(tmb)} kcal</b></div><div class="tile"><span class="muted small">Gasto por dia</span><b class="tnum">${Math.round(tdee)} kcal</b></div><div class="tile hl"><span class="muted small">Meta sugerida</span><b class="tnum">${k} kcal</b></div><div class="tile"><span class="muted small">Proteína</span><b class="tnum">${pr} g</b></div><div class="tile"><span class="muted small">Carboidrato</span><b class="tnum">${carb} g</b></div><div class="tile"><span class="muted small">Gordura</span><b class="tnum">${fat} g</b></div></div>
-   <p class="muted small">Perda esperada de cerca de ${f1(wk)} kg por semana, usando ${f1(w)} kg e ${h} cm.${low?" Eu limitei a "+floor+" kcal, o mínimo que não recomendo ultrapassar para baixo sem acompanhamento.":""} Gordura em cerca de 27% das calorias, proteína por kg do peso meta e o resto em carboidrato.</p>
+   <p class="muted small">Cerca de ${f1(wk)} kg a menos por semana.${low?" Limitado a "+floor+" kcal, o mínimo seguro sem acompanhamento.":""}</p>
    <div><button class="btn sm" type="button" data-act="usecalc" data-k="${k}" data-p="${pr}" data-c="${carb}" data-f="${fat}">Usar esta meta</button></div>
-   <p class="muted small">É uma estimativa. Se o peso não mexer em 2 a 3 semanas, ajuste em Dieta, Corpo.</p>`;
+   ${info("Usa "+f1(w)+" kg e "+h+" cm. Gordura em ~27% das calorias, proteína pelo peso meta, o resto em carboidrato. Se o peso não mexer em 2 a 3 semanas, ajuste.")}`;
 }
 document.addEventListener("input",e=>{if(e.target.closest("#cf")){calcSave({age:$("#cf-age").value,sex:$("#cf-sex").value,act:$("#cf-act").value,def:$("#cf-def").value});calcRender();}});
 document.addEventListener("change",e=>{if(e.target.closest("#cf")){calcSave({age:$("#cf-age").value,sex:$("#cf-sex").value,act:$("#cf-act").value,def:$("#cf-def").value});calcRender();}});
