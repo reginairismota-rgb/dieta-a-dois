@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.TypedValue;
@@ -114,6 +115,13 @@ public class MainActivity extends Activity {
                 Uri.parse("package:" + getPackageName())))));
         }
 
+        // bateria: a economia de bateria corta a internet do app em segundo plano e o gasto fica preso no celular
+        if (!semLimiteDeBateria()) {
+            titulo("Bateria");
+            texto("A economia de bateria pode segurar os gastos no celular. Toque em Liberar e escolha Permitir.", true);
+            raiz.addView(botao("Liberar", v -> liberarBateria()));
+        }
+
         // 3. bancos
         titulo("3. Bancos e carteiras");
         texto("Desmarque os que você não quer repassar.", false);
@@ -155,6 +163,21 @@ public class MainActivity extends Activity {
         if (fila > 0) texto(fila + (fila == 1 ? " aviso guardado" : " avisos guardados") + " esperando internet.", true);
         String h = Envio.prefs(this).getString("historico", "");
         texto(h.isEmpty() ? "Nada enviado ainda." : h, false);
+    }
+
+    private boolean semLimiteDeBateria() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private void liberarBateria() {
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            // alguns celulares não têm o pedido direto: abre a lista de apps da bateria
+            try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+            catch (Exception e2) { aviso("Abra Configurações › Bateria e tire o A Dois · Gastos da economia."); }
+        }
     }
 
     private void colar() {

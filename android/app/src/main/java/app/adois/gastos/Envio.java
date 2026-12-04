@@ -1,5 +1,8 @@
 package app.adois.gastos;
 
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
@@ -126,7 +129,8 @@ final class Envio {
             historico(c, resumo(r, nomeDoApp(c, pkg)));
         } catch (Exception e) {
             guardar(c, pkg, titulo, texto);
-            historico(c, nomeDoApp(c, pkg) + ": sem conexão, fica guardado para enviar depois");
+            agendarReenvio(c);
+            historico(c, nomeDoApp(c, pkg) + ": sem conexão, fica guardado e vai sozinho quando a internet voltar");
         }
     }
 
@@ -229,6 +233,22 @@ final class Envio {
                 }
             }
             prefs(c).edit().putString("fila", new JSONArray(resto).toString()).apply();
+            if (!resto.isEmpty()) agendarReenvio(c);
+        } catch (Exception ignored) {}
+    }
+
+    /** Pede ao Android para rodar o Reenvio assim que houver internet (sem esperar outra notificação). */
+    static void agendarReenvio(Context c) {
+        try {
+            JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            // já agendado (ou rodando): não substitui, para manter o intervalo crescente entre tentativas
+            if (js == null || js.getPendingJob(1) != null) return;
+            JobInfo job = new JobInfo.Builder(1, new ComponentName(c, Reenvio.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setBackoffCriteria(60_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .setPersisted(true)
+                .build();
+            js.schedule(job);
         } catch (Exception ignored) {}
     }
 
