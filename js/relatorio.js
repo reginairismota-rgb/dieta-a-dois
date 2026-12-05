@@ -27,7 +27,7 @@ function repFin(m){
   const exp=F.exp.filter(e=>inMonth(e.date,m)),prev=F.exp.filter(e=>inMonth(e.date,monthAdd(m,-1)));
   const casal=sum(exp.filter(e=>e.scope==="casal")),casalPrev=sum(prev.filter(e=>e.scope==="casal"));
   const byCat={};exp.forEach(e=>{const n=catName(e.cat);byCat[n]=(byCat[n]||0)+e.amount;});
-  const bills=F.bills.filter(b=>b.active&&b.from<=m);
+  const bills=F.bills.filter(b=>b.active&&b.from<=m&&!billSkip(b,m));
   return{casal,casalPrev,total:sum(exp),own:{a:sum(exp.filter(e=>e.scope==="a")),b:sum(exp.filter(e=>e.scope==="b"))},
     cats:Object.entries(byCat).sort((x,y)=>y[1]-x[1]).slice(0,3),
     bills:bills.length,paid:bills.filter(b=>billPay(b,m)).length,

@@ -105,7 +105,10 @@ function varTxt(cur,prev){if(!prev)return "";const v=Math.round((cur-prev)/prev*
 function visBills(){return S.fin.bills.filter(b=>b.active&&(b.scope==="casal"||b.scope===S.sel));}
 function billDue(b,m){return m+"-"+pad(Math.min(b.day,lastDay(m)));}
 function billPay(b,m){return S.fin.pays.find(p=>p.bill===b.id&&p.month===m);}
+/* "não cobrar neste mês": um registro de pagamento sem gasto. A conta sai do mês sem lançar nada (nem aviso) */
+function billSkip(b,m){const p=billPay(b,m);return !!p&&p.exp==null;}
 function billStatus(b,m){
+  if(billSkip(b,m))return{cls:"muted",txt:"sem cobrança neste mês",paid:true,skip:true};
   if(billPay(b,m))return{cls:"good",txt:"paga",paid:true};
   const d=dayNum(billDue(b,m))-dayNum(todayStr());
   if(d<0)return{cls:"bad",txt:"atrasada "+(-d)+(d===-1?" dia":" dias"),late:true,d};
@@ -174,9 +177,10 @@ function renderFin(){
     <div class="tile"><span class="muted small">Gastos só seus</span><b class="tnum">${brl(sm.mineTot+sm.fixMineTot)}</b>${sm.fixMineTot>0.004?`<span class="muted small">inclui ${brl(sm.fixMineTot)} de contas a pagar</span>`:""}</div></div>
     <p class="muted small">Renda do casal ${brl(sm.incAll)} · gastos do casal ${brl(sm.casalTot+sm.fixCasalTot)} · sobra do casal ${brl(sm.incAll-sm.casalTot-sm.fixCasalTot-sm.resvAll-sm.casalGoals)} (sem contar os gastos só de cada um). As contas fixas ainda não pagas já entram nas contas como previstas${sm.resvAll>0.004?`, e o que ainda falta gastar dos limites (${brl(sm.resvAll)}) já fica separado`:""}${sm.casalGoals>0.004?`. O que guardar nas metas do casal no mês (${brl(sm.casalGoals)}) também já sai`:""}.</p>`);
   const fixAll=monthBills(m).slice().sort((a,b)=>a.day-b.day);
-  const fixRow=b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp),v=pe?pe.amount:b.amount,part=b.scope==="casal"?(pe?v*shareOf(pe,me):v*(me==="a"?propShareA():1-propShareA())):v;
-    return `<li><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(b.name)} ${b.scope==="casal"?"":'<span class="badge">só seu</span>'}</b><span class="muted small">dia ${b.day} · ${esc(catName(b.cat))} · <span class="${pay?"good":"late"}">${pay?"paga":"a pagar"}</span>${b.scope==="casal"?" · sua parte "+brl(part):""}</span></span><span class="tnum" style="white-space:nowrap">${brl(v)}</span></li>`;};
-  const fixTot=sum(fixAll.map(b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp);return pe?pe.amount:b.amount;}));
+  const fixVal=b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp);return billSkip(b,m)?0:pe?pe.amount:b.amount;};
+  const fixRow=b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp),skip=billSkip(b,m),v=fixVal(b),part=b.scope==="casal"?(pe?v*shareOf(pe,me):v*(me==="a"?propShareA():1-propShareA())):v;
+    return `<li><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(b.name)} ${b.scope==="casal"?"":'<span class="badge">só seu</span>'}</b><span class="muted small">dia ${b.day} · ${esc(catName(b.cat))} · <span class="${skip?"muted":pay?"good":"late"}">${skip?"sem cobrança":pay?"paga":"a pagar"}</span>${b.scope==="casal"&&!skip?" · sua parte "+brl(part):""}</span></span><span class="tnum${skip?" muted":""}" style="white-space:nowrap">${skip?"—":brl(v)}</span></li>`;};
+  const fixTot=sum(fixAll.map(fixVal));
   setHTML($("#fo-fix"),"fofix",`<div class="row spread"><h2>Gastos fixos do mês</h2><span class="tnum"><b>${brl(fixTot)}</b></span></div>`+(fixAll.length?`<ul class="clean">${fixAll.map(fixRow).join("")}</ul>`:`<p class="empty">Nenhuma conta fixa. Cadastre aluguel, luz, internet etc. na aba Contas.</p><div><button class="btn ghost sm" type="button" data-act="tab" data-tab="fcontas">Ir para Contas</button></div>`));
   const spent={},pend={},pspent={};
   sm.ex.forEach(e=>{spent[e.cat||0]=(spent[e.cat||0]||0)+e.amount;});
@@ -200,12 +204,13 @@ function renderFin(){
   const bills=visBills();
   const billRow=b=>{const st=billStatus(b,m),pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp);
     return `<li style="flex-wrap:wrap"><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(b.name)} ${b.scope!=="casal"?'<span class="badge">só sua</span>':""}</b><span class="small"><span class="tnum muted">dia ${b.day} · ${brl(pe?pe.amount:b.amount)}</span> · <span class="${st.cls}">${esc(st.txt)}</span></span></span>
-      ${st.paid?`<button class="btn ghost sm" type="button" data-act="funpay" data-id="${b.id}">${S.confirmDel==="u"+b.id?"Desfazer?":"Desfazer"}</button>`
-      :`<input type="text" inputmode="decimal" style="width:100px;min-height:44px;padding:6px 10px" value="${esc(b.amount.toFixed(2).replace(".",","))}" data-billamt="${b.id}" aria-label="Valor pago de ${esc(b.name)}"><button class="btn sm" type="button" data-act="fpay" data-id="${b.id}">Paguei</button>`}
+      ${st.skip?`<button class="btn ghost sm" type="button" data-act="funskip" data-id="${b.id}">Cobrar</button>`
+      :st.paid?`<button class="btn ghost sm" type="button" data-act="funpay" data-id="${b.id}">${S.confirmDel==="u"+b.id?"Desfazer?":"Desfazer"}</button>`
+      :`<input type="text" inputmode="decimal" style="width:100px;min-height:44px;padding:6px 10px" value="${esc(b.amount.toFixed(2).replace(".",","))}" data-billamt="${b.id}" aria-label="Valor pago de ${esc(b.name)}"><button class="btn sm" type="button" data-act="fpay" data-id="${b.id}">Paguei</button><button class="btn ghost sm" type="button" data-act="fskip" data-id="${b.id}" aria-label="Não cobrar ${esc(b.name)} neste mês">Não cobrar</button>`}
       <button class="x" type="button" data-act="fdelbill" data-id="${b.id}" aria-label="Apagar conta ${esc(b.name)}">×</button></li>`;};
-  const open=bills.filter(b=>!billPay(b,m)),tot=sum(bills.map(b=>b.amount)),openTot=sum(open.map(b=>b.amount));
-  setHTML($("#fc-list"),"fclist",monthNav()+`<div class="row spread"><h2>Contas do mês</h2><span class="muted small tnum">${bills.length-open.length} de ${bills.length} pagas</span></div>`+
-    (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul>${info("“Paguei” lança o gasto, dividido proporcionalmente quando a conta é do casal. Paga no cartão? Com os Gastos automáticos, a conta é marcada sozinha quando a compra chega com o nome dela (ex.: Netflix) e um valor parecido.")}`:emptyBox("bill","Nenhuma conta fixa","Aluguel, luz, internet… com aviso antes de vencer.",emptyBtn("sheet",'data-id="sh-conta"',"Nova conta"))));
+  const due=bills.filter(b=>!billSkip(b,m)),open=due.filter(b=>!billPay(b,m)),tot=sum(due.map(b=>b.amount)),openTot=sum(open.map(b=>b.amount)),nSkip=bills.length-due.length;
+  setHTML($("#fc-list"),"fclist",monthNav()+`<div class="row spread"><h2>Contas do mês</h2><span class="muted small tnum">${due.length-open.length} de ${due.length} pagas${nSkip?` · ${nSkip} sem cobrança`:""}</span></div>`+
+    (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul>${info("“Paguei” lança o gasto, dividido proporcionalmente quando a conta é do casal. Paga no cartão? Com os Gastos automáticos, a conta é marcada sozinha quando a compra chega com o nome dela (ex.: Netflix) e um valor parecido. “Não cobrar” tira a conta só deste mês, sem lançar gasto nem avisar.")}`:emptyBox("bill","Nenhuma conta fixa","Aluguel, luz, internet… com aviso antes de vencer.",emptyBtn("sheet",'data-id="sh-conta"',"Nova conta"))));
 
   /* Metas */
   const goals=visGoals(),cm=curMonth(),dmy=d=>fmtDM(d)+"/"+d.slice(0,4);
@@ -304,6 +309,10 @@ Object.assign(ACT,{
       catch(e){await q(S.sb.from("fin_expenses").delete().eq("id",ex.id)).catch(()=>{});throw e;}
       await load("fin");toast(bill.name+" marcada como paga.");
     }catch(e){console.error(e);b.disabled=false;toast(e&&e.code==="23505"?"Essa conta já foi paga neste mês.":"Não consegui salvar. Confira a internet.");}},
+  async fskip(b){const bill=S.fin.bills.find(x=>x.id===+b.dataset.id),m=S.fin.month;if(!bill||billPay(bill,m))return;
+    if(await mut(S.sb.from("fin_bill_payments").insert({bill_id:bill.id,month:m,expense_id:null}),["fin"]))
+      toastUndo(bill.name+" não será cobrada em "+fMonthName(m).split(" ")[0]+".",()=>{const p=billPay(bill,m);if(p&&p.exp==null)mut(S.sb.from("fin_bill_payments").delete().eq("id",p.id),["fin"],"Conta de volta no mês.");});},
+  funskip(b){const bill=S.fin.bills.find(x=>x.id===+b.dataset.id),m=S.fin.month,p=bill&&billPay(bill,m);if(p&&p.exp==null)mut(S.sb.from("fin_bill_payments").delete().eq("id",p.id),["fin"],bill.name+" volta a ser cobrada neste mês.");},
   funpay(b){const bill=S.fin.bills.find(x=>x.id===+b.dataset.id),pay=bill&&billPay(bill,S.fin.month);if(!pay)return;
     finDel("u"+bill.id,async()=>{if(await mut(S.sb.from("fin_bill_payments").delete().eq("id",pay.id),null)){if(pay.exp)await mut(S.sb.from("fin_expenses").delete().eq("id",pay.exp),null);await load("fin");toast("Pagamento desfeito.");}});},
   async fgoal(b){const id=+b.dataset.id,inp=document.querySelector(`[data-goalamt="${id}"]`),v=money(inp&&inp.value);if(!v){toast("Digite um valor.");return;}

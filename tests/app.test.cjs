@@ -729,3 +729,30 @@ test("metas com prazo: valor por mês, dividido pela renda, sai da sobra", async
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("contas: não cobrar neste mês tira a conta do mês sem lançar gasto, e Cobrar volta", async () => {
+  const m = day(0).slice(0, 7);
+  const db = { ...baseDb(),
+    fin_income: [{ id: 1, person: "a", name: "Salário", amount: 6000, active: true }, { id: 2, person: "b", name: "Salário", amount: 4000, active: true }],
+    fin_expenses: [], fin_bill_payments: [],
+    fin_bills: [{ id: 1, name: "Academia", amount: 100, due_day: 10, category_id: null, scope: "casal", remind_days: 3, active: true, created_at: "2020-01-01T00:00:00Z" },
+                { id: 2, name: "Internet", amount: 120, due_day: 15, category_id: null, scope: "casal", remind_days: 3, active: true, created_at: "2020-01-01T00:00:00Z" }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"fcontas"}' } });
+  try {
+    const { page } = app;
+    assert.equal(await page.evaluate((x) => monthSummary(x).fixCasalTot, m), 220);
+    await page.click('[data-act="fskip"][data-id="1"]');
+    await page.waitForFunction(() => S.fin.pays.length === 1);
+    assert.equal(await page.evaluate(() => S.fin.exp.length), 0, "não lança gasto");
+    assert.equal(await page.evaluate((x) => monthSummary(x).fixCasalTot, m), 120);
+    await page.waitForFunction(() => /sem cobrança neste mês/.test(document.getElementById("fc-list").textContent));
+    const txt = (await page.textContent("#fc-list")).replace(/\s/g, " ");
+    assert.match(txt, /0 de 1 pagas · 1 sem cobrança/);
+    assert.match(txt, /sem cobrança neste mês/);
+    assert.match(txt, /Falta pagar R\$ 120,00 de R\$ 120,00/);
+    await page.click('[data-act="funskip"][data-id="1"]');
+    await page.waitForFunction(() => S.fin.pays.length === 0);
+    assert.equal(await page.evaluate((x) => monthSummary(x).fixCasalTot, m), 220);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
