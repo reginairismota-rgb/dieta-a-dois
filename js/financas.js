@@ -35,7 +35,12 @@ async function finLoad(){
     F.goals=goals.map(r=>({id:r.id,name:r.name,target:Number(r.target),deadline:r.deadline,archived:r.archived}));
     F.moves=moves.map(r=>({id:r.id,goal:r.goal_id,person:r.person,date:r.date,amount:Number(r.amount)}));
   }catch(e){if(finMissing(e)){S.fin.ok=false;return;}throw e;}
-  await inboxLoad();
+  await Promise.all([inboxLoad(),incMonthsLoad()]);
+}
+/* renda de cada mês (renda_por_mes.sql): sem a tabela, vale só o valor padrão */
+async function incMonthsLoad(){const F=S.fin;
+  try{const r=await q(S.sb.from("fin_income_months").select("*"));F.incm=r.map(x=>({id:x.id,inc:x.income_id,month:x.month,amount:Number(x.amount)}));F.incmOk=true;}
+  catch(e){if(!finMissing(e))throw e;F.incm=[];F.incmOk=false;}
 }
 /* gastos detectados pelas notificações do banco (gastos_detectados.sql): sem as tabelas, segue sem eles */
 async function inboxLoad(){const F=S.fin;
@@ -55,9 +60,12 @@ const ibDate=at=>{const d=new Date(at);return isNaN(d)?todayStr():d.getFullYear(
 const ibWhen=at=>{const d=new Date(at);if(isNaN(d))return "";const s=ibDate(at);return (s===todayStr()?"hoje":fmtDM(s))+" às "+pad(d.getHours())+":"+pad(d.getMinutes());};
 function myInbox(){return (S.fin.inbox||[]).filter(x=>x.person===S.sel);}
 const pname=p=>S.people[p].name;
-function incomeOf(p){return sum(S.fin.income.filter(i=>i.person===p&&i.active));}
-function propShareA(){const a=incomeOf("a"),b=incomeOf("b");return a+b>0?a/(a+b):0.5;}
-function shareOf(e,p){if(e.scope!=="casal")return e.scope===p?1:0;const sa=e.share_a==null?propShareA():e.share_a;return p==="a"?sa:1-sa;}
+/* renda variável: o valor do mês, se tiver; senão o valor padrão */
+const incMonth=(i,m)=>(S.fin.incm||[]).find(x=>x.inc===i.id&&x.month===m);
+function incomeAmt(i,m){const o=incMonth(i,m);return o?o.amount:i.amount;}
+function incomeOf(p,m=S.fin.month){return sum(S.fin.income.filter(i=>i.person===p&&i.active).map(i=>incomeAmt(i,m)));}
+function propShareA(m=S.fin.month){const a=incomeOf("a",m),b=incomeOf("b",m);return a+b>0?a/(a+b):0.5;}
+function shareOf(e,p){if(e.scope!=="casal")return e.scope===p?1:0;const sa=e.share_a==null?propShareA(e.date.slice(0,7)):e.share_a;return p==="a"?sa:1-sa;}
 function visExp(){return S.fin.exp.filter(e=>e.scope==="casal"||e.scope===S.sel);}
 function catName(id){const c=S.fin.cats.find(x=>x.id===id);return c?c.name:"Sem categoria";}
 /* positivo: o espaço b deve ao a; negativo: a deve ao b */
@@ -73,19 +81,19 @@ function monthBills(m){return visBills().filter(b=>b.from<=m);}
 function monthSummary(m){
   const me=S.sel,ex=visExp().filter(e=>e.date.slice(0,7)===m);
   const casal=ex.filter(e=>e.scope==="casal"),mine=ex.filter(e=>e.scope===me);
-  const casalTot=sum(casal),myPart=sum(casal.map(e=>e.amount*shareOf(e,me))),mineTot=sum(mine),inc=incomeOf(me);
+  const casalTot=sum(casal),myPart=sum(casal.map(e=>e.amount*shareOf(e,me))),mineTot=sum(mine),inc=incomeOf(me,m);
   /* contas fixas ainda não pagas entram como previstas; as pagas já viraram gasto lançado */
   const fix=monthBills(m).filter(b=>!billPay(b,m)),fixCasal=fix.filter(b=>b.scope==="casal"),fixMine=fix.filter(b=>b.scope===me);
-  const fixCasalTot=sum(fixCasal),fixMyPart=fixCasalTot*(me==="a"?propShareA():1-propShareA()),fixMineTot=sum(fixMine);
+  const fixCasalTot=sum(fixCasal),fixMyPart=fixCasalTot*(me==="a"?propShareA(m):1-propShareA(m)),fixMineTot=sum(fixMine);
   const myTot=myPart+fixMyPart+mineTot+fixMineTot;
   /* categorias com limite (ex.: Mercado R$ 2.000): o que ainda falta gastar do limite já fica separado da sobra,
      dividido como os gastos do casal. Só no mês atual e nos próximos: mês encerrado não guarda mais nada. */
   const spent={};ex.forEach(e=>{spent[e.cat||0]=(spent[e.cat||0]||0)+e.amount;});
   fix.forEach(b=>{if(b.scope!=="casal"&&b.scope!==me)return;spent[b.cat||0]=(spent[b.cat||0]||0)+b.amount;});
-  const myShare=me==="a"?propShareA():1-propShareA(),resv=[];
+  const myShare=me==="a"?propShareA(m):1-propShareA(m),resv=[];
   if(m>=curMonth())S.fin.cats.forEach(c=>{if(!c.limit)return;const r=c.limit-(spent[c.id]||0);if(r>0.004)resv.push({cat:c,rest:r});});
   const resvAll=sum(resv.map(r=>r.rest)),myResv=resvAll*myShare;
-  return{ex,casal,mine,casalTot,myPart,mineTot,inc,incAll:incomeOf("a")+incomeOf("b"),fix,fixCasalTot,fixMyPart,fixMineTot,myTot,spent,resv,resvAll,myResv,myLeft:inc-myTot-myResv};
+  return{ex,casal,mine,casalTot,myPart,mineTot,inc,incAll:incomeOf("a",m)+incomeOf("b",m),fix,fixCasalTot,fixMyPart,fixMineTot,myTot,spent,resv,resvAll,myResv,myLeft:inc-myTot-myResv};
 }
 function varTxt(cur,prev){if(!prev)return "";const v=Math.round((cur-prev)/prev*100);if(!v)return `<span class="muted small">igual ao mês anterior</span>`;return `<span class="small ${v>0?"late":"good"}" title="Mês anterior: ${esc(brl(prev))}">${v>0?"▲":"▼"} ${Math.abs(v)}% vs mês anterior</span>`;}
 function visBills(){return S.fin.bills.filter(b=>b.active&&(b.scope==="casal"||b.scope===S.sel));}
@@ -104,7 +112,7 @@ function goalSaved(g,p){return sum(S.fin.moves.filter(x=>x.goal===g.id&&(!p||x.p
 function finNeedHTML(){return `<h2>Falta preparar o banco</h2><p class="muted small">Rode o <b>financas.sql</b> no Supabase e recarregue o app.</p>`;}
 function fillSelect(el,opts,keep){const sig=JSON.stringify(opts);if(el.dataset.sig===sig)return;const cur=el.value;el.innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join("");el.dataset.sig=sig;if(keep!==false&&opts.some(o=>String(o[0])===cur))el.value=cur;}
 function monthNav(){const m=S.fin.month;return `<div class="mnav"><button class="btn ghost sm" type="button" data-act="fmonth" data-k="-1" aria-label="Mês anterior">‹</button><h2 class="cap">${esc(fMonthName(m))}</h2><button class="btn ghost sm" type="button" data-act="fmonth" data-k="1" aria-label="Próximo mês">›</button></div>${m!==curMonth()?`<button class="btn ghost sm" type="button" data-act="fmonth" data-k="0" style="align-self:flex-start">Voltar para este mês</button>`:""}`;}
-function shareOpts(){const sa=propShareA(),a=Math.round(sa*100);return[["prop","Proporcional à renda ("+pname("a")+" "+a+"%, "+pname("b")+" "+(100-a)+"%)"],["50","Meio a meio"],["a","Só "+pname("a")+" (100%)"],["b","Só "+pname("b")+" (100%)"],["pct","Outra divisão…"]];}
+function shareOpts(){const d=$("#ff-date"),sa=propShareA(d&&/^\d{4}-\d{2}/.test(d.value)?d.value.slice(0,7):S.fin.month),a=Math.round(sa*100);return[["prop","Proporcional à renda ("+pname("a")+" "+a+"%, "+pname("b")+" "+(100-a)+"%)"],["50","Meio a meio"],["a","Só "+pname("a")+" (100%)"],["b","Só "+pname("b")+" (100%)"],["pct","Outra divisão…"]];}
 
 function renderFin(){
   const F=S.fin;
@@ -166,8 +174,10 @@ function renderFin(){
   const unc=spent[0]?`<p class="muted small">Sem categoria: ${brl(spent[0])}</p>`:"";
   setHTML($("#fo-cats"),"focats",F.cats.map(catRow).join("")+unc);
   setHTML($("#fo-inc"),"foinc",["a","b"].map(p=>{const list=F.income.filter(i=>i.person===p);
-    return `<li style="flex-direction:column;align-items:stretch;gap:4px"><div class="row spread"><b><i class="dot-${p}" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px"></i>${esc(pname(p))}</b><b class="tnum">${brl(incomeOf(p))}</b></div>
-      ${p===me?list.map(i=>`<div class="row spread small"><label class="sw"><input type="checkbox" data-chg="fincact" data-id="${i.id}" ${i.active?"checked":""}><span>${esc(i.name)} · ${brl(i.amount)}</span></label><button class="x" type="button" data-act="fdelinc" data-id="${i.id}" aria-label="Apagar ${esc(i.name)}">×</button></div>`).join("")||`<span class="muted small">Cadastre sua renda abaixo.</span>`:(list.length?"":`<span class="muted small">${esc(pname(p))} ainda não cadastrou a renda.</span>`)}</li>`;}).join(""));
+    return `<li style="flex-direction:column;align-items:stretch;gap:4px"><div class="row spread"><b><i class="dot-${p}" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px"></i>${esc(pname(p))}</b><b class="tnum">${brl(incomeOf(p,m))}</b></div>
+      ${p===me?list.map(i=>{const o=incMonth(i,m),v=incomeAmt(i,m);
+        return `<div class="row spread small"><label class="sw"><input type="checkbox" data-chg="fincact" data-id="${i.id}" ${i.active?"checked":""}><span>${esc(i.name)}${F.incmOk?"":" · "+brl(i.amount)}</span></label><button class="x" type="button" data-act="fdelinc" data-id="${i.id}" aria-label="Apagar ${esc(i.name)}">×</button></div>
+        ${F.incmOk&&i.active?`<div class="row" style="gap:8px;align-items:flex-end;flex-wrap:nowrap"><label class="grow small" style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="muted">Valor em ${esc(fMonthName(m).split(" ")[0])}${o?" · padrão "+brl(i.amount):""}</span><input type="text" inputmode="decimal" style="min-height:44px;padding:6px 10px" value="${esc(v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}))}" data-chg="fincm" data-id="${i.id}" aria-label="${esc(i.name)} em ${esc(fMonthName(m))}"></label>${o?`<button class="btn ghost sm" type="button" data-act="fincmdef" data-id="${i.id}">Voltar ao padrão</button>`:""}</div>`:""}`;}).join("")||`<span class="muted small">Cadastre sua renda abaixo.</span>`:(list.length?"":`<span class="muted small">${esc(pname(p))} ainda não cadastrou a renda.</span>`)}</li>`;}).join(""));
 
   /* Contas */
   const bills=visBills();
@@ -239,13 +249,14 @@ Object.assign(ACT,{
   fdelsetl(b){delUndo("fin_settlements",{id:+b.dataset.id},["fin"],"Acerto apagado.");},
   /* gastos detectados: lançar (com a sugestão da loja, ou abrindo a folha já preenchida), mudar e descartar */
   async fibok(b){const x=ibFind(b);if(!x)return;const r=finRule(x.merchant);if(!r){ibSheet(x);return;}
-    const casal=r.casal,row={date:ibDate(x.at),description:x.merchant||"Gasto detectado",amount:x.amount,category_id:r.cat,paid_by:x.person,scope:casal?"casal":x.person,share_a:casal?r4(r.share_a==null?propShareA():r.share_a):null};
+    const casal=r.casal,row={date:ibDate(x.at),description:x.merchant||"Gasto detectado",amount:x.amount,category_id:r.cat,paid_by:x.person,scope:casal?"casal":x.person,share_a:casal?r4(r.share_a==null?propShareA(ibDate(x.at).slice(0,7)):r.share_a):null};
     await ibLaunch(x,row,r.share_a==null);},
   fibedit(b){const x=ibFind(b);if(x)ibSheet(x);},
   async fibdel(b){const x=ibFind(b);if(!x)return;
     if(await mut(S.sb.from("fin_inbox").update({status:"descartado"}).eq("id",x.id),["fin"]))
       toastUndo("Gasto detectado descartado.",()=>mut(S.sb.from("fin_inbox").update({status:"novo"}).eq("id",x.id),["fin"],"Gasto de volta."));},
   fdelcat(b){const id=+b.dataset.id;finDel("c"+id,()=>mut(S.sb.from("fin_categories").delete().eq("id",id),["fin"],"Categoria apagada. Os gastos dela ficaram sem categoria."));},
+  fincmdef(b){const i=S.fin.income.find(x=>x.id===+b.dataset.id),o=i&&incMonth(i,S.fin.month);if(o)mut(S.sb.from("fin_income_months").delete().eq("id",o.id),["fin"],"Renda do mês de volta ao padrão.");},
   fdelinc(b){delUndo("fin_income",{id:+b.dataset.id},["fin"],"Renda apagada.");},
   async fdelbill(b){const id=+b.dataset.id;if(await mut(S.sb.from("fin_bills").update({active:false}).eq("id",id),["fin"]))
     toastUndo("Conta removida. Os pagamentos já lançados continuam nos gastos.",()=>mut(S.sb.from("fin_bills").update({active:true}).eq("id",id),["fin"],"Conta de volta."));},
@@ -255,7 +266,7 @@ Object.assign(ACT,{
     const inp=document.querySelector(`[data-billamt="${bill.id}"]`),amt=money(inp?inp.value:bill.amount);if(!amt){toast("Confira o valor.");return;}
     const casal=bill.scope==="casal",date=m===curMonth()?todayStr():billDue(bill,m);b.disabled=true;
     try{
-      const ex=await q(S.sb.from("fin_expenses").insert({date,description:bill.name,amount:amt,category_id:bill.cat,paid_by:S.sel,scope:casal?"casal":S.sel,share_a:casal?r4(propShareA()):null,bill_id:bill.id}).select().single());
+      const ex=await q(S.sb.from("fin_expenses").insert({date,description:bill.name,amount:amt,category_id:bill.cat,paid_by:S.sel,scope:casal?"casal":S.sel,share_a:casal?r4(propShareA(m)):null,bill_id:bill.id}).select().single());
       try{await q(S.sb.from("fin_bill_payments").insert({bill_id:bill.id,month:m,expense_id:ex.id}));}
       catch(e){await q(S.sb.from("fin_expenses").delete().eq("id",ex.id)).catch(()=>{});throw e;}
       await load("fin");toast(bill.name+" marcada como paga.");
@@ -273,6 +284,12 @@ document.addEventListener("change",async e=>{
   const c=t.closest("[data-chg]");if(!c)return;const k=c.dataset.chg;
   if(k==="flimit"){const raw=String(c.value).trim(),v=raw?money(raw):null;if(raw&&!v){toast("Confira o valor do limite.");return;}await mut(S.sb.from("fin_categories").update({monthly_limit:v}).eq("id",+c.dataset.id),["fin"],v?"Limite salvo.":"Limite removido.");}
   else if(k==="fincact"){await mut(S.sb.from("fin_income").update({active:c.checked}).eq("id",+c.dataset.id),["fin"]);}
+  else if(k==="fincm"){const i=S.fin.income.find(x=>x.id===+c.dataset.id),m=S.fin.month;if(!i)return;
+    const raw=String(c.value).trim(),v=raw===""||/^0+([.,]0*)?$/.test(raw)?0:money(raw);if(v==null||v===false||isNaN(v)){toast("Confira o valor.");renderFin();return;}
+    if(Math.abs(v-incomeAmt(i,m))<0.005)return;
+    const o=incMonth(i,m),mn=fMonthName(m).split(" ")[0];c.blur();/* o cartão só se redesenha sem o campo em foco */
+    if(Math.abs(v-i.amount)<0.005){if(o)await mut(S.sb.from("fin_income_months").delete().eq("id",o.id),["fin"],"Renda de "+mn+" de volta ao padrão.");return;}
+    await mut(S.sb.from("fin_income_months").upsert({income_id:i.id,month:m,amount:v,updated_at:new Date().toISOString()},{onConflict:oc("income_id,month")}),["fin"],"Renda de "+mn+" salva. Os outros meses continuam com "+brl(i.amount)+".");}
 });
 document.addEventListener("submit",async e=>{
   const id=e.target.id;if(!["ff","fsf","fcf","fif","fbf","fgf"].includes(id))return;e.preventDefault();
@@ -282,7 +299,7 @@ document.addEventListener("submit",async e=>{
     let sa=null;if(casal){const sh=$("#ff-share").value;
       if(sh==="50")sa=.5;else if(sh==="a")sa=1;else if(sh==="b")sa=0;
       else if(sh==="pct"){const p=parseFloat($("#ff-pct").value);if(!(p>=0&&p<=100)){toast("A parte deve ficar entre 0 e 100%.");return;}sa=p/100;}
-      else sa=propShareA();}
+      else sa=propShareA(date.slice(0,7));}
     const row={date,description:desc,amount:amt,category_id:catVal("ff-cat"),paid_by:casal?$("#ff-paid").value:S.sel,scope:casal?"casal":S.sel,share_a:casal?r4(sa):null};
     const ibx=S.fin.inboxId!=null&&(S.fin.inbox||[]).find(x=>x.id===S.fin.inboxId);
     if(ibx?await ibLaunch(ibx,row,$("#ff-share").value==="prop"):await mut(S.sb.from("fin_expenses").insert(row),["fin"],"Gasto lançado.")){$("#ff-amt").value="";$("#ff-desc").value="";$("#ff-share").value="prop";$("#ff-paid").value=S.sel;sheetDone();if(date.slice(0,7)!==S.fin.month){S.fin.month=date.slice(0,7);renderAll();}}

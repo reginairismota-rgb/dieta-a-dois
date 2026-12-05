@@ -278,7 +278,8 @@ where n.nspname = 'public' and c.relkind = 'r'
   and c.relname not in ('couples','couple_members','people','weights','meals','meal_log','shopping','day_types','meal_times',
     'week_plan','day_overrides','workout_plans','plan_exercises','workout_schedule','workout_sets','workout_sessions',
     'recipes_custom','diet_plan','fin_income','fin_categories','fin_expenses','fin_settlements','fin_bills',
-    'fin_bill_payments','fin_goals','fin_goal_moves','foods_custom','push_subscriptions','app_secrets')
+    'fin_bill_payments','fin_goals','fin_goal_moves','foods_custom','push_subscriptions','app_secrets',
+    'fin_capture_keys','fin_inbox','fin_merchant_rules','fin_income_months')
 union all
 -- 2) Funções antigas (ex.: lembretes de refeição e de treino) que procuram a pessoa só por 'a'/'b'.
 --    Com mais de um casal, elas precisam olhar também o couple_id. Se aparecer alguma aqui,

@@ -670,3 +670,31 @@ test("orçamento: o que falta gastar do limite (ex.: Mercado) já sai da sobra",
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("renda variável: o valor de um mês muda só aquele mês e a divisão do casal", async () => {
+  const m = day(0).slice(0, 7), prev = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+  const db = { ...baseDb(),
+    fin_income: [{ id: 1, person: "a", name: "Salário", amount: 6000, active: true }, { id: 2, person: "b", name: "Salário", amount: 4000, active: true }],
+    fin_income_months: [],
+    fin_expenses: [{ id: 1, date: m + "-02", description: "Feira", amount: 100, category_id: null, paid_by: "a", scope: "casal" },
+                   { id: 2, date: prev + "-02", description: "Feira", amount: 100, category_id: null, paid_by: "a", scope: "casal" }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"forc"}' } });
+  try {
+    const { page } = app;
+    const inp = page.locator('[data-chg="fincm"][data-id="1"]');
+    assert.equal(await inp.inputValue(), "6.000,00");
+    await inp.fill("4.000,00");
+    await inp.dispatchEvent("change");
+    await page.waitForFunction(() => S.fin.incm.length === 1);
+    assert.equal(await page.evaluate((x) => [incomeOf("a", x[0]), incomeOf("a", x[1])].join(), [m, prev]), "4000,6000");
+    // a parte de Ana na feira deste mês cai para 50%; a do mês passado continua 60%
+    assert.equal(await page.evaluate(() => S.fin.exp.map((e) => shareOf(e, "a")).join()), "0.5,0.6");
+    await page.waitForFunction(() => /padrão R\$\s6\.000,00/.test(document.getElementById("fo-inc").textContent));
+    assert.match((await page.textContent("#fo-inc")).replace(/ /g, " "), /AnaR\$\s4\.000,00/);
+    // voltar ao padrão apaga o valor do mês
+    await page.click('[data-act="fincmdef"][data-id="1"]');
+    await page.waitForFunction(() => S.fin.incm.length === 0);
+    assert.equal(await page.evaluate((x) => incomeOf("a", x), m), 6000);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

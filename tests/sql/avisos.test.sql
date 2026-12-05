@@ -113,3 +113,18 @@ select pg_temp.check(public.fin_capture((select token from k_beto), 120, 'NAVAL'
 select pg_temp.check(public.fin_capture((select token from k_beto), 56.9, 'NETFLIX.COM', 'Inter', '') = 'novo', 'conta já paga no mês vira gasto comum');
 insert into fin_bills(couple_id, name, amount, due_day, scope, remind_days, active) select couple_id, 'Spotify', 21.9, 10, 'b', 3, true from people where id = 'b';
 select pg_temp.check(public.fin_capture((select token from k_beto), 150, 'SPOTIFY', 'Inter', '') = 'novo', 'valor muito diferente não paga a conta');
+
+-- ---------- renda variável (renda_por_mes.sql) ----------
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+set role authenticated;
+insert into fin_income_months (income_id, month, amount)
+  select id, to_char((now() at time zone 'America/Sao_Paulo')::date, 'YYYY-MM'), 3000 from fin_income where person = 'b';
+select pg_temp.check((select couple_id = public.my_couple() from fin_income_months), 'a renda do mês fica no casal certo');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+set role authenticated;
+select pg_temp.check(not exists (select 1 from fin_income_months), 'o outro casal não vê a renda do mês');
+reset role;
+insert into fin_bills(couple_id, name, amount, due_day, scope, remind_days, active) select couple_id, 'Disney', 40, 10, 'casal', 3, true from people where id = 'b';
+select pg_temp.check(public.fin_capture((select token from k_beto), 40, 'DISNEY PLUS', 'Inter', '') = 'conta', 'conta do casal no cartão com renda variável');
+select pg_temp.check((select share_a from fin_expenses where description = 'Disney') = 0.5, 'a divisão usa a renda do mês (3.000 e 3.000)');

@@ -133,9 +133,13 @@ begin
     limit 1;
     if found then
       if b.scope = 'casal' then
-        -- divisão proporcional à renda, como o botão "Paguei" do app
-        select case when coalesce(sum(amount), 0) > 0 then round(coalesce(sum(amount) filter (where person = 'a'), 0) / sum(amount), 4) else 0.5 end
-        into sa from public.fin_income where couple_id = k.couple_id and active;
+        -- divisão proporcional à renda, como o botão "Paguei" do app (com a renda do mês, se o renda_por_mes.sql foi rodado)
+        if to_regprocedure('public.fin_share_a(uuid,text)') is not null then
+          sa := public.fin_share_a(k.couple_id, to_char(today, 'YYYY-MM'));
+        else
+          select case when coalesce(sum(amount), 0) > 0 then round(coalesce(sum(amount) filter (where person = 'a'), 0) / sum(amount), 4) else 0.5 end
+          into sa from public.fin_income where couple_id = k.couple_id and active;
+        end if;
       end if;
       begin
         insert into public.fin_expenses (couple_id, date, description, amount, category_id, paid_by, scope, share_a, bill_id)
