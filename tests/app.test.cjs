@@ -698,3 +698,34 @@ test("renda variável: o valor de um mês muda só aquele mês e a divisão do c
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("metas com prazo: valor por mês, dividido pela renda, sai da sobra", async () => {
+  const m = day(0).slice(0, 7), dl = (() => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + 11, 15); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-15"; })();
+  const db = { ...baseDb(),
+    fin_income: [{ id: 1, person: "a", name: "Salário", amount: 6000, active: true }, { id: 2, person: "b", name: "Salário", amount: 4000, active: true }],
+    fin_goals: [{ id: 1, name: "Viagem", target: 12000, deadline: dl, archived: false, scope: "casal" },
+                { id: 2, name: "Carro do Beto", target: 5000, deadline: dl, archived: false, scope: "b" }],
+    fin_goal_moves: [] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"fmetas"}' } });
+  try {
+    const { page } = app;
+    // 12.000 em 12 meses = 1.000 por mês; Ana ganha 60%: 600. A meta só do Beto não aparece para Ana.
+    assert.deepEqual(await page.evaluate((x) => { const s = monthSummary(x); return [s.myGoals, s.myLeft, s.casalGoals]; }, m), [600, 5400, 1000]);
+    const txt = (await page.textContent("#fm-list")).replace(/\s/g, " ");
+    assert.match(txt, /Guardar por mês: R\$ 1\.000,00/);
+    assert.match(txt, /Ana R\$ 600,00 · Beto R\$ 400,00/);
+    assert.doesNotMatch(txt, /Carro do Beto/);
+    // guardou 800 neste mês: sai o que guardou (maior que o combinado) e o valor por mês do mês que vem é recalculado
+    await page.fill('[data-goalamt="1"]', "800");
+    await page.click('[data-act="fgoal"][data-id="1"][data-s="1"]');
+    await page.waitForFunction(() => S.fin.moves.length === 1);
+    assert.equal(await page.evaluate((x) => monthSummary(x).myLeft, m), 5200);
+    await page.waitForFunction(() => /Você neste mês: R\$\s800,00 de R\$\s600,00 ✓/.test(document.getElementById("fm-list").textContent));
+    // nova meta separada: só de Ana
+    await page.evaluate(() => { $("#fgf-name").value = "Curso"; $("#fgf-amt").value = "1200"; $("#fgf-date").value = ""; $("#fgf-scope").value = "me"; });
+    await page.evaluate(() => $("#fgf").requestSubmit());
+    await page.waitForFunction(() => S.fin.goals.length === 3);
+    assert.equal(await page.evaluate(() => S.fin.goals.find((g) => g.name === "Curso").scope), "a");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

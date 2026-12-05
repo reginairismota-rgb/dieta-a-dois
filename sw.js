@@ -1,4 +1,4 @@
-const CACHE = "dieta-a-dois-v41";
+const CACHE = "dieta-a-dois-v42";
 const SHELL = [
   "./", "index.html", "styles.css", "config.js", "exercises.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "js/nucleo.js", "js/telas.js", "js/folha.js", "js/gestos.js", "js/agenda.js", "js/treino.js", "js/voltar.js", "js/dados.js", "js/alimentos.js", "js/financas.js", "js/relatorio.js", "js/push.js", "js/captura.js", "js/inicio.js"

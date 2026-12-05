@@ -520,7 +520,9 @@
       <form class="f" id="fgf">
         <label class="full">Nome<input type="text" id="fgf-name" placeholder="Ex.: viagem, reserva de emergência" autocomplete="off" required></label>
         <label>Valor alvo (R$)<input type="text" id="fgf-amt" inputmode="decimal" placeholder="Ex.: 5.000,00" autocomplete="off" required></label>
-        <label>Prazo (opcional)<input type="date" id="fgf-date"></label>
+        <label>Prazo<input type="date" id="fgf-date"></label>
+        <label>De quem<select id="fgf-scope"><option value="casal">Juntos (do casal)</option><option value="me">Só meu (separado)</option></select></label>
+        <p class="muted small full">Com prazo, o app calcula quanto guardar por mês e já tira esse valor da sobra no Orçamento. Na meta do casal, cada um guarda na proporção da renda.</p>
         <button class="btn" type="submit">Criar meta</button>
       </form>
     </div>

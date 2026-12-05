@@ -128,3 +128,9 @@ reset role;
 insert into fin_bills(couple_id, name, amount, due_day, scope, remind_days, active) select couple_id, 'Disney', 40, 10, 'casal', 3, true from people where id = 'b';
 select pg_temp.check(public.fin_capture((select token from k_beto), 40, 'DISNEY PLUS', 'Inter', '') = 'conta', 'conta do casal no cartão com renda variável');
 select pg_temp.check((select share_a from fin_expenses where description = 'Disney') = 0.5, 'a divisão usa a renda do mês (3.000 e 3.000)');
+
+-- ---------- metas (metas.sql) ----------
+insert into fin_goals(couple_id, name, target) select couple_id, 'Viagem', 5000 from people where id = 'b';
+select pg_temp.check((select bool_and(scope = 'casal') from fin_goals where name = 'Viagem'), 'meta nova é do casal por padrão');
+do $$ begin insert into fin_goals(couple_id, name, target, scope) select couple_id, 'X', 1, 'z' from people where id = 'b'; raise exception 'FALHOU: aceitou meta de ninguém';
+  exception when check_violation then raise notice 'ok: meta só do casal, de a ou de b'; end $$;

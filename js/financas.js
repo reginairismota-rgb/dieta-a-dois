@@ -32,11 +32,15 @@ async function finLoad(){
     F.setl=setl.map(r=>({id:r.id,date:r.date,from:r.from_person,to:r.to_person,amount:Number(r.amount),note:r.note||""}));
     F.bills=bills.map(r=>({id:r.id,name:r.name,amount:Number(r.amount),day:r.due_day,cat:r.category_id,scope:r.scope,remind:r.remind_days,active:r.active,from:String(r.created_at||"2000-01").slice(0,7)}));
     F.pays=pays.map(r=>({id:r.id,bill:r.bill_id,month:r.month,exp:r.expense_id}));
-    F.goals=goals.map(r=>({id:r.id,name:r.name,target:Number(r.target),deadline:r.deadline,archived:r.archived}));
+    F.goals=goals.map(r=>({id:r.id,name:r.name,target:Number(r.target),deadline:r.deadline,archived:r.archived,scope:r.scope||"casal"}));
+
     F.moves=moves.map(r=>({id:r.id,goal:r.goal_id,person:r.person,date:r.date,amount:Number(r.amount)}));
   }catch(e){if(finMissing(e)){S.fin.ok=false;return;}throw e;}
-  await Promise.all([inboxLoad(),incMonthsLoad()]);
+  await Promise.all([inboxLoad(),incMonthsLoad(),goalScopeLoad()]);
 }
+/* metas.sql: sem a coluna scope, toda meta é do casal e não dá para escolher */
+async function goalScopeLoad(){try{await q(S.sb.from("fin_goals").select("scope").limit(1));S.fin.goalScopeOk=true;}
+  catch(e){if(!finMissing(e)&&e.code!=="42703"&&e.code!=="PGRST204")throw e;S.fin.goalScopeOk=false;}}
 /* renda de cada mês (renda_por_mes.sql): sem a tabela, vale só o valor padrão */
 async function incMonthsLoad(){const F=S.fin;
   try{const r=await q(S.sb.from("fin_income_months").select("*"));F.incm=r.map(x=>({id:x.id,inc:x.income_id,month:x.month,amount:Number(x.amount)}));F.incmOk=true;}
@@ -93,7 +97,9 @@ function monthSummary(m){
   const myShare=me==="a"?propShareA(m):1-propShareA(m),resv=[];
   if(m>=curMonth())S.fin.cats.forEach(c=>{if(!c.limit)return;const r=c.limit-(spent[c.id]||0);if(r>0.004)resv.push({cat:c,rest:r});});
   const resvAll=sum(resv.map(r=>r.rest)),myResv=resvAll*myShare;
-  return{ex,casal,mine,casalTot,myPart,mineTot,inc,incAll:incomeOf("a",m)+incomeOf("b",m),fix,fixCasalTot,fixMyPart,fixMineTot,myTot,spent,resv,resvAll,myResv,myLeft:inc-myTot-myResv};
+  const gl=visGoals().map(g=>({g,amt:goalTake(g,m,me)})).filter(x=>x.amt>0.004),myGoals=sum(gl.map(x=>x.amt));
+  const casalGoals=sum(S.fin.goals.filter(g=>!g.archived&&g.scope==="casal").map(g=>goalTake(g,m,"a")+goalTake(g,m,"b")));
+  return{gl,myGoals,casalGoals,ex,casal,mine,casalTot,myPart,mineTot,inc,incAll:incomeOf("a",m)+incomeOf("b",m),fix,fixCasalTot,fixMyPart,fixMineTot,myTot,spent,resv,resvAll,myResv,myLeft:inc-myTot-myResv-myGoals};
 }
 function varTxt(cur,prev){if(!prev)return "";const v=Math.round((cur-prev)/prev*100);if(!v)return `<span class="muted small">igual ao mês anterior</span>`;return `<span class="small ${v>0?"late":"good"}" title="Mês anterior: ${esc(brl(prev))}">${v>0?"▲":"▼"} ${Math.abs(v)}% vs mês anterior</span>`;}
 function visBills(){return S.fin.bills.filter(b=>b.active&&(b.scope==="casal"||b.scope===S.sel));}
@@ -107,6 +113,17 @@ function billStatus(b,m){
   return{cls:d<=b.remind?"late":"muted",txt:"vence em "+d+(d===1?" dia":" dias"),d};
 }
 function goalSaved(g,p){return sum(S.fin.moves.filter(x=>x.goal===g.id&&(!p||x.person===p)));}
+/* metas com prazo: quanto guardar no mês m = o que faltava no começo do mês ÷ meses de m até o mês do prazo (inclusive) */
+const monthDiff=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5,7)-+a.slice(5,7));
+function visGoals(){return S.fin.goals.filter(g=>!g.archived&&(g.scope==="casal"||g.scope===S.sel));}
+function goalSavedIn(g,m,p){return sum(S.fin.moves.filter(x=>x.goal===g.id&&x.date.slice(0,7)===m&&(!p||x.person===p)));}
+function goalMonths(g,m){return g.deadline?monthDiff(m,g.deadline.slice(0,7))+1:0;}
+function goalPlan(g,m){const n=goalMonths(g,m);if(n<1)return 0;
+  const rest=g.target-sum(S.fin.moves.filter(x=>x.goal===g.id&&x.date.slice(0,7)<m));return rest>0.004?rest/n:0;}
+/* parte de cada um: meta do casal, proporcional à renda do mês; meta de uma pessoa, só dela */
+function goalPart(g,m,p){if(g.scope!=="casal")return g.scope===p?1:0;return p==="a"?propShareA(m):1-propShareA(m);}
+/* o que a meta tira da sobra de p no mês: o combinado do mês (mês atual e próximos) ou o que já guardou, o que for maior */
+function goalTake(g,m,p){const plan=m>=curMonth()?goalPlan(g,m)*goalPart(g,m,p):0;return Math.max(plan,goalSavedIn(g,m,p),0);}
 
 /* telas */
 function finNeedHTML(){return `<h2>Falta preparar o banco</h2><p class="muted small">Rode o <b>financas.sql</b> no Supabase e recarregue o app.</p>`;}
@@ -152,10 +169,10 @@ function renderFin(){
   const left=sm.myLeft;
   setHTML($("#fo-top"),"fotop",monthNav()+`<div class="tiles">
     <div class="tile"><span class="muted small">Sua renda</span><b class="tnum">${brl(sm.inc)}</b></div>
-    <div class="tile hl"><span class="muted small">Sua sobra</span><b class="tnum ${left<0?"late":""}">${brl(left)}</b>${sm.inc?`<span class="muted small">${Math.round((sm.myTot+sm.myResv)/sm.inc*100)}% comprometido</span>`:""}${sm.myResv>0.004?`<span class="muted small">já sem ${brl(sm.myResv)} separados para ${esc(sm.resv.map(r=>r.cat.name).join(", "))}</span>`:""}</div>
+    <div class="tile hl"><span class="muted small">Sua sobra</span><b class="tnum ${left<0?"late":""}">${brl(left)}</b>${sm.inc?`<span class="muted small">${Math.round((sm.myTot+sm.myResv+sm.myGoals)/sm.inc*100)}% comprometido</span>`:""}${sm.myResv>0.004?`<span class="muted small">já sem ${brl(sm.myResv)} separados para ${esc(sm.resv.map(r=>r.cat.name).join(", "))}</span>`:""}${sm.myGoals>0.004?`<span class="muted small">já sem ${brl(sm.myGoals)} para guardar em ${esc(sm.gl.map(x=>x.g.name).join(", "))}</span>`:""}</div>
     <div class="tile"><span class="muted small">Sua parte no casal</span><b class="tnum">${brl(sm.myPart+sm.fixMyPart)}</b>${sm.fixMyPart>0.004?`<span class="muted small">inclui ${brl(sm.fixMyPart)} de contas a pagar</span>`:""}</div>
     <div class="tile"><span class="muted small">Gastos só seus</span><b class="tnum">${brl(sm.mineTot+sm.fixMineTot)}</b>${sm.fixMineTot>0.004?`<span class="muted small">inclui ${brl(sm.fixMineTot)} de contas a pagar</span>`:""}</div></div>
-    <p class="muted small">Renda do casal ${brl(sm.incAll)} · gastos do casal ${brl(sm.casalTot+sm.fixCasalTot)} · sobra do casal ${brl(sm.incAll-sm.casalTot-sm.fixCasalTot-sm.resvAll)} (sem contar os gastos só de cada um). As contas fixas ainda não pagas já entram nas contas como previstas${sm.resvAll>0.004?`, e o que ainda falta gastar dos limites (${brl(sm.resvAll)}) já fica separado`:""}.</p>`);
+    <p class="muted small">Renda do casal ${brl(sm.incAll)} · gastos do casal ${brl(sm.casalTot+sm.fixCasalTot)} · sobra do casal ${brl(sm.incAll-sm.casalTot-sm.fixCasalTot-sm.resvAll-sm.casalGoals)} (sem contar os gastos só de cada um). As contas fixas ainda não pagas já entram nas contas como previstas${sm.resvAll>0.004?`, e o que ainda falta gastar dos limites (${brl(sm.resvAll)}) já fica separado`:""}${sm.casalGoals>0.004?`. O que guardar nas metas do casal no mês (${brl(sm.casalGoals)}) também já sai`:""}.</p>`);
   const fixAll=monthBills(m).slice().sort((a,b)=>a.day-b.day);
   const fixRow=b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp),v=pe?pe.amount:b.amount,part=b.scope==="casal"?(pe?v*shareOf(pe,me):v*(me==="a"?propShareA():1-propShareA())):v;
     return `<li><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(b.name)} ${b.scope==="casal"?"":'<span class="badge">só seu</span>'}</b><span class="muted small">dia ${b.day} · ${esc(catName(b.cat))} · <span class="${pay?"good":"late"}">${pay?"paga":"a pagar"}</span>${b.scope==="casal"?" · sua parte "+brl(part):""}</span></span><span class="tnum" style="white-space:nowrap">${brl(v)}</span></li>`;};
@@ -191,16 +208,32 @@ function renderFin(){
     (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul>${info("“Paguei” lança o gasto, dividido proporcionalmente quando a conta é do casal. Paga no cartão? Com os Gastos automáticos, a conta é marcada sozinha quando a compra chega com o nome dela (ex.: Netflix) e um valor parecido.")}`:emptyBox("bill","Nenhuma conta fixa","Aluguel, luz, internet… com aviso antes de vencer.",emptyBtn("sheet",'data-id="sh-conta"',"Nova conta"))));
 
   /* Metas */
-  const goals=F.goals.filter(g=>!g.archived);
+  const goals=visGoals(),cm=curMonth(),dmy=d=>fmtDM(d)+"/"+d.slice(0,4);
   setHTML($("#fm-list"),"fmlist",goals.length?goals.map(g=>{const sv=goalSaved(g),pct=Math.max(0,Math.min(100,sv/g.target*100)),rest=Math.max(0,g.target-sv);
-    let pace="";if(g.deadline&&rest>0){const ml=(+g.deadline.slice(0,4)-+todayStr().slice(0,4))*12+(+g.deadline.slice(5,7)-+todayStr().slice(5,7));pace=ml>0?`Para chegar até ${fmtDM(g.deadline)}/${g.deadline.slice(0,4)}: ${brl(rest/ml)} por mês (${brl(rest/ml/2)} cada).`:`O prazo (${fmtDM(g.deadline)}/${g.deadline.slice(0,4)}) já chegou.`;}
+    let pace="";
+    if(g.deadline&&rest>0){const n=goalMonths(g,cm),plan=goalPlan(g,cm);
+      if(n<1)pace=`<p class="small late">O prazo (${dmy(g.deadline)}) já passou. Escolha uma data nova para o app recalcular.</p>`;
+      else{const mine=plan*goalPart(g,cm,S.sel),done=goalSavedIn(g,cm,S.sel);
+        const parts=g.scope==="casal"?` <span class="muted">(${esc(pname("a"))} ${brl(plan*goalPart(g,cm,"a"))} · ${esc(pname("b"))} ${brl(plan*goalPart(g,cm,"b"))}, pela renda)</span>`:"";
+        pace=`<div class="goalplan"><p class="small"><b>Guardar por mês: ${brl(plan)}</b>${parts}</p>
+          <p class="small muted">Até ${dmy(g.deadline)} · ${n===1?"último mês":n+" meses, contando este"}. Já sai da sua sobra no Orçamento.</p>
+          ${mine>0.004?`<p class="small ${done>=mine-0.004?"good":""}">Você neste mês: ${brl(Math.max(0,done))} de ${brl(mine)}${done>=mine-0.004?" ✓":` · falta ${brl(mine-Math.max(0,done))}`}</p>`:""}</div>`;}}
+    else if(!g.deadline&&rest>0)pace=`<p class="small muted">Escolha um prazo e o app calcula quanto guardar por mês.</p>`;
+    const who=g.scope==="casal"?"Do casal":"Só de "+pname(g.scope);
     return `<div class="card"><div class="row spread"><h2>${esc(g.name)}</h2><button class="x${armCls("g"+g.id)}" type="button" data-act="fdelgoal" data-id="${g.id}" aria-label="Apagar meta ${esc(g.name)}">${armTxt("g"+g.id,"×",1)}</button></div>
       <div class="row spread"><b class="tnum" style="font-family:var(--font-display);font-size:24px">${brl(sv)}</b><span class="muted small tnum">de ${brl(g.target)} · ${pct.toFixed(0)}%</span></div>
       <div class="bar"><span style="width:${pct.toFixed(0)}%"></span></div>
-      <p class="small muted">${esc(pname("a"))} ${brl(goalSaved(g,"a"))} · ${esc(pname("b"))} ${brl(goalSaved(g,"b"))}${rest>0?" · faltam "+brl(rest):" · meta alcançada!"}</p>
-      ${pace?`<p class="small">${esc(pace)}</p>`:""}
-      <div class="row" style="gap:8px"><input type="text" inputmode="decimal" placeholder="Valor (R$)" style="flex:1 1 120px" data-goalamt="${g.id}" aria-label="Valor para ${esc(g.name)}"><button class="btn sm" type="button" data-act="fgoal" data-id="${g.id}" data-s="1">Guardar</button><button class="btn ghost sm" type="button" data-act="fgoal" data-id="${g.id}" data-s="-1">Retirar</button></div></div>`;}).join(""):`<div class="card"><h2>Metas de economia</h2>${emptyBox("goal","Nenhuma meta ainda","Uma viagem, a reserva de emergência… guardem juntos.",emptyBtn("sheet",'data-id="sh-meta"',"Criar meta"))}</div>`);
+      <p class="small muted">${g.scope==="casal"?`${esc(pname("a"))} ${brl(goalSaved(g,"a"))} · ${esc(pname("b"))} ${brl(goalSaved(g,"b"))}`:esc(who)}${rest>0?" · faltam "+brl(rest):" · meta alcançada!"}</p>
+      ${pace}
+      <div class="row" style="gap:8px"><input type="text" inputmode="decimal" placeholder="Valor (R$)" style="flex:1 1 120px" data-goalamt="${g.id}" aria-label="Valor para ${esc(g.name)}"><button class="btn sm" type="button" data-act="fgoal" data-id="${g.id}" data-s="1">Guardar</button><button class="btn ghost sm" type="button" data-act="fgoal" data-id="${g.id}" data-s="-1">Retirar</button></div>
+      <details class="small"><summary>Prazo${F.goalScopeOk?" e de quem é":""}</summary><div class="row" style="gap:8px;margin-top:8px;align-items:flex-end">
+        <label class="grow" style="display:flex;flex-direction:column;gap:2px">Prazo<input type="date" value="${esc(g.deadline||"")}" data-chg="fgoaldl" data-id="${g.id}" aria-label="Prazo de ${esc(g.name)}"></label>
+        ${F.goalScopeOk?`<label class="grow" style="display:flex;flex-direction:column;gap:2px">De quem<select data-chg="fgoalsc" data-id="${g.id}" aria-label="De quem é ${esc(g.name)}">${goalScopeOpts(g.scope)}</select></label>`:""}</div></details></div>`;}).join(""):`<div class="card"><h2>Metas de economia</h2>${emptyBox("goal","Nenhuma meta ainda","Uma viagem, a reserva de emergência… guardem juntos.",emptyBtn("sheet",'data-id="sh-meta"',"Criar meta"))}</div>`);
+  const fs=$("#fgf-scope");if(fs){fs.closest("label").hidden=!F.goalScopeOk;const v=fs.value;fs.innerHTML=goalScopeOpts(v==="me"?"me":"casal",true);}
 }
+/* opções de "de quem é a meta": juntos ou só da pessoa selecionada (ou a dona atual, se for meta de uma pessoa) */
+function goalScopeOpts(cur,isNew){const own=isNew?S.sel:(cur==="casal"?S.sel:cur);
+  return [["casal","Juntos (do casal)"],[isNew?"me":own,"Só "+(own===S.sel?"meu":"de "+pname(own))+" (separado)"]].map(([v,t])=>`<option value="${v}"${v===cur||(isNew&&v==="me"&&cur==="me")?" selected":""}>${esc(t)}</option>`).join("");}
 function renderHojeFin(){
   const el=$("#hoje-fin");if(!el)return;el.hidden=!S.fin.ok;if(!S.fin.ok)return;
   const m=curMonth(),sm=monthSummary(m),d=debt(),nb=visBills().filter(b=>!billPay(b,m)).map(b=>({b,st:billStatus(b,m)})).sort((x,y)=>x.st.d-y.st.d)[0];
@@ -283,6 +316,8 @@ document.addEventListener("change",async e=>{
   if(t.id==="ff-cat"||t.id==="fbf-cat"){const f=t.id.replace("-cat",""),row=$("#"+f+"-nc");row.hidden=t.value!=="__new";if(!row.hidden)$("#"+f+"-nc-in").focus();return;}
   const c=t.closest("[data-chg]");if(!c)return;const k=c.dataset.chg;
   if(k==="flimit"){const raw=String(c.value).trim(),v=raw?money(raw):null;if(raw&&!v){toast("Confira o valor do limite.");return;}await mut(S.sb.from("fin_categories").update({monthly_limit:v}).eq("id",+c.dataset.id),["fin"],v?"Limite salvo.":"Limite removido.");}
+  else if(k==="fgoaldl"){const v=c.value||null;await mut(S.sb.from("fin_goals").update({deadline:v}).eq("id",+c.dataset.id),["fin"],v?"Prazo salvo. Valor por mês recalculado.":"Prazo removido.");}
+  else if(k==="fgoalsc"){await mut(S.sb.from("fin_goals").update({scope:c.value}).eq("id",+c.dataset.id),["fin"],c.value==="casal"?"Meta agora é do casal.":"Meta agora é separada.");}
   else if(k==="fincact"){await mut(S.sb.from("fin_income").update({active:c.checked}).eq("id",+c.dataset.id),["fin"]);}
   else if(k==="fincm"){const i=S.fin.income.find(x=>x.id===+c.dataset.id),m=S.fin.month;if(!i)return;
     const raw=String(c.value).trim(),v=raw===""||/^0+([.,]0*)?$/.test(raw)?0:money(raw);if(v==null||v===false||isNaN(v)){toast("Confira o valor.");renderFin();return;}
@@ -313,6 +348,7 @@ document.addEventListener("submit",async e=>{
     if(!n||!v||!(d>=1&&d<=31)){toast("Confira o nome, o valor e o dia.");return;}
     if(await mut(S.sb.from("fin_bills").insert({name:n,amount:v,due_day:d,category_id:catVal("fbf-cat"),scope:$("#fbf-scope").value==="casal"?"casal":S.sel,remind_days:+$("#fbf-rem").value}),["fin"],"Conta salva.")){$("#fbf-name").value="";$("#fbf-amt").value="";$("#fbf-day").value="";sheetDone();}
   }else if(id==="fgf"){const n=$("#fgf-name").value.trim(),v=money($("#fgf-amt").value);if(!n||!v){toast("Confira o nome e o valor.");return;}
-    if(await mut(S.sb.from("fin_goals").insert({name:n,target:v,deadline:$("#fgf-date").value||null}),["fin"],"Meta criada.")){$("#fgf-name").value="";$("#fgf-amt").value="";$("#fgf-date").value="";sheetDone();}
+    const row={name:n,target:v,deadline:$("#fgf-date").value||null};if(S.fin.goalScopeOk)row.scope=$("#fgf-scope").value==="me"?S.sel:"casal";
+    if(await mut(S.sb.from("fin_goals").insert(row),["fin"],"Meta criada.")){$("#fgf-name").value="";$("#fgf-amt").value="";$("#fgf-date").value="";sheetDone();}
   }
 });
