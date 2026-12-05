@@ -138,7 +138,7 @@ Se um celular for trocado ou desativar as notificações, a inscrição antiga �
 
 ### 5. Gastos automáticos (Android)
 
-Quando o banco ou a carteira avisam no celular que houve uma compra, o gasto aparece em **Finanças › Gastos**, no cartão **Gastos detectados**. Lá, cada um é lançado com um toque ou descartado. Nada entra nas contas sem confirmação. Na primeira vez numa loja, o app abre a folha de lançamento já preenchida. Depois disso, ele lembra a categoria e a divisão escolhidas e oferece **Lançar como sugerido**.
+Quando o banco ou a carteira avisam no celular que houve uma compra, o gasto aparece em **Finanças › Gastos**, no cartão **Gastos detectados**. Lá, cada um é lançado com um toque ou descartado. Nada entra nas contas sem confirmação, menos as **contas fixas pagas no cartão**: se o nome da conta (Netflix, TotalPass…) aparece no nome da loja, a conta é do casal ou de quem comprou, ainda não foi paga no mês e o valor bate (até 25% ou R$ 5 de diferença), o gasto já é lançado e a conta fica paga, com um aviso no celular. Na primeira vez numa loja, o app abre a folha de lançamento já preenchida. Depois disso, ele lembra a categoria e a divisão escolhidas e oferece **Lançar como sugerido**.
 
 Um site (PWA) não consegue ler as notificações de outros apps. Por isso, quem lê é um app Android pequeno, o **A Dois · Gastos** (pasta `android/`). Ele não tem anúncios nem dependências. Repassa só as notificações dos apps de banco marcados que mostram um valor em R$, e o resto não sai do celular. Quem recebe é a Edge Function `supabase/functions/gasto`, que tira dali o valor e a loja.
 

@@ -178,7 +178,7 @@ function renderFin(){
       <button class="x" type="button" data-act="fdelbill" data-id="${b.id}" aria-label="Apagar conta ${esc(b.name)}">×</button></li>`;};
   const open=bills.filter(b=>!billPay(b,m)),tot=sum(bills.map(b=>b.amount)),openTot=sum(open.map(b=>b.amount));
   setHTML($("#fc-list"),"fclist",monthNav()+`<div class="row spread"><h2>Contas do mês</h2><span class="muted small tnum">${bills.length-open.length} de ${bills.length} pagas</span></div>`+
-    (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul>${info("“Paguei” lança o gasto, dividido proporcionalmente quando a conta é do casal.")}`:emptyBox("bill","Nenhuma conta fixa","Aluguel, luz, internet… com aviso antes de vencer.",emptyBtn("sheet",'data-id="sh-conta"',"Nova conta"))));
+    (bills.length?`<div class="prog"><div class="bar"><span style="width:${tot?((tot-openTot)/tot*100).toFixed(0):0}%"></span></div><span class="muted small tnum">Falta pagar ${brl(openTot)} de ${brl(tot)}</span></div><ul class="clean">${bills.slice().sort((a,b)=>a.day-b.day).map(billRow).join("")}</ul>${info("“Paguei” lança o gasto, dividido proporcionalmente quando a conta é do casal. Paga no cartão? Com os Gastos automáticos, a conta é marcada sozinha quando a compra chega com o nome dela (ex.: Netflix) e um valor parecido.")}`:emptyBox("bill","Nenhuma conta fixa","Aluguel, luz, internet… com aviso antes de vencer.",emptyBtn("sheet",'data-id="sh-conta"',"Nova conta"))));
 
   /* Metas */
   const goals=F.goals.filter(g=>!g.archived);

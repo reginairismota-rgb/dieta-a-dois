@@ -41,7 +41,7 @@ function renderCapture(){const el=$("#cap-box");if(!el||!S.me)return;const C=S.c
       <div class="code">${esc(CAP_BODY)}</div>
       <div><button class="btn ghost sm" type="button" data-act="capcopybody">Copiar corpo</button></div>
     </details>
-    ${info("Reconhece Nubank, Itaú, Bradesco, Santander, Inter, C6, PicPay, Mercado Pago, Google Wallet e Samsung Wallet, e tenta os outros. Ignora Pix recebido, estornos e faturas. Nada é lançado sem sua confirmação.")}`);}
+    ${info("Reconhece Nubank, Itaú, Bradesco, Santander, Inter, C6, PicPay, Mercado Pago, Google Wallet e Samsung Wallet, e tenta os outros. Ignora Pix recebido, estornos e faturas. Nada é lançado sem sua confirmação, menos as contas fixas: se o nome da conta aparece na compra e o valor bate, ela já fica paga.")}`);}
 async function capCopy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok);}catch(e){toast("Toque e segure no texto para copiar.");}}
 Object.assign(ACT,{
   capcopy(){if(S.cap.token)capCopy(capUrl(S.cap.token),"Endereço copiado. Cole no app A Dois · Gastos.");},

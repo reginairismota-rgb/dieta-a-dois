@@ -189,7 +189,8 @@ final class Envio {
             if (j.has("ignored")) return app + ": ignorado (" + j.getString("ignored") + ")";
             String valor = String.format(new Locale("pt", "BR"), "R$ %.2f", j.optDouble("amount", 0));
             String loja = j.optString("merchant", "");
-            String st = "repetido".equals(j.optString("status")) ? "já tinha chegado" : "enviado para revisão";
+            String status = j.optString("status");
+            String st = "repetido".equals(status) ? "já tinha chegado" : "conta".equals(status) ? "conta fixa marcada como paga" : "enviado para revisão";
             return app + ": " + valor + (loja.isEmpty() ? "" : " em " + loja) + ", " + st;
         } catch (Exception e) {
             return app + ": resposta inesperada";

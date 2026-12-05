@@ -86,9 +86,18 @@ end $function$;
 revoke all on function public.fin_capture_key(text, boolean) from public, anon;
 grant execute on function public.fin_capture_key(text, boolean) to authenticated;
 
+-- Nome comparável: minúsculas, sem acento, só letras e números ("TOTALPASS*Plano" e "Total Pass" viram "totalpass...").
+create or replace function public.fin_match_key(p text) returns text
+language sql immutable set search_path = public as $function$
+  select regexp_replace(translate(lower(coalesce(p, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '[^a-z0-9]+', '', 'g')
+$function$;
+
 -- Edge Function "gasto": guarda um gasto detectado. Responde 'novo', 'repetido' (o mesmo valor da mesma pessoa
 -- nos últimos 5 minutos: o banco e a carteira avisaram a mesma compra, ou a notificação se repetiu),
--- 'chave' (endereço inválido) ou 'valor' (valor inválido).
+-- 'conta' (era uma conta fixa paga no cartão: já foi lançada e marcada como paga), 'chave' (endereço inválido)
+-- ou 'valor' (valor inválido).
+-- Conta fixa no cartão: o nome da conta (ao menos 4 letras) aparece no nome da loja, a conta é do casal ou da pessoa,
+-- ainda não foi paga neste mês e o valor bate (diferença de até 25% ou R$ 5; conta com valor 0 aceita qualquer valor).
 create or replace function public.fin_capture(p_token text, p_amount numeric, p_merchant text default '',
   p_source text default '', p_raw text default '') returns text
 language plpgsql security definer set search_path = public as $function$
@@ -96,6 +105,11 @@ declare
   k record;
   dup record;
   v numeric(12,2) := round(p_amount, 2);
+  mk text := public.fin_match_key(p_merchant);
+  today date := (now() at time zone 'America/Sao_Paulo')::date;
+  b record;
+  sa numeric;
+  ex_id bigint;
 begin
   select couple_id, person into k from public.fin_capture_keys where token = coalesce(p_token, '');
   if not found then return 'chave'; end if;
@@ -108,6 +122,33 @@ begin
       update public.fin_inbox set merchant = left(p_merchant, 80) where id = dup.id;
     end if;
     return 'repetido';
+  end if;
+  if length(mk) >= 4 then
+    select f.* into b from public.fin_bills f
+    where f.couple_id = k.couple_id and f.active and f.scope in ('casal', k.person)
+      and length(public.fin_match_key(f.name)) >= 4 and position(public.fin_match_key(f.name) in mk) > 0
+      and (f.amount = 0 or abs(f.amount - v) <= greatest(f.amount * 0.25, 5))
+      and not exists (select 1 from public.fin_bill_payments p where p.bill_id = f.id and p.month = to_char(today, 'YYYY-MM'))
+    order by abs(f.amount - v), length(f.name) desc, f.id
+    limit 1;
+    if found then
+      if b.scope = 'casal' then
+        -- divisão proporcional à renda, como o botão "Paguei" do app
+        select case when coalesce(sum(amount), 0) > 0 then round(coalesce(sum(amount) filter (where person = 'a'), 0) / sum(amount), 4) else 0.5 end
+        into sa from public.fin_income where couple_id = k.couple_id and active;
+      end if;
+      begin
+        insert into public.fin_expenses (couple_id, date, description, amount, category_id, paid_by, scope, share_a, bill_id)
+        values (k.couple_id, today, b.name, v, b.category_id, k.person, case when b.scope = 'casal' then 'casal' else k.person end, sa, b.id)
+        returning id into ex_id;
+        insert into public.fin_bill_payments (couple_id, bill_id, month, expense_id) values (k.couple_id, b.id, to_char(today, 'YYYY-MM'), ex_id);
+        insert into public.fin_inbox (couple_id, person, amount, merchant, source, raw_text, status, expense_id)
+        values (k.couple_id, k.person, v, left(coalesce(p_merchant, ''), 80), left(coalesce(p_source, ''), 40), left(coalesce(p_raw, ''), 500), 'lancado', ex_id);
+        return 'conta';
+      exception when unique_violation then
+        null; -- paga ao mesmo tempo pelo app: segue como gasto comum para revisão
+      end;
+    end if;
   end if;
   insert into public.fin_inbox (couple_id, person, amount, merchant, source, raw_text)
   values (k.couple_id, k.person, v, left(coalesce(p_merchant, ''), 80), left(coalesce(p_source, ''), 40), left(coalesce(p_raw, ''), 500));
@@ -122,6 +163,7 @@ begin
 end $$;
 
 -- Aviso no celular da própria pessoa: "R$ 45,90 em Padaria X. Toque para lançar ou descartar."
+-- ou, se era conta fixa: "Netflix marcada como paga: R$ 55,90 no cartão."
 create or replace function public.notify_fin_inbox() returns trigger
 language plpgsql security definer set search_path = public, extensions as $function$
 begin
@@ -131,6 +173,12 @@ begin
         || case when new.merchant <> '' then ' em ' || new.merchant else '' end
         || '. Abra o app para lançar ou descartar.',
       jsonb_build_array('moneybag'));
+  elsif new.status = 'lancado' and new.expense_id is not null and public.can_notify(new.couple_id, new.person) then
+    -- conta fixa reconhecida no cartão (fin_capture)
+    perform public.notify_person(new.couple_id, new.person, 'Conta paga',
+      e.description || ' marcada como paga: R$ ' || translate(to_char(new.amount, 'FM999,999,990.00'), ',.', '.,') || ' no cartão.',
+      jsonb_build_array('white_check_mark'))
+    from public.fin_expenses e where e.id = new.expense_id and e.bill_id is not null;
   end if;
   return new;
 end $function$;

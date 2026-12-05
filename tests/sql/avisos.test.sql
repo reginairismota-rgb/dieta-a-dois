@@ -91,3 +91,25 @@ insert into fin_merchant_rules (merchant_key, casal) values ('padaria x', false)
 select pg_temp.check(public.fin_capture_key('a', true) <> (select token from k_outro), 'trocar o endereço gera outra chave');
 reset role;
 select pg_temp.check(public.fin_capture((select token from k_outro), 5, '', '', '') = 'chave', 'o endereço antigo para de funcionar');
+
+-- ---------- conta fixa paga no cartão ----------
+truncate net.calls;
+insert into fin_income(couple_id, person, name, amount) select couple_id, 'a', 'Salário', 3000 from people where id = 'b';
+insert into fin_income(couple_id, person, name, amount) select couple_id, 'b', 'Salário', 1000 from people where id = 'b';
+insert into fin_bills(couple_id, name, amount, due_day, scope, remind_days, active)
+  select couple_id, x.name, x.amount, 10, x.scope, 3, true from people, (values ('Netflix', 55.9, 'casal'), ('TotalPass', 89.9, 'b'), ('Naval', 120, 'a')) x(name, amount, scope)
+  where people.id = 'b';
+select pg_temp.check(public.fin_capture((select token from k_beto), 55.9, 'NETFLIX.COM', 'Nubank', 'Compra de R$ 55,90 aprovada em NETFLIX.COM') = 'conta', 'gasto do cartão com o nome da conta paga a conta');
+select pg_temp.check((select count(*) from fin_bill_payments p join fin_bills b on b.id = p.bill_id
+  where b.name = 'Netflix' and p.month = to_char((now() at time zone 'America/Sao_Paulo')::date, 'YYYY-MM')) = 1, 'a conta fica paga no mês');
+select pg_temp.check((select scope = 'casal' and paid_by = 'b' and share_a = 0.75 and bill_id is not null and description = 'Netflix'
+  from fin_expenses where amount = 55.9), 'o gasto da conta do casal é dividido pela renda e pago por quem usou o cartão');
+select pg_temp.check((select status = 'lancado' and expense_id is not null from fin_inbox where merchant = 'NETFLIX.COM'), 'não fica na caixa de revisão');
+select pg_temp.check((select body->>'message' from net.calls) = 'Netflix marcada como paga: R$ 55,90 no cartão.', 'aviso de conta paga');
+select pg_temp.check(public.fin_capture((select token from k_beto), 55.9, 'NETFLIX.COM', 'Nubank', '') = 'repetido', 'o aviso repetido não paga de novo');
+select pg_temp.check(public.fin_capture((select token from k_beto), 92.5, 'Total Pass*Plano', 'Inter', '') = 'conta', 'acha a conta mesmo com espaço e valor um pouco diferente');
+select pg_temp.check((select amount from fin_expenses where description = 'TotalPass') = 92.5 and (select scope from fin_expenses where description = 'TotalPass') = 'b', 'usa o valor do cartão e a conta só da pessoa');
+select pg_temp.check(public.fin_capture((select token from k_beto), 120, 'NAVAL', 'Inter', '') = 'novo', 'conta só da outra pessoa não é paga');
+select pg_temp.check(public.fin_capture((select token from k_beto), 56.9, 'NETFLIX.COM', 'Inter', '') = 'novo', 'conta já paga no mês vira gasto comum');
+insert into fin_bills(couple_id, name, amount, due_day, scope, remind_days, active) select couple_id, 'Spotify', 21.9, 10, 'b', 3, true from people where id = 'b';
+select pg_temp.check(public.fin_capture((select token from k_beto), 150, 'SPOTIFY', 'Inter', '') = 'novo', 'valor muito diferente não paga a conta');
