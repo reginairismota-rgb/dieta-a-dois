@@ -1,39 +1,46 @@
-const CACHE = "dieta-a-dois-v42";
+const CACHE = "dieta-a-dois-v43";
 const SHELL = [
   "./", "index.html", "styles.css", "config.js", "exercises.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "js/nucleo.js", "js/telas.js", "js/folha.js", "js/gestos.js", "js/agenda.js", "js/treino.js", "js/voltar.js", "js/dados.js", "js/alimentos.js", "js/financas.js", "js/relatorio.js", "js/push.js", "js/captura.js", "js/inicio.js"
 ];
 
+/* arquivos de fora que nunca mudam no mesmo endereço (versão fixa): ficam guardados entre versões do app */
+const EXTRA = "dieta-a-dois-extras";
+const EXTRA_HOSTS = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com", "raw.githubusercontent.com"];
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})));
+  /* cache: "reload" pula o cache do navegador: a versão nova guarda os arquivos novos de verdade */
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" }))).catch(() => {})));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== EXTRA).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Rede primeiro, cache como reserva. Os dados (Supabase) nunca passam pelo cache.
+/* Cópia guardada primeiro: o app abre na hora, mesmo com internet lenta. Uma versão nova chega pelo sw.js
+   (aumente o CACHE), que guarda todos os arquivos de novo e mostra o aviso "Saiu uma versão nova".
+   Os dados (Supabase) nunca passam pelo cache. */
+const put = (name, r, res) => {
+  if (res && (res.ok || res.type === "opaque")) { const copy = res.clone(); caches.open(name).then((c) => c.put(r, copy)); }
+  return res;
+};
 self.addEventListener("fetch", (e) => {
   const r = e.request;
   if (r.method !== "GET") return;
   const u = new URL(r.url);
-  const ok = u.origin === location.origin || ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com", "raw.githubusercontent.com"].includes(u.hostname);
-  if (!ok) return;
+  const own = u.origin === location.origin;
+  if (!own && !EXTRA_HOSTS.includes(u.hostname)) return;
+  const name = own ? CACHE : EXTRA;
   e.respondWith(
-    fetch(r)
-      .then((res) => {
-        if (res && (res.ok || res.type === "opaque")) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(r, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(r).then((m) => m || caches.match("index.html")))
+    caches.open(name)
+      .then((c) => c.match(r, { ignoreSearch: own }))
+      .then((hit) => hit || fetch(r).then((res) => put(name, r, res)))
+      .catch(() => (r.mode === "navigate" ? caches.match("index.html") : Response.error()))
   );
 });
 

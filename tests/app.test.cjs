@@ -54,6 +54,25 @@ test("sem internet: abre com a cópia local e guarda os registros na fila", asyn
   } finally { await app.close(); }
 });
 
+test("abertura rápida: mostra a cópia local na hora e troca pelos dados do banco quando chegam", async () => {
+  const db = { ...baseDb(), weights: [{ person: "a", date: day(1), kg: 62.5 }] };
+  /* segura as leituras do banco até o teste liberar: o app precisa abrir antes delas */
+  const init = () => { const f = window.fetch; let go; window.__go = new Promise((r) => { go = r; }); window.__release = () => go();
+    window.fetch = (u, o) => (/supabase\.co/.test(String(u && u.url || u)) ? window.__go.then(() => f(u, o)) : f(u, o)); };
+  const app = await openApp(server, { db, init, storage: {
+    "dad-couple-info": JSON.stringify({ multi: false, couple: null }),
+    "dad-snap-single": snapshot({ weights: [{ person: "a", date: day(7), kg: 64.2 }] }) } });
+  try {
+    const { page } = app;
+    assert.ok(await page.isVisible("#app"), "o app abriu sem esperar o banco");
+    assert.deepEqual(await page.evaluate(() => S.weights.map((w) => w.kg)), [64.2], "com a cópia local");
+    await page.evaluate(() => window.__release());
+    await page.waitForFunction(() => S.weights.length === 1 && S.weights[0].kg === 62.5);
+    assert.equal((await page.textContent("#banner")).trim(), "", "sem aviso de internet");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 test("quando a internet volta, envia a fila na ordem", async () => {
   const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
     plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 }] };

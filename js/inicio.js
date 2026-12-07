@@ -85,7 +85,24 @@ function openApp(){
   $("#wf-date").value=todayStr();$("#lf-time").value=nowHM();
   store();renderAll();startRealtime();
 }
-async function enter(){
+/* abertura rápida: com a cópia local e a pessoa já escolhida neste celular, mostra o app na hora
+   e atualiza os dados por trás (a tela se redesenha sozinha quando eles chegam) */
+function enterFast(){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem("dad-couple-info")||"null");}catch(e){}
+  if(!saved||!S.me)return false;
+  S.multi=!!saved.multi;S.couple=saved.couple||null;
+  if(!snapLoad())return false;
+  S.hasData=true;openApp();
+  (async()=>{
+    const was=S.couple&&S.couple.id;
+    try{if(!(await loadCouple())||(S.couple&&S.couple.id)!==was){await enter(true);return;}}
+    catch(e){console.error(e);if(isNetErr(e)){S.offline=true;offlineBanner();}return;}
+    store();await refreshAll();flushQueue();
+  })();
+  return true;
+}
+async function enter(slow){
+  if(!slow&&enterFast())return;
   show("boot");
   const bootErr=t=>{const b=$("#boot");b.className="center";b.removeAttribute("aria-busy");b.innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>"+t+"</p>";};
   try{if(!(await loadCouple())){$("#cc-msg").textContent="";show("casal");return;}}
