@@ -634,6 +634,80 @@ test("gastos detectados: lança pela folha, aprende a loja, lança com um toque 
   } finally { await app.close(); }
 });
 
+/* dentro do app Android (Capacitor): ponte nativa falsa com os plugins Gastos e PushNotifications */
+const nativeInit = () => {
+  window.androidBridge = { postMessage() {} };
+  const on = {}, P = (n, ms) => ({ name: n, methods: ms.map((m) => ({ name: m, rtype: m === "addListener" ? "callback" : "promise" })) });
+  window.__nat = { calls: [], perm: "prompt", g: { url: "", enderecoOk: false, acesso: false, bateria: false, firebase: true,
+    bancos: [{ nome: "Nubank", on: true }, { nome: "Itaú", on: true }], outros: [{ pkg: "br.com.banco.novo", nome: "Banco Novo", on: false }], fila: 0, historico: "" } };
+  window.Capacitor = {
+    PluginHeaders: [P("Gastos", ["estado", "salvarEndereco", "marcar", "abrirAcesso", "abrirInfo", "liberarBateria"]),
+      P("PushNotifications", ["register", "unregister", "checkPermissions", "requestPermissions", "addListener", "removeListener"])],
+    nativeCallback: (plugin, m, o, cb) => { (on[o.eventName] = on[o.eventName] || []).push(cb); return String(Math.random()); },
+    nativePromise: async (plugin, m, o) => {
+      const N = window.__nat; N.calls.push(plugin + "." + m + (o && Object.keys(o).length ? " " + JSON.stringify(o) : ""));
+      if (plugin === "Gastos") {
+        if (m === "estado") return { ...N.g };
+        if (m === "salvarEndereco") { N.g.url = o.url; N.g.enderecoOk = true; return {}; }
+        if (m === "marcar") { const b = N.g.bancos.find((x) => x.nome === o.nome) || N.g.outros.find((x) => x.pkg === o.pkg); b.on = o.on; return {}; }
+        return {};
+      }
+      if (m === "checkPermissions") return { receive: N.perm };
+      if (m === "requestPermissions") { N.perm = "granted"; return { receive: "granted" }; }
+      if (m === "register") { setTimeout(() => (on.registration || []).forEach((cb) => cb({ value: "tok-fcm-1" })), 10); return {}; }
+      return {};
+    },
+  };
+};
+
+test("app Android: Gastos automáticos passa o endereço ao leitor e mostra os ajustes do celular", async () => {
+  const app = await openApp(server, { db: baseDb(), init: nativeInit, rpc: { fin_capture_key: () => "e".repeat(64) },
+    storage: { "dad-ui": '{"tab":"ajustes","aj":"gastos"}' } });
+  try {
+    const { page } = app;
+    assert.ok(await page.evaluate(() => nativo()), "reconhece o app");
+    await page.waitForFunction(() => S.cap.nat && S.cap.nat.enderecoOk);
+    assert.match(await page.evaluate(() => __nat.g.url), /\/functions\/v1\/gasto\?k=e{64}$/, "o endereço foi para o leitor sozinho");
+    const box = await page.textContent("#cap-box");
+    assert.match(box, /pronto, os gastos vão para o seu A Dois/);
+    assert.match(box, /Acesso às notificações: ainda não permitido/);
+    assert.ok(await page.isHidden("#cap-apk"), "dentro do app não manda baixar o app");
+    await page.click("[data-act=capacesso]");
+    assert.ok(await page.evaluate(() => __nat.calls.includes("Gastos.abrirAcesso")));
+    await page.uncheck("[data-capbank='Itaú']");
+    await page.check("[data-capapp='br.com.banco.novo']");
+    await page.waitForFunction(() => __nat.g.outros[0].on && !__nat.g.bancos[1].on);
+    /* voltou das configurações com o acesso permitido */
+    await page.evaluate(() => { __nat.g.acesso = true; document.dispatchEvent(new Event("visibilitychange")); });
+    await page.waitForFunction(() => /Acesso às notificações: permitido/.test(document.getElementById("cap-box").textContent));
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("app Android: notificação direta pelo Firebase", async () => {
+  const app = await openApp(server, { db: baseDb(), init: nativeInit, storage: { "dad-ui": '{"tab":"ajustes","aj":"avisos"}' } });
+  try {
+    const { page, mock } = app;
+    await page.waitForSelector("[data-act=pushon]");
+    await page.click("[data-act=pushon]");
+    await page.waitForSelector("[data-act=pushoff]");
+    const w = mock.state.writes.find((x) => x.table === "push_subscriptions");
+    assert.equal(w.method, "POST");
+    const row = [].concat(w.rows)[0];
+    assert.equal(row.endpoint, "fcm:tok-fcm-1");
+    assert.equal(row.person, "a");
+    assert.match(await page.textContent("#push-box"), /Ativada neste celular/);
+    await page.click("[data-act=pushoff]");
+    await page.waitForSelector("[data-act=pushon]");
+    assert.ok(mock.state.writes.some((x) => x.method === "DELETE" && x.table === "push_subscriptions"));
+    assert.ok(await page.evaluate(() => __nat.calls.includes("PushNotifications.unregister")));
+    /* sem o Firebase no APK: explica e não oferece o botão */
+    await page.evaluate(() => { __nat.g.firebase = false; S.sigs.push = ""; renderPush(); });
+    await page.waitForFunction(() => /falta o Firebase/.test(document.getElementById("push-box").textContent));
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 test("gastos automáticos em Ajustes: mostra o endereço pessoal, troca com segundo toque e avisa se falta o script", async () => {
   let n = 0;
   const app = await openApp(server, { db: baseDb(), rpc: { fin_capture_key: (a) => (a.p_renew ? "f".repeat(64) : (++n, "e".repeat(64))) } });

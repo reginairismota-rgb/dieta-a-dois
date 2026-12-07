@@ -1,17 +1,26 @@
-name: App de gastos (Android)
+name: App Android
 
-# Gera o APK do app "A Dois · Gastos" (pasta android/). Em toda branch, o APK fica nos artefatos da execução.
-# Na main, também é publicado em Releases, no endereço fixo que o A Dois mostra em Ajustes › Gastos automáticos:
+# Gera o APK do app A Dois para Android (Capacitor, pasta android/): o site publicado dentro do app, com o leitor
+# das notificações dos bancos (gastos automáticos) e os avisos pelo Firebase. Em toda branch, o APK fica nos
+# artefatos da execução. Na main, também é publicado em Releases, no endereço fixo que o A Dois mostra em
+# Ajustes › Gastos automáticos (o mesmo do antigo app "A Dois · Gastos", que este substitui):
 #   https://github.com/<dono>/<repo>/releases/download/gastos-android/a-dois-gastos.apk
 #
 # Assinatura: com os segredos GASTOS_KEYSTORE_BASE64, GASTOS_KEYSTORE_PASSWORD, GASTOS_KEY_ALIAS e GASTOS_KEY_PASSWORD,
 # todo APK sai com a mesma chave e instala por cima do anterior. Sem eles, cada APK sai com uma chave de depuração
 # diferente, e para atualizar é preciso desinstalar o antigo antes. Veja o README.
+#
+# Firebase (avisos direto no app): o google-services.json vem do segredo GOOGLE_SERVICES_JSON ou do arquivo
+# android/app/google-services.json. Sem nenhum dos dois, o app funciona, mas sem a notificação direta.
 
 on:
   push:
     paths:
       - "android/**"
+      - "capacitor.config.json"
+      - "android-web/**"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -21,16 +30,30 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.14.3"
+      - run: npm ci
+      - name: Firebase (se existir)
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GS" ]; then
+            echo "$GS" > android/app/google-services.json
+          elif [ ! -f android/app/google-services.json ]; then
+            echo "::notice::Sem Firebase: o app sai sem a notificação direta (os avisos pelo ntfy continuam)."
+          fi
+      - name: Copiar a configuração e os plugins para o projeto Android
+        run: npx cap sync android
       - name: Chave de assinatura (se existir)
         env:
           KS: ${{ secrets.GASTOS_KEYSTORE_BASE64 }}
@@ -46,11 +69,13 @@ jobs:
           GASTOS_KEYSTORE_PASSWORD: ${{ secrets.GASTOS_KEYSTORE_PASSWORD }}
           GASTOS_KEY_ALIAS: ${{ secrets.GASTOS_KEY_ALIAS }}
           GASTOS_KEY_PASSWORD: ${{ secrets.GASTOS_KEY_PASSWORD }}
-        run: gradle -p android assembleRelease --no-daemon
+        run: |
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleRelease --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release.apk a-dois-gastos.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: a-dois-gastos
+          name: a-dois-android
           path: a-dois-gastos.apk
       - name: Publicar em Releases (só na main)
         if: github.ref == 'refs/heads/main'
@@ -58,6 +83,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view gastos-android >/dev/null 2>&1 || gh release create gastos-android \
-            --title "A Dois · Gastos (Android)" --latest=false \
-            --notes "App que repassa as notificações do banco para o A Dois. Baixe o a-dois-gastos.apk e instale no celular. Passo a passo no README."
+            --title "A Dois (Android)" --latest=false \
+            --notes "App A Dois para Android, com os gastos automáticos. Baixe o a-dois-gastos.apk e instale no celular. Passo a passo no README."
+          gh release edit gastos-android --title "A Dois (Android)" \
+            --notes "App A Dois para Android, com os gastos automáticos (substitui o antigo A Dois · Gastos e instala por cima dele). Baixe o a-dois-gastos.apk e instale no celular. Passo a passo no README."
           gh release upload gastos-android a-dois-gastos.apk --clobber

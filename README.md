@@ -14,7 +14,7 @@ App de celular (PWA) para casais: dieta, treino, lista de compras e finanças, c
 | `sw.js` | Service worker: guarda os arquivos do app para abrir mais rápido. |
 | `manifest.webmanifest`, `icon-*.png` | Instalação na tela inicial do celular. |
 | `*.sql` | Scripts do banco de dados (veja a ordem abaixo). |
-| `android/` | App Android "A Dois · Gastos", que repassa as notificações do banco (veja Gastos automáticos). |
+| `android/`, `capacitor.config.json`, `android-web/` | App A Dois para Android (Capacitor): o site publicado dentro de um app, com o leitor das notificações do banco e os avisos pelo Firebase (veja [App Android](#5-app-android-e-gastos-automáticos)). |
 
 ### O código em `js/`
 
@@ -22,6 +22,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 
 | Arquivo | Conteúdo |
 |---|---|
+| `capacitor.js` | Biblioteca do Capacitor (cópia de `@capacitor/core`). No navegador não faz nada; no app Android, liga o site aos plugins nativos. |
 | `nucleo.js` | Utilidades, dados fixos, estado (`S`), carga dos dados e modo sem internet. |
 | `telas.js` | Desenho das telas principais e ações gerais (`ACT`). |
 | `agenda.js` | Calendário, tipos de dia, Nós, cronômetro de descanso, exclusão com "Desfazer". |
@@ -48,7 +49,7 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 4. **`alimentos_e_meta.sql`**: alimentos criados em "Montar prato" e respostas da calculadora da meta no banco. Sem ele, os dois ficam só no celular. Na primeira abertura depois dele, o app envia o que estava guardado no celular.
 5. **`casais.sql`**: separa os dados por casal. Cada conta só vê o próprio casal. Ele precisa que as tabelas dos passos 1 a 3 já existam.
 6. **`avisos_por_casal.sql`**: avisos (compras, refeições, treinos e contas) só para o próprio casal, pelo ntfy e pela notificação direta. Se rodar de novo o `financas.sql` ou o `casais.sql`, rode este depois.
-7. **`gastos_detectados.sql`**: gastos reconhecidos pelas notificações do banco (veja [Gastos automáticos](#5-gastos-automáticos-android)). Precisa dos passos 2, 5 e 6.
+7. **`gastos_detectados.sql`**: gastos reconhecidos pelas notificações do banco (veja [Gastos automáticos](#5-app-android-e-gastos-automáticos)). Precisa dos passos 2, 5 e 6.
 8. **`renda_por_mes.sql`**: renda variável. Em Finanças › Orçamento › Renda mensal, o valor de cada renda pode mudar só num mês; os outros continuam com o valor padrão, e a divisão proporcional dos gastos do casal segue a renda do mês do gasto. Precisa dos passos 2 e 5. Sem ele, cada renda tem um valor só.
 9. **`metas.sql`**: metas do casal ou separadas (só de uma pessoa). Com prazo, o app calcula quanto guardar por mês (na meta do casal, cada um na proporção da renda) e tira esse valor da sobra do mês no Orçamento. Precisa do passo 2. Sem ele, toda meta é do casal.
 
@@ -138,11 +139,35 @@ Configura-se uma vez para o app todo. Depois, cada pessoa ativa no próprio celu
 
 Se um celular for trocado ou desativar as notificações, a inscrição antiga é apagada sozinha no próximo envio.
 
-### 5. Gastos automáticos (Android)
+#### No app Android (Firebase)
 
-Quando o banco ou a carteira avisam no celular que houve uma compra, o gasto aparece em **Finanças › Gastos**, no cartão **Gastos detectados**. Lá, cada um é lançado com um toque ou descartado. Nada entra nas contas sem confirmação, menos as **contas fixas pagas no cartão**: se o nome da conta (Netflix, TotalPass…) aparece no nome da loja, a conta é do casal ou de quem comprou, ainda não foi paga no mês e o valor bate (até 25% ou R$ 5 de diferença), o gasto já é lançado e a conta fica paga, com um aviso no celular. Na primeira vez numa loja, o app abre a folha de lançamento já preenchida. Depois disso, ele lembra a categoria e a divisão escolhidas e oferece **Lançar como sugerido**.
+Dentro do app Android, a notificação direta não é Web Push: vai pelo Firebase Cloud Messaging. Sem isto, o app funciona e os avisos pelo ntfy continuam; só a notificação direta fica indisponível nele.
 
-Um site (PWA) não consegue ler as notificações de outros apps. Por isso, quem lê é um app Android pequeno, o **A Dois · Gastos** (pasta `android/`). Ele não tem anúncios nem dependências. Repassa só as notificações dos apps de banco marcados que mostram um valor em R$, e o resto não sai do celular. Quem recebe é a Edge Function `supabase/functions/gasto`, que tira dali o valor e a loja.
+1. Em [console.firebase.google.com](https://console.firebase.google.com), crie um projeto (o Google Analytics pode ficar desligado).
+2. **Adicione um app Android** ao projeto com o nome de pacote `app.adois.gastos`. Baixe o `google-services.json`.
+3. **Leve o arquivo para o APK:** no GitHub, em Settings → Secrets and variables → Actions, crie o segredo `GOOGLE_SERVICES_JSON` com o conteúdo inteiro do arquivo. (Ou coloque o arquivo em `android/app/google-services.json`.) Depois rode de novo o workflow **App Android**, na aba Actions.
+4. **Dê ao Supabase a permissão de enviar:** no Firebase, Configurações do projeto → Contas de serviço → **Gerar nova chave privada**. Isso baixa um JSON. Com a Supabase CLI:
+   ```bash
+   supabase secrets set FCM_SERVICE_ACCOUNT="$(cat CAMINHO-DO-ARQUIVO.json)"
+   ```
+   ```bash
+   supabase functions deploy push --no-verify-jwt
+   ```
+   Esse JSON é secreto: não o coloque no repositório. As chaves VAPID continuam servindo para o navegador; quem usa só o app pode ficar sem elas.
+5. **No app:** Mais → Ajustes → Avisos no celular → **Ativar neste celular** → permitir notificações → **Enviar teste**. Com o app aberto, o aviso aparece dentro dele; fechado, na barra do Android.
+
+### 5. App Android e gastos automáticos
+
+O **A Dois para Android** (pasta `android/`, feito com [Capacitor](https://capacitorjs.com)) abre o site publicado dentro de um app. As telas são as do site: publicar no `main` atualiza o app sozinho, e sem internet ele funciona como o site (depois da primeira abertura). O que só o app faz:
+
+- **Gastos automáticos:** lê as notificações dos bancos (veja abaixo).
+- **Notificação direta pelo Firebase** (veja [No app Android](#no-app-android-firebase)).
+
+O endereço do site está em `capacitor.config.json` (`server.url`). Se o site mudar de endereço, troque lá e gere o APK de novo. O app substitui o antigo **A Dois · Gastos**: tem o mesmo nome de pacote e instala por cima dele (se os dois APKs tiverem a mesma chave, veja abaixo), mantendo o endereço e a permissão de acesso às notificações.
+
+**Gastos automáticos.** Quando o banco ou a carteira avisam no celular que houve uma compra, o gasto aparece em **Finanças › Gastos**, no cartão **Gastos detectados**. Lá, cada um é lançado com um toque ou descartado. Nada entra nas contas sem confirmação, menos as **contas fixas pagas no cartão**: se o nome da conta (Netflix, TotalPass…) aparece no nome da loja, a conta é do casal ou de quem comprou, ainda não foi paga no mês e o valor bate (até 25% ou R$ 5 de diferença), o gasto já é lançado e a conta fica paga, com um aviso no celular. Na primeira vez numa loja, o app abre a folha de lançamento já preenchida. Depois disso, ele lembra a categoria e a divisão escolhidas e oferece **Lançar como sugerido**.
+
+Um site não consegue ler as notificações de outros apps; o app Android consegue. Ele repassa só as notificações dos apps de banco marcados que mostram um valor em R$, e o resto não sai do celular. Quem recebe é a Edge Function `supabase/functions/gasto`, que tira dali o valor e a loja.
 
 1. Rode o `gastos_detectados.sql` (passo 7 da ordem do banco).
 2. **Publique a função.** Ela não precisa do `PUSH_SECRET` nem das chaves VAPID. Há dois jeitos:
@@ -153,14 +178,16 @@ Um site (PWA) não consegue ler as notificações de outros apps. Por isso, quem
      ```
 
    A verificação de JWT precisa ficar desligada porque quem chama é o app do celular, com o endereço pessoal, e não um usuário logado.
-3. **Gere o APK.** O GitHub gera sozinho (`.github/workflows/android.yml`) quando algo em `android/` muda. Na `main`, o APK é publicado em Releases, num endereço fixo que o A Dois já conhece. Em outras branches, ele fica nos artefatos da execução, na aba Actions.
-4. **No celular de cada um:** abra A Dois → Mais → Ajustes → **Gastos automáticos** e siga os passos da tela:
-   - Toque em **Baixar o app** e instale. O Android pede para permitir instalar apps baixados pelo navegador.
-   - Toque em **Abrir no app de gastos**: o endereço vai sozinho.
-   - No app de gastos, toque em **Permitir** e ligue o acesso às notificações. Se o Android disser que é uma "configuração restrita", abra Informações do app → menu ⋮ → **Permitir configurações restritas** e tente de novo.
-   - Toque em **Enviar um gasto de teste**. Um gasto de R$ 1,xx deve aparecer em Finanças › Gastos. Descarte-o por lá.
+3. **Gere o APK.** O GitHub gera sozinho (`.github/workflows/android.yml`) quando algo em `android/`, `capacitor.config.json` ou `package.json` muda. Na `main`, o APK é publicado em Releases, num endereço fixo que o A Dois já conhece. Em outras branches, ele fica nos artefatos da execução, na aba Actions. Mudanças só no site (`index.html`, `js/`…) não precisam de APK novo.
+4. **No celular de cada um:**
+   - No navegador, abra A Dois → Mais → Ajustes → **Gastos automáticos**, toque em **Baixar o app** e instale. O Android pede para permitir instalar apps baixados pelo navegador.
+   - Abra o app **A Dois**, entre na conta e vá de novo em Ajustes › **Gastos automáticos**. O endereço vai sozinho para o leitor.
+   - Toque em **Permitir** e ligue **A Dois** no acesso às notificações. Se o Android disser que é uma "configuração restrita", toque em **Informações do app** → menu ⋮ → **Permitir configurações restritas** e tente de novo. Se aparecer, toque em **Liberar a bateria**.
+   - Toque em **Enviar teste**. Um gasto de R$ 1,xx deve aparecer em Finanças › Gastos. Descarte-o por lá.
 
-**Atualizar o app de gastos sem desinstalar (opcional).** Sem configurar nada, cada APK sai com uma chave de depuração diferente. Nesse caso, para instalar uma versão nova, é preciso desinstalar a anterior, e aí o endereço e a permissão precisam ser refeitos. Para que todo APK saia com a mesma chave, faça isto uma vez, num computador com Java:
+Para mexer no app Android no computador: `npm install`, `npx cap sync android` e abra a pasta `android/` no Android Studio (precisa do JDK 21). O código nativo está em `android/app/src/main/java/app/adois/gastos/`: `Leitor.java` (lê as notificações), `Envio.java` (envia, fila sem internet e histórico), `Reenvio.java` e `GastosPlugin.java` (a ponte com a tela, usada em `js/captura.js`).
+
+**Atualizar o app sem desinstalar (opcional).** Sem configurar nada, cada APK sai com uma chave de depuração diferente. Nesse caso, para instalar uma versão nova, é preciso desinstalar a anterior, e aí o endereço e a permissão precisam ser refeitos. Para que todo APK saia com a mesma chave, faça isto uma vez, num computador com Java:
 1. Gere a chave:
    ```bash
    keytool -genkeypair -v -keystore gastos.jks -alias gastos -keyalg RSA -keysize 2048 -validity 10000
@@ -206,9 +233,9 @@ npx playwright install chromium
 npm test
 ```
 
-O que é testado no app: todas as abas abrem sem erro; o modo sem internet (cópia local, fila e envio na ordem); o registro rápido de refeições; apagar com "Desfazer" e o segundo toque; contas de dinheiro, CSV, 1RM e os textos dos gráficos; o aviso de versão nova; alimentos e calculadora no banco; a lista de compras pela dieta; o relatório mensal; e ativar, testar e desativar a notificação direta.
+O que é testado no app: todas as abas abrem sem erro; o modo sem internet (cópia local, fila e envio na ordem); o registro rápido de refeições; apagar com "Desfazer" e o segundo toque; contas de dinheiro, CSV, 1RM e os textos dos gráficos; o aviso de versão nova; alimentos e calculadora no banco; a lista de compras pela dieta; o relatório mensal; ativar, testar e desativar a notificação direta; a abertura rápida com a cópia local; e, simulando o app Android, os gastos automáticos e a notificação pelo Firebase.
 
-O `npm test` também roda a Edge Function `push` no Node (`tests/push-function.test.mjs`), com um serviço de push falso. O teste confere que a notificação chega criptografada e legível, e que inscrições expiradas são apagadas. A função `gasto` e o leitor de notificações dos bancos têm testes próprios: `tests/gasto-function.test.mjs` e `tests/gasto-parse.test.mjs`.
+O `npm test` também roda a Edge Function `push` no Node (`tests/push-function.test.mjs`), com um serviço de push falso. O teste confere que a notificação chega criptografada e legível, que o envio pelo Firebase usa a conta de serviço assinada, e que inscrições expiradas são apagadas. A função `gasto` e o leitor de notificações dos bancos têm testes próprios: `tests/gasto-function.test.mjs` e `tests/gasto-parse.test.mjs`.
 
 Os scripts SQL têm um teste à parte, que precisa de um PostgreSQL. Ele simula o Supabase (`tests/sql/supabase-simulado.sql`), roda todos os scripts na ordem e confere quem recebe cada aviso e por qual canal:
 
@@ -225,3 +252,5 @@ Ao trocar a versão do Supabase no `index.html`, troque também em `package.json
 Os arquivos do app ficam guardados no celular pelo service worker. Ao publicar uma versão nova, aumente o número em `CACHE` no `sw.js` (ex.: `dieta-a-dois-v16` → `v17`) e o `APP_VERSION` no `js/nucleo.js` para o mesmo número (um teste confere). A versão aparece em Ajustes › Este celular. Assim os celulares descartam a cópia antiga, e quem está com o app aberto vê o aviso **"Saiu uma versão nova do app"**, com o botão Atualizar. O app procura versões novas ao voltar para a tela e a cada hora.
 
 A biblioteca do Supabase é carregada com a versão fixa no `index.html` (`@supabase/supabase-js@2.119.1`). Para atualizar, troque o número, teste e aumente o `CACHE`.
+
+O app Android carrega o site publicado, então recebe as versões novas do mesmo jeito. Só é preciso um APK novo quando muda algo nativo (`android/`, `capacitor.config.json` ou a versão do Capacitor no `package.json`). Ao atualizar o Capacitor, copie de novo `node_modules/@capacitor/core/dist/capacitor.js` para `js/capacitor.js` e aumente o `CACHE`.

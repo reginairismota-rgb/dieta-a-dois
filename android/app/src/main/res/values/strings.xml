@@ -1,5 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">A Dois · Gastos</string>
+    <string name="app_name">A Dois</string>
+    <string name="title_activity_main">A Dois</string>
+    <string name="package_name">app.adois.gastos</string>
+    <string name="custom_url_scheme">app.adois.gastos</string>
     <string name="leitor">Repassar gastos para o A Dois</string>
+    <string name="canal_avisos">Avisos do A Dois</string>
 </resources>

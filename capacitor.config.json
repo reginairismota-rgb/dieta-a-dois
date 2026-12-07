@@ -1,0 +1,12 @@
+{
+  "appId": "app.adois.gastos",
+  "appName": "A Dois",
+  "webDir": "android-web",
+  "server": {
+    "url": "https://reginairismota-rgb.github.io/dieta-a-dois/",
+    "errorPath": "erro.html"
+  },
+  "android": {
+    "appendUserAgent": "ADoisApp"
+  }
+}

@@ -55,3 +55,44 @@ test("Edge Function push: entrega, apaga inscrição expirada e recusa segredo e
   const plain = ece.decrypt(ok.body, { version: "aes128gcm", privateKey: phone, authSecret: auth });
   assert.deepEqual(JSON.parse(plain.toString()), { title: "Lista de compras", body: "Ana comprou: Leite", tag: "shopping_cart" });
 });
+
+test("Edge Function push: no app Android, entrega pelo Firebase e apaga token desinstalado", async (t) => {
+  const { handle } = await import(pathToFileURL(path.join(tmp, "push.ts")).href);
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const sa = { project_id: "a-dois-teste", client_email: "push@a-dois-teste.iam.gserviceaccount.com",
+    private_key: privateKey.export({ type: "pkcs8", format: "pem" }) };
+  const subs = [{ id: 7, endpoint: "fcm:tok-ok", p256dh: "", auth: "" }, { id: 8, endpoint: "fcm:tok-velho", p256dh: "", auth: "" }];
+  const rest = [];
+  const sbSrv = await listen(http.createServer(async (req, res) => { await readBody(req); rest.push(req.method + " " + decodeURIComponent(req.url));
+    res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(req.method === "GET" ? subs : [])); }));
+  t.after(() => sbSrv.close());
+
+  /* Google falso: confere a assinatura da conta de serviço e guarda o que foi enviado */
+  const sends = [];
+  const fakeFetch = async (url, init) => {
+    if (url === "https://oauth2.googleapis.com/token") {
+      const jwt = new URLSearchParams(String(init.body)).get("assertion").split(".");
+      const okSig = crypto.verify("sha256", Buffer.from(jwt[0] + "." + jwt[1]), publicKey, Buffer.from(jwt[2], "base64url"));
+      const claim = JSON.parse(Buffer.from(jwt[1], "base64url"));
+      assert.ok(okSig, "assinatura RS256 válida");
+      assert.equal(claim.iss, sa.client_email);
+      assert.equal(claim.scope, "https://www.googleapis.com/auth/firebase.messaging");
+      return new Response(JSON.stringify({ access_token: "acesso-1", expires_in: 3600 }), { status: 200 });
+    }
+    assert.equal(url, "https://fcm.googleapis.com/v1/projects/a-dois-teste/messages:send");
+    assert.equal(init.headers.authorization, "Bearer acesso-1");
+    const m = JSON.parse(init.body).message; sends.push(m);
+    if (m.token === "tok-velho") return new Response(JSON.stringify({ error: { status: "NOT_FOUND", details: [{ errorCode: "UNREGISTERED" }] } }), { status: 404 });
+    return new Response(JSON.stringify({ name: "projects/a-dois-teste/messages/1" }), { status: 200 });
+  };
+  const env = { PUSH_SECRET: "segredo", FCM_SERVICE_ACCOUNT: JSON.stringify(sa),
+    SUPABASE_URL: `http://127.0.0.1:${sbSrv.address().port}`, SUPABASE_SERVICE_ROLE_KEY: "chave-teste" };
+  const r = await handle(new Request("http://x/push", { method: "POST", headers: { authorization: "Bearer segredo", "content-type": "application/json" },
+    body: JSON.stringify({ couple_id: "c1", person: "a", title: "Contas", message: "Luz vence amanhã", tag: "receipt" }) }), env,
+    { webpush, createClient: (await import("@supabase/supabase-js")).createClient, fetch: fakeFetch });
+  assert.deepEqual(await r.json(), { sent: 1, removed: 1, failed: [] });
+  const ok = sends.find((m) => m.token === "tok-ok");
+  assert.deepEqual(ok.notification, { title: "Contas", body: "Luz vence amanhã" });
+  assert.deepEqual(ok.android.notification, { channel_id: "avisos", tag: "receipt" });
+  assert.ok(rest.includes("DELETE /rest/v1/push_subscriptions?id=in.(8)"), "apaga o token do app desinstalado");
+});

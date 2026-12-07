@@ -6,8 +6,14 @@
     "test": "node --experimental-strip-types --no-warnings --test --test-reporter=spec \"tests/*.test.cjs\" \"tests/*.test.mjs\""
   },
   "devDependencies": {
+    "@capacitor/cli": "9.1.0",
     "@supabase/supabase-js": "2.119.1",
     "playwright": "1.63.0",
     "web-push": "3.6.7"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/core": "9.1.0",
+    "@capacitor/push-notifications": "9.0.2"
   }
 }

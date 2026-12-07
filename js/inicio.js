@@ -135,7 +135,7 @@ window.addEventListener("scroll",()=>{const a=document.querySelector(".appbar");
 function watchUpdates(reg){
   let prev=navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(prev)showUpdate();prev=navigator.serviceWorker.controller;});
-  const check=()=>{reg.update().catch(()=>{});};
+  const check=()=>{if(reg)reg.update().catch(()=>{});};
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)check();});
   setInterval(check,60*60*1000);
 }
