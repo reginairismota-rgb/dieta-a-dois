@@ -127,6 +127,17 @@ window.addEventListener("unhandledrejection",e=>showErr(e.reason));
 document.addEventListener("change",async e=>{const c=e.target.closest("[data-shop]");if(!c)return;
   const on=c.checked;if(on)buzz();await omut({table:"shopping",op:"update",loader:"shopping",row:{bought:on,bought_by:on?S.me:null,bought_at:on?new Date().toISOString():null},eq:{id:c.dataset.shop}});});
 document.addEventListener("input",e=>{if(e.target.closest("#mf"))S.dirtyMeals=true;});
+/* preço de um item da compra: o total soma enquanto digita; grava ao sair do campo (ou no "OK" do teclado) */
+document.addEventListener("input",e=>{const c=e.target.closest("[data-price]");if(!c)return;S.priceDraft=S.priceDraft||{};
+  const v=parsePrice(c.value);S.priceDraft[c.dataset.price]=isNaN(v)?S.shop[c.dataset.price]&&S.shop[c.dataset.price].price:v;renderShopTotal();});
+document.addEventListener("keydown",e=>{const c=e.target.closest&&e.target.closest("[data-price]");if(c&&e.key==="Enter"){e.preventDefault();c.blur();}});
+document.addEventListener("change",async e=>{const c=e.target.closest("[data-price]");if(!c)return;const id=c.dataset.price,it=S.shop[id];
+  if(S.priceDraft)delete S.priceDraft[id];if(!it)return;
+  const v=parsePrice(c.value);
+  if(isNaN(v)){toast("Preço inválido. Use, por exemplo, 12,50.");c.value=priceTxt(it.price);renderShopTotal();return;}
+  c.value=priceTxt(v);if(v===it.price){renderShopTotal();return;}
+  if(S.shopPriceOk===false){it.price=v;localPriceSet(id,v);renderCompras();return;}
+  await omut({table:"shopping",op:"update",loader:"shopping",row:{price:v},eq:{id}},null,true);});
 
 $("#wf").addEventListener("submit",async e=>{e.preventDefault();const kg=num($("#wf-kg").value),d=$("#wf-date").value;if(!kg||kg<20||kg>400||!d){toast("Confira a data e o peso.");return;}
   if(await omut({table:"weights",op:"upsert",loader:"weights",conflict:"person,date",row:{person:S.sel,date:d,kg}},"Peso salvo.")){$("#wf-kg").value="";sheetDone();}});
@@ -156,4 +167,9 @@ $("#af").addEventListener("submit",async e=>{e.preventDefault();const v=$("#af-i
   if(await mut(S.sb.from("people").update({avoid:own.concat([v])}).eq("id",S.sel),["people"]))$("#af-in").value="";});
 $("#sf").addEventListener("submit",async e=>{e.preventDefault();const name=$("#sf-name").value.trim();if(!name)return;
   if(S.shop[slug(name)]){toast("Esse item já está na lista.");return;}
-  if(await mut(S.sb.from("shopping").insert({id:slug(name),name,qty:$("#sf-qty").value.trim(),cat:$("#sf-cat").value,note:"",bought:false}),["shopping"])){$("#sf-name").value="";$("#sf-qty").value="";sheetDone();}});
+  const price=parsePrice($("#sf-price").value);if(isNaN(price)){toast("Preço inválido. Use, por exemplo, 12,50.");return;}
+  const id=slug(name),row={id,name,qty:$("#sf-qty").value.trim(),cat:$("#sf-cat").value,note:"",bought:false};
+  if(price!=null){if(S.shopPriceOk===false)localPriceSet(id,price);else row.price=price;}
+  if(await omut({table:"shopping",op:"upsert",conflict:"id",loader:"shopping",row},null,true)){
+    if(price!=null&&S.shopPriceOk===false&&S.shop[id]){S.shop[id].price=price;renderCompras();}
+    $("#sf-name").value="";$("#sf-qty").value="";$("#sf-price").value="";sheetDone();}});

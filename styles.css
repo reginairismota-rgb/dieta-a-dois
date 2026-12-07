@@ -151,6 +151,13 @@ details[open]>summary{margin-bottom:8px}
 .item .nm{font-weight:500}
 .item.done .nm{text-decoration:line-through;color:var(--ink2)}
 .item .q{font-size:13px;color:var(--ink2)}
+.item .price-w{display:flex;align-items:center;gap:4px;flex:none;color:var(--ink2);font-size:13px}
+.item input.price{width:84px;min-height:40px;padding:6px 8px;text-align:right;font-size:16px}
+.item.done input.price{color:var(--ink)}
+.shop-tot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.shop-tot .stat b{font-size:24px}
+.shop-tot .stat.r{align-items:flex-end}
+.shop-tot .stat.r b{font-size:18px;color:var(--ink2)}
 .prog{display:flex;flex-direction:column;gap:6px}
 
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);

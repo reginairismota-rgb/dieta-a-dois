@@ -52,6 +52,7 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 7. **`gastos_detectados.sql`**: gastos reconhecidos pelas notificações do banco (veja [Gastos automáticos](#5-app-android-e-gastos-automáticos)). Precisa dos passos 2, 5 e 6.
 8. **`renda_por_mes.sql`**: renda variável. Em Finanças › Orçamento › Renda mensal, o valor de cada renda pode mudar só num mês; os outros continuam com o valor padrão, e a divisão proporcional dos gastos do casal segue a renda do mês do gasto. Precisa dos passos 2 e 5. Sem ele, cada renda tem um valor só.
 9. **`metas.sql`**: metas do casal ou separadas (só de uma pessoa). Com prazo, o app calcula quanto guardar por mês (na meta do casal, cada um na proporção da renda) e tira esse valor da sobra do mês no Orçamento. Precisa do passo 2. Sem ele, toda meta é do casal.
+10. **`compras_preco.sql`**: preço de cada item da lista de compras, para o casal ver os mesmos preços e o mesmo total. Sem ele, o preço fica só no celular de quem digitou.
 
 Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 

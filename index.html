@@ -230,6 +230,7 @@
     <div class="card">
       <div class="row spread"><h2>Lista de compras</h2><span class="muted small tnum" id="shop-count"></span></div>
       <div class="prog"><div class="bar"><span id="shop-bar" style="width:0%"></span></div></div>
+      <div id="shop-total" aria-live="polite"></div>
       <div class="row spread">
         <div class="seg" id="seg" role="group" aria-label="Filtrar lista">
           <button type="button" data-act="filter" data-f="faltam" aria-pressed="true">Faltam</button>
@@ -465,6 +466,7 @@
         <label class="full">Item<input type="text" id="sf-name" placeholder="Ex.: leite" autocomplete="off" required></label>
         <label>Quantidade<input type="text" id="sf-qty" placeholder="Ex.: 2 L" autocomplete="off"></label>
         <label>Seção<select id="sf-cat"></select></label>
+        <label>Preço (opcional)<input type="text" id="sf-price" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off"></label>
         <button class="btn" type="submit">Adicionar</button>
       </form>
     </div>

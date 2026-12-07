@@ -83,7 +83,7 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=44;
+const APP_VERSION=45;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
@@ -139,7 +139,10 @@ const LOAD={
   async weights(){S.weights=(await q(S.sb.from("weights").select("*").order("date"))).map(r=>({person:r.person,date:r.date,kg:Number(r.kg)}));},
   async meals(){const m={a:[],b:[]};(await q(S.sb.from("meals").select("*").order("position"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name,time:String(r.default_time).slice(0,5),remind:r.remind});});S.meals=m;},
   async log(){S.day=todayStr();S.logAll=(await qAll(()=>S.sb.from("meal_log").select("*").gte("date",S.histFrom).order("date").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,slot_id:r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein),carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5)}));S.log=S.logAll.filter(x=>x.date===S.day);},
-  async shopping(){const s={};(await q(S.sb.from("shopping").select("*"))).forEach(r=>{s[r.id]={name:r.name,qty:r.qty,cat:r.cat,note:r.note,bought:r.bought,by:r.bought_by,at:r.bought_at};});S.shop=s;},
+  /* preço: sem a coluna (compras_preco.sql ainda não rodado), fica só no celular */
+  async shopping(){const s={},rows=await q(S.sb.from("shopping").select("*"));if(rows.length)S.shopPriceOk=rows.some(r=>"price" in r);
+    const lp=S.shopPriceOk===false?localPrices():{};
+    rows.forEach(r=>{s[r.id]={...shopRow(r),price:r.price!=null?Number(r.price):lp[r.id]!=null?lp[r.id]:null};});S.shop=s;},
   async dayTypes(){const m={a:[],b:[]};(await q(S.sb.from("day_types").select("*").order("position"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name});});S.dayTypes=m;},
   async mealTimes(){const m={};(await q(S.sb.from("meal_times").select("*"))).forEach(r=>{(m[r.day_type_id]=m[r.day_type_id]||{})[r.meal_id]=String(r.time).slice(0,5);});S.mealTimes=m;},
   async week(){const w={a:{},b:{}};(await q(S.sb.from("week_plan").select("*"))).forEach(r=>{if(w[r.person])w[r.person][r.dow]=r.day_type_id;});S.week=w;},
@@ -187,7 +190,7 @@ const isNetErr=e=>!navigator.onLine||/failed to fetch|fetch failed|networkerror|
 const isAuthErr=e=>!!e&&(e.code==="PGRST301"||e.status===401||/JWT/i.test(e.message||""));
 const saveErr=e=>e&&e.code==="23505"?"Esse item já existe.":isAuthErr(e)?"Sessão expirada. Saia e entre de novo.":isNetErr(e)?"Sem internet: isto só pode ser salvo com conexão.":"Não consegui salvar. Confira a internet.";
 /* cópia dos dados: o app abre com ela quando está sem internet */
-const SNAP_KEYS=["people","weights","meals","logAll","shop","dayTypes","mealTimes","week","over","plans","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
+const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","dayTypes","mealTimes","week","over","plans","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
 const snapKey=()=>"dad-snap-"+(S.couple?S.couple.id:"single");
 function snapSave(){try{const o={t:Date.now()};SNAP_KEYS.forEach(k=>{o[k]=S[k];});
   ["weights","logAll","sets","sessions"].forEach(k=>{o[k]=o[k].filter(x=>!x.pend);});
@@ -199,28 +202,47 @@ function offlineBanner(){
   if(!S.snapAt&&!S.hasData){banner("Sem internet. Conecte para carregar os dados.");return;}
   const t=S.snapAt?new Date(S.snapAt):null;
   banner("Sem internet"+(t?": mostrando os dados salvos em "+pad(t.getDate())+"/"+pad(t.getMonth()+1)+" às "+pad(t.getHours())+":"+pad(t.getMinutes()):"")+". O que você registrar será enviado quando a conexão voltar.");}
-/* fila: {qid, table, op:"insert"|"upsert"|"update", row, eq, conflict, loader, at} */
+/* fila: {qid, table, op:"insert"|"upsert"|"update"|"delete", row, eq, conflict, ignore, loader, at} */
 let OQ=[];try{OQ=JSON.parse(localStorage.getItem("dad-queue")||"[]");if(!Array.isArray(OQ))OQ=[];}catch(e){OQ=[];}
 function oqSave(){try{localStorage.setItem("dad-queue",JSON.stringify(OQ));}catch(e){}renderNet();}
 function oqQuery(o){let b=S.sb.from(o.table);
   if(o.op==="insert")return b.insert(o.row);
-  if(o.op==="upsert")return b.upsert(o.row,{onConflict:oc(o.conflict)});
-  b=b.update(o.row);Object.keys(o.eq||{}).forEach(k=>{const v=o.eq[k];b=v===null?b.is(k,null):b.eq(k,v);});return b;}
-/* grava; sem internet, guarda na fila e já mostra na tela */
-async function omut(o,okMsg){
+  if(o.op==="upsert")return b.upsert(o.row,{onConflict:oc(o.conflict),ignoreDuplicates:!!o.ignore});
+  b=o.op==="delete"?b.delete():b.update(o.row);Object.keys(o.eq||{}).forEach(k=>{const v=o.eq[k];b=v===null?b.is(k,null):b.eq(k,v);});return b;}
+/* grava; sem internet, guarda na fila e já mostra na tela. quiet: sem o aviso de "sem internet" (quem chama avisa) */
+async function omut(o,okMsg,quiet){
   const bb=busyBtn;busyBtn=null;if(bb){bb.disabled=true;bb.setAttribute("aria-busy","true");}
   try{
     if(navigator.onLine){let r;try{r=await oqQuery(o);}catch(e){r={error:e};}
       if(!r.error){await load(o.loader);if(okMsg)toast(okMsg);return true;}
       if(!isNetErr(r.error)){console.error(r.error);toast(saveErr(r.error));return false;}}
     o.qid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);o.at=new Date().toISOString();
-    /* a mesma marcação de compra ou o mesmo peso do dia: só vale a última */
-    if(o.table==="shopping")OQ=OQ.filter(x=>!(x.table==="shopping"&&x.eq.id===o.eq.id));
+    /* a mesma marcação (ou o mesmo preço) de um item de compra, ou o mesmo peso do dia: só vale a última */
+    if(o.table==="shopping"&&o.op==="update"&&o.eq.id!=null){const ks=Object.keys(o.row).sort().join();
+      OQ=OQ.filter(x=>!(x.table==="shopping"&&x.op==="update"&&x.eq.id===o.eq.id&&Object.keys(x.row).sort().join()===ks));}
     if(o.table==="weights")OQ=OQ.filter(x=>!(x.table==="weights"&&x.row.person===o.row.person&&x.row.date===o.row.date));
     OQ.push(o);oqSave();applyPending();sched();
-    toast((okMsg?okMsg+" ":"")+"Sem internet: ficou salvo no celular e vai ser enviado quando a conexão voltar.",4500);return true;
+    if(!quiet)toast((okMsg?okMsg+" ":"")+"Sem internet: ficou salvo no celular e vai ser enviado quando a conexão voltar.",4500);
+    else if(okMsg)toast(okMsg);
+    return true;
   }finally{if(bb){bb.disabled=false;bb.removeAttribute("aria-busy");}}
 }
+/* lista de compras: linha do banco → item da tela (só os campos que vieram) */
+const SHOP_F=[["name","name"],["qty","qty"],["cat","cat"],["note","note"],["bought","bought"],["bought_by","by"],["bought_at","at"],["price","price"]];
+function shopRow(r){const o={};SHOP_F.forEach(([k,v])=>{if(k in r)o[v]=k==="price"&&r[k]!=null?Number(r[k]):r[k];});return o;}
+/* item da tela → linha do banco (para desfazer uma remoção) */
+function shopDbRow(id,it){const r={id,name:it.name,qty:it.qty||"",cat:it.cat||"Outros",note:it.note||"",bought:!!it.bought,bought_by:it.by||null,bought_at:it.at||null};
+  if(S.shopPriceOk!==false)r.price=it.price==null?null:it.price;return r;}
+/* aplica na lista uma gravação que ainda está na fila */
+function shopApply(o){
+  if(o.op==="delete"){if(o.eq.id!=null)delete S.shop[o.eq.id];return;}
+  if(o.op==="upsert"||o.op==="insert"){[].concat(o.row).forEach(r=>{if(o.ignore&&S.shop[r.id])return;S.shop[r.id]={price:null,...(S.shop[r.id]||{}),...shopRow(r)};});return;}
+  const want=shopRow(o.eq),set=shopRow(o.row);
+  Object.entries(S.shop).forEach(([id,it])=>{if((o.eq.id==null||id===o.eq.id)&&Object.keys(want).every(k=>it[k]===want[k]))Object.assign(it,set);});}
+/* preços guardados só no celular (quando o banco ainda não tem a coluna) */
+const priceKey=()=>"dad-shop-price-"+(S.couple?S.couple.id:"single");
+function localPrices(){try{const o=JSON.parse(localStorage.getItem(priceKey())||"{}");return o&&typeof o==="object"?o:{};}catch(e){return{};}}
+function localPriceSet(id,v){try{const o=localPrices();if(v==null)delete o[id];else o[id]=v;localStorage.setItem(priceKey(),JSON.stringify(o));}catch(e){}}
 /* põe na tela o que ainda está na fila (cada recarga do servidor apagaria) */
 function applyPending(){
   S.weights=S.weights.filter(x=>!x.pend);S.logAll=S.logAll.filter(x=>!x.pend);S.sets=S.sets.filter(x=>!x.pend);S.sessions=S.sessions.filter(x=>!x.pend);
@@ -231,7 +253,7 @@ function applyPending(){
     else if(o.table==="workout_sessions"){
       if(o.op==="insert")S.sessions.push({id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:null,pend:true});
       else S.sessions.forEach(x=>{if(x.person===o.eq.person&&x.date===o.eq.date&&x.plan===o.eq.plan_id&&!x.end)x.end=r.ended_at;});}
-    else if(o.table==="shopping"&&S.shop[o.eq.id])Object.assign(S.shop[o.eq.id],{bought:r.bought,by:r.bought_by,at:r.bought_at});
+    else if(o.table==="shopping")shopApply(o);
   }
   S.log=S.logAll.filter(x=>x.date===S.day);
 }

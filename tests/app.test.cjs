@@ -93,6 +93,71 @@ test("quando a internet volta, envia a fila na ordem", async () => {
   } finally { await app.close(); }
 });
 
+test("compras: preço de cada item soma o total, e tudo funciona sem internet", async () => {
+  const db = { ...baseDb(), shopping: [
+    { id: "leite", name: "Leite", qty: "2 L", cat: "Laticínios", note: "", bought: false, price: 8.5 },
+    { id: "arroz", name: "Arroz", qty: "5 kg", cat: "Grãos e massas", note: "", bought: true, bought_by: "b", price: null },
+    { id: "cafe", name: "Café", qty: "500 g", cat: "Outros", note: "", bought: false, price: null }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"compras"}' } });
+  try {
+    const { page, mock } = app;
+    await page.evaluate(() => { S.filter = "todos"; renderCompras(); });
+    assert.match(await page.textContent("#shop-all"), /8,50/);
+    assert.match(await page.textContent("#shop-cart"), /0,00/);
+    assert.match(await page.textContent("#shop-total"), /2 itens ainda sem preço/);
+    await page.fill("[data-price=arroz]", "25,90");
+    assert.match(await page.textContent("#shop-all"), /34,40/, "soma enquanto digita");
+    await page.press("[data-price=arroz]", "Enter");
+    await page.waitForFunction(() => S.shop.arroz.price === 25.9);
+    assert.equal(db.shopping.find((r) => r.id === "arroz").price, 25.9, "o preço foi para o banco");
+    assert.match(await page.textContent("#shop-cart"), /25,90/);
+
+    mock.state.online = false;
+    await page.evaluate(() => openSheet("sh-shop"));
+    await page.fill("#sf-name", "Feijão");
+    await page.fill("#sf-price", "7");
+    await page.click("#sf button[type=submit]");
+    await page.waitForSelector("#sh-shop", { state: "hidden" });
+    assert.equal(await page.evaluate(() => S.shop.feijao && S.shop.feijao.price), 7, "o item novo aparece na hora");
+    await page.check("[data-shop=leite]");
+    await page.waitForFunction(() => S.shop.leite.bought);
+    assert.match(await page.textContent("#shop-cart"), /34,40/);
+    await page.click("[data-act=delitem][data-id=cafe]");
+    await page.waitForFunction(() => !S.shop.cafe);
+    await page.click("#newweek"); await page.click("#newweek");
+    await page.waitForFunction(() => Object.values(S.shop).every((i) => !i.bought));
+    assert.deepEqual(await page.evaluate(() => OQ.map((o) => o.table + ":" + o.op)), ["shopping:upsert", "shopping:update", "shopping:delete", "shopping:update"]);
+
+    await page.reload();
+    await page.waitForSelector("#app:not([hidden])");
+    assert.deepEqual(await page.evaluate(() => Object.keys(S.shop).sort()), ["arroz", "feijao", "leite"], "a fila vale depois de recarregar sem internet");
+
+    mock.state.online = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => OQ.length === 0);
+    await page.waitForFunction(() => S.shop.feijao && !S.offline);
+    assert.deepEqual(db.shopping.map((r) => r.id + (r.bought ? "+" : "-") + (r.price ?? "")).sort(), ["arroz-25.9", "feijao-7", "leite-8.5"]);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("compras: sem a coluna de preço no banco, o preço fica no celular", async () => {
+  const db = { ...baseDb(), shopping: [{ id: "leite", name: "Leite", qty: "2 L", cat: "Laticínios", note: "", bought: false }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"compras"}' } });
+  try {
+    const { page, mock } = app;
+    await page.fill("[data-price=leite]", "9");
+    await page.press("[data-price=leite]", "Enter");
+    await page.waitForFunction(() => S.shop.leite.price === 9);
+    assert.ok(!mock.state.writes.some((w) => w.table === "shopping"), "não tenta gravar uma coluna que não existe");
+    assert.match(await page.textContent("#shop-total"), /compras_preco\.sql/);
+    await page.reload();
+    await page.waitForSelector("#app:not([hidden])");
+    await page.waitForFunction(() => S.shop.leite && S.shop.leite.price === 9);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 test("registro rápido: igual a ontem e comer de novo", async () => {
   const db = { ...baseDb(), meal_log: [
     { id: 1, person: "a", date: day(1), slot_id: 10, name: "Pão com ovo", kcal: 320, protein: 18, carbs: 30, fat: 12, eaten_at: "07:10" },
