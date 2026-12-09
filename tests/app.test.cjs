@@ -646,6 +646,43 @@ test("cards de treino: grupos musculares, último treino e o próximo da vez", a
   } finally { await app.close(); }
 });
 
+test("importa extrato .ofx: prévia, fin_import e os gastos na caixa de revisão", async () => {
+  const ofx = "OFXHEADER:100\nDATA:OFXSGML\n<OFX><SIGNONMSGSRSV1><SONRS><FI><ORG>NU PAGAMENTOS S.A.</ORG></FI></SONRS></SIGNONMSGSRSV1><BANKMSGSRSV1><STMTRS><BANKTRANLIST>"
+    + "<DTSTART>20261201000000[-3:BRT]<DTEND>20261207000000[-3:BRT]"
+    + "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261201000000[-3:BRT]<TRNAMT>-13.15<FITID>e1<MEMO>Compra no débito - PADARIA DO BAIRRO</STMTTRN>"
+    + "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261207000000[-3:BRT]<TRNAMT>-272.50<FITID>e2<MEMO>Transferência enviada pelo Pix - MERCADO GRANDE - 00.000.000/0001-00</STMTTRN>"
+    + "<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261207000000[-3:BRT]<TRNAMT>1000.00<FITID>e3<MEMO>Transferência recebida</STMTTRN>"
+    + "</BANKTRANLIST></STMTRS></BANKMSGSRSV1></OFX>";
+  const db = { ...baseDb(), fin_categories: [], fin_expenses: [], fin_inbox: [], fin_merchant_rules: [] };
+  const rpc = { fin_import: ({ p_person, p_rows }) => {
+    p_rows.forEach((r, i) => db.fin_inbox.push({ id: 100 + i, person: p_person, amount: r.amount, merchant: r.merchant, source: r.source, detected_at: r.date + "T15:00:00Z", status: "novo", ext_id: r.ext_id }));
+    return { novos: p_rows.length, contas: 0, repetidos: 0 }; } };
+  const app = await openApp(server, { db, rpc });
+  try {
+    const { page } = app;
+    await page.evaluate(() => { S.tab = "fgastos"; renderAll(); });
+    assert.match(await page.textContent("#fg-inbox"), /aparecem aqui para você lançar/, "o card aparece mesmo vazio");
+    await page.setInputFiles("#fg-inbox input.ofxin", { name: "extrato.ofx", mimeType: "application/x-ofx", buffer: Buffer.from(ofx, "utf-8") });
+    await page.waitForSelector("[data-act=ofxok]");
+    const prev = await page.textContent("#fg-inbox");
+    assert.match(prev, /Extrato da conta Nubank/);
+    assert.match(prev, /2 gastos, R\$\s?285,65/);
+    assert.match(prev, /Ficam de fora 1/);
+    await page.click("[data-act=ofxok]");
+    await page.waitForFunction(() => document.querySelectorAll("#fg-inbox li").length === 2);
+    const call = app.mock.state.writes.find((w) => w.table === "fin_import");
+    assert.equal(call.args.p_person, "a");
+    assert.deepEqual(call.args.p_rows.map((r) => [r.date, r.amount, r.merchant, r.source]), [
+      ["2026-12-01", 13.15, "PADARIA DO BAIRRO", "Extrato Nubank"], ["2026-12-07", 272.5, "MERCADO GRANDE", "Extrato Nubank"]]);
+    assert.match(await page.textContent("#toast"), /2 gastos para revisar/);
+    assert.match(await page.textContent("#fg-inbox"), /MERCADO GRANDE/);
+
+    await page.setInputFiles("#fg-inbox input.ofxin", { name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("data,valor\n1,2") });
+    await page.waitForFunction(() => /não é um extrato OFX/.test(document.getElementById("fg-inbox").textContent));
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 test("gastos detectados: lança pela folha, aprende a loja, lança com um toque e descarta com Desfazer", async () => {
   const at = new Date().toISOString();
   const db = { ...baseDb(), fin_categories: [{ id: 1, name: "Mercado", position: 1 }, { id: 2, name: "Padaria", position: 2 }], fin_expenses: [],

@@ -151,10 +151,10 @@ function renderFin(){
   setHTML($("#fg-top"),"fgtop",monthNav()+`<div class="tiles">
     <div class="tile"><span class="muted small">Gastos do casal</span><b class="tnum">${brl(sm.casalTot)}</b>${varTxt(sm.casalTot,prev.casalTot)}</div>
     <div class="tile hl"><span class="muted small">Sua parte + só seus</span><b class="tnum">${brl(sm.myPart+sm.mineTot)}</b>${varTxt(sm.myPart+sm.mineTot,prev.myPart+prev.mineTot)}</div></div>`);
-  const ib=myInbox(),ibEl=$("#fg-inbox");ibEl.hidden=!ib.length;
-  setHTML(ibEl,"fginbox",ib.length?`<div class="row spread"><h2>Gastos detectados</h2><span class="badge">${ib.length}</span></div><ul class="clean">${ib.map(x=>{const r=finRule(x.merchant),sug=r?" · "+esc(catName(r.cat))+" · "+(r.casal?"do casal":"só seu"):"";
+  const ib=myInbox(),ibEl=$("#fg-inbox");ibEl.hidden=!ib.length&&!F.capOk;
+  setHTML(ibEl,"fginbox",(!ib.length?`<h2>Gastos detectados</h2><p class="muted small">Os gastos que chegam pelas notificações do banco ou por um extrato importado aparecem aqui para você lançar.</p>`:`<div class="row spread"><h2>Gastos detectados</h2><span class="badge">${ib.length}</span></div><ul class="clean">${ib.map(x=>{const r=finRule(x.merchant),sug=r?" · "+esc(catName(r.cat))+" · "+(r.casal?"do casal":"só seu"):"";
     return `<li class="ibx"><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(x.merchant||"Loja não identificada")}</b><span class="muted small">${esc([x.source,ibWhen(x.at)].filter(Boolean).join(" · "))}${sug}</span></span><span class="tnum" style="white-space:nowrap"><b>${brl(x.amount)}</b></span>
-      <span class="acts"><button class="x" type="button" data-act="fibdel" data-id="${x.id}" aria-label="Descartar ${esc(x.merchant||"gasto")}">×</button>${r?`<button class="btn ghost sm" type="button" data-act="fibedit" data-id="${x.id}">Mudar</button>`:""}<button class="btn sm" type="button" data-act="fibok" data-id="${x.id}">${r?"Lançar como sugerido":"Lançar"}</button></span></li>`;}).join("")}</ul>`:"");
+      <span class="acts"><button class="x" type="button" data-act="fibdel" data-id="${x.id}" aria-label="Descartar ${esc(x.merchant||"gasto")}">×</button>${r?`<button class="btn ghost sm" type="button" data-act="fibedit" data-id="${x.id}">Mudar</button>`:""}<button class="btn sm" type="button" data-act="fibok" data-id="${x.id}">${r?"Lançar como sugerido":"Lançar"}</button></span></li>`;}).join("")}</ul>`)+ofxHTML());
   const d=debt(),ls=F.setl.slice(-4).reverse();
   setHTML($("#fg-acerto"),"fgacerto",`<h2>Acerto do casal</h2>`+(d?`<p><b class="${d.from===me?"late":"good"}">${esc(pname(d.from))} deve ${brl(d.amount)} para ${esc(pname(d.to))}.</b></p>
     <form class="f" id="fsf"><label>Valor do acerto (R$)<input type="text" id="fs-amt" inputmode="decimal" value="${esc(String(d.amount.toFixed(2)).replace(".",","))}" autocomplete="off"></label><button class="btn" type="submit">Registrar que ${esc(pname(d.from))} pagou</button></form>`
@@ -243,6 +243,26 @@ function renderHojeFin(){
     <p class="small">${d?`${esc(pname(d.from))} deve ${brl(d.amount)} para ${esc(pname(d.to))}.`:"Acerto em dia."}${nb?` Próxima conta: <b>${esc(nb.b.name)}</b>, <span class="${nb.st.cls}">${esc(nb.st.txt)}</span>.`:""}</p>`);
 }
 
+/* importar extrato ou fatura (.ofx, js/ofx.js): prévia no card "Gastos detectados" e, confirmada, fin_import (importar_ofx.sql) */
+function ofxHTML(){const o=S.ofx,err=S.ofxErr?`<p class="small late">${esc(S.ofxErr)}</p>`:"";
+  if(!o)return `${err}<div class="row" style="margin-top:8px"><label class="btn ghost sm">Importar extrato ou fatura (.ofx)<input type="file" class="ofxin" accept=".ofx,.qfx,application/x-ofx" hidden></label></div>`;
+  const n=o.itens.length,per=o.start&&o.end?`, de ${fmtDM(o.start)} a ${fmtDM(o.end)}`:"";
+  return `<div class="ofx-prev" style="margin-top:8px"><p class="small"><b>${o.kind==="cartao"?"Fatura do cartão":"Extrato da conta"}${o.bank?" "+esc(o.bank):""}</b>${per}: <b>${n}</b> ${n===1?"gasto":"gastos"}, ${brl(o.total)}.${o.ignorados?` Ficam de fora ${o.ignorados} (pagamentos, estornos e entradas).`:""}</p>
+    <p class="muted small">Entram na caixa de ${esc(pname(S.sel))} para revisar. O que já está no app não entra de novo, e conta fixa reconhecida já fica paga.</p>
+    <div class="row"><button class="btn sm" type="button" data-act="ofxok">Importar ${n}</button><button class="btn ghost sm" type="button" data-act="ofxno">Cancelar</button></div></div>`;}
+document.addEventListener("change",async e=>{const f=e.target;if(!f.classList||!f.classList.contains("ofxin"))return;
+  const file=(f.files||[])[0];if(!file)return;let o=null;
+  try{o=ofxParse(ofxDecode(await file.arrayBuffer()));}catch(err){console.error(err);}
+  f.value="";S.ofx=null;S.ofxErr="";
+  if(!o)S.ofxErr="Esse arquivo não é um extrato OFX. No app do banco, exporte o extrato ou a fatura em OFX.";
+  else{const g=ofxGastos(o);if(g.itens.length)S.ofx={...o,...g};else S.ofxErr="Nenhum gasto nesse arquivo.";}
+  renderFin();});
+const ofxMsg=r=>{const pl=(n,a,b)=>n+" "+(n===1?a:b),p=[];
+  if(r.novos)p.push(pl(r.novos,"gasto para revisar","gastos para revisar"));
+  if(r.contas)p.push(pl(r.contas,"conta marcada como paga","contas marcadas como pagas"));
+  if(r.repetidos)p.push(pl(r.repetidos,"já estava no app","já estavam no app"));
+  return p.length?p.join(", ")+".":"Nada novo nesse arquivo.";};
+
 /* ações */
 const ibFind=b=>(S.fin.inbox||[]).find(x=>String(x.id)===b.dataset.id);
 /* abre a folha "Lançar gasto" preenchida com o gasto detectado e com a escolha feita da última vez nesta loja */
@@ -288,6 +308,11 @@ Object.assign(ACT,{
   async fibdel(b){const x=ibFind(b);if(!x)return;
     if(await mut(S.sb.from("fin_inbox").update({status:"descartado"}).eq("id",x.id),["fin"]))
       toastUndo("Gasto detectado descartado.",()=>mut(S.sb.from("fin_inbox").update({status:"novo"}).eq("id",x.id),["fin"],"Gasto de volta."));},
+  ofxno(){S.ofx=null;S.ofxErr="";renderFin();},
+  async ofxok(b){const o=S.ofx;if(!o)return;b.disabled=true;b.setAttribute("aria-busy","true");
+    try{const r=await q(S.sb.rpc("fin_import",{p_person:S.sel,p_rows:o.itens}));S.ofx=null;await load("fin");renderFin();toast(ofxMsg(r||{}),5000);}
+    catch(e){console.error(e);b.disabled=false;b.removeAttribute("aria-busy");
+      toast(finMissing(e)||(e&&e.code==="PGRST202")?"Falta rodar o script importar_ofx.sql no Supabase (veja o README).":isNetErr(e)?"Sem internet: importe de novo com conexão.":"Não consegui importar.",5000);}},
   fdelcat(b){const id=+b.dataset.id;finDel("c"+id,()=>mut(S.sb.from("fin_categories").delete().eq("id",id),["fin"],"Categoria apagada. Os gastos dela ficaram sem categoria."));},
   fincmdef(b){const i=S.fin.income.find(x=>x.id===+b.dataset.id),o=i&&incMonth(i,S.fin.month);if(o)mut(S.sb.from("fin_income_months").delete().eq("id",o.id),["fin"],"Renda do mês de volta ao padrão.");},
   fdelinc(b){delUndo("fin_income",{id:+b.dataset.id},["fin"],"Renda apagada.");},

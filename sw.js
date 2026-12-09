@@ -1,7 +1,7 @@
-const CACHE = "dieta-a-dois-v45";
+const CACHE = "dieta-a-dois-v46";
 const SHELL = [
   "./", "index.html", "styles.css", "config.js", "exercises.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
-  "js/capacitor.js", "js/nucleo.js", "js/telas.js", "js/folha.js", "js/gestos.js", "js/agenda.js", "js/treino.js", "js/voltar.js", "js/dados.js", "js/alimentos.js", "js/financas.js", "js/relatorio.js", "js/push.js", "js/captura.js", "js/inicio.js"
+  "js/capacitor.js", "js/nucleo.js", "js/telas.js", "js/folha.js", "js/gestos.js", "js/agenda.js", "js/treino.js", "js/voltar.js", "js/dados.js", "js/alimentos.js", "js/ofx.js", "js/financas.js", "js/relatorio.js", "js/push.js", "js/captura.js", "js/inicio.js"
 ];
 
 /* arquivos de fora que nunca mudam no mesmo endereço (versão fixa): ficam guardados entre versões do app */

@@ -134,3 +134,23 @@ insert into fin_goals(couple_id, name, target) select couple_id, 'Viagem', 5000 
 select pg_temp.check((select bool_and(scope = 'casal') from fin_goals where name = 'Viagem'), 'meta nova é do casal por padrão');
 do $$ begin insert into fin_goals(couple_id, name, target, scope) select couple_id, 'X', 1, 'z' from people where id = 'b'; raise exception 'FALHOU: aceitou meta de ninguém';
   exception when check_violation then raise notice 'ok: meta só do casal, de a ou de b'; end $$;
+
+-- ---------- extrato e fatura importados (importar_ofx.sql) ----------
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+set role authenticated;
+truncate net.calls;
+insert into fin_bills(name, amount, due_day, scope, remind_days, active) values ('Enel', 300, 5, 'casal', 3, true);
+insert into fin_expenses(date, description, amount, paid_by, scope) values ('2026-11-20', 'Feira à mão', 33.3, 'b', 'b');
+create temp table imp as select public.fin_import('b', '[
+  {"ext_id":"f1|10.00|Padaria","date":"2026-11-03","amount":10,"merchant":"Padaria","source":"Fatura Nubank","raw":"Padaria"},
+  {"ext_id":"f2|10.00|Padaria","date":"2026-11-03","amount":10,"merchant":"Padaria","source":"Fatura Nubank","raw":"Padaria"},
+  {"ext_id":"e1|298.15|Boleto","date":"2026-11-02","amount":298.15,"merchant":"ENEL DISTRIBUICAO RIO","source":"Extrato Nubank","raw":"Boleto"},
+  {"ext_id":"e2|33.30|Feira","date":"2026-11-21","amount":33.3,"merchant":"Feira","source":"Extrato Nubank","raw":"Feira"}
+]'::jsonb) as r;
+select pg_temp.check((select r from imp) = '{"novos":2,"contas":1,"repetidos":1}'::jsonb, 'importa: 2 novos, a Enel paga e a feira lançada à mão não repete');
+select pg_temp.check((select count(*) from fin_inbox where ext_id like 'f%' and status = 'novo' and (detected_at at time zone 'America/Sao_Paulo')::date = '2026-11-03') = 2, 'o gasto entra na caixa com a data do extrato');
+select pg_temp.check(exists (select 1 from fin_bill_payments p join fin_bills f on f.id = p.bill_id where f.name = 'Enel' and p.month = '2026-11'), 'a conta fixa fica paga no mês do extrato');
+select pg_temp.check(public.fin_import('b', '[{"ext_id":"f1|10.00|Padaria","date":"2026-11-03","amount":10,"merchant":"Padaria"}]'::jsonb) = '{"novos":0,"contas":0,"repetidos":1}'::jsonb, 'importar o mesmo arquivo de novo não duplica');
+select pg_temp.check(public.fin_import('b', '[{"ext_id":"x1|45.90|Padaria X","date":"' || (now() at time zone 'America/Sao_Paulo')::date || '","amount":45.9,"merchant":"PADARIA X"}]'::jsonb)->>'repetidos' = '1', 'o que a notificação já pegou não entra de novo');
+reset role;
+select pg_temp.check(pg_temp.calls() = '', 'importar não manda aviso no celular');

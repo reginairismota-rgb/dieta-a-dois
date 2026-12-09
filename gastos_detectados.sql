@@ -171,6 +171,8 @@ end $$;
 create or replace function public.notify_fin_inbox() returns trigger
 language plpgsql security definer set search_path = public, extensions as $function$
 begin
+  -- veio de um extrato importado (importar_ofx.sql): sem aviso
+  if coalesce(to_jsonb(new)->>'ext_id', '') <> '' then return new; end if;
   if new.status = 'novo' and public.can_notify(new.couple_id, new.person) then
     perform public.notify_person(new.couple_id, new.person, 'Gasto detectado',
       'R$ ' || translate(to_char(new.amount, 'FM999,999,990.00'), ',.', '.,')

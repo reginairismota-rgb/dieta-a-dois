@@ -29,6 +29,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 | `treino.js` | Navegação, gráficos, treinos, histórico e estatísticas. |
 | `dados.js` | Backup, importação e exportação (JSON e CSV). |
 | `alimentos.js` | Tabela de alimentos, montar prato e calculadora de meta. |
+| `ofx.js` | Leitor de extrato e fatura em OFX (escolhe o que é gasto). |
 | `financas.js` | Finanças do casal. |
 | `relatorio.js` | Relatório mensal do casal (aba Nós). |
 | `push.js` | Notificação direta no celular (Web Push). |
@@ -53,6 +54,7 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 8. **`renda_por_mes.sql`**: renda variável. Em Finanças › Orçamento › Renda mensal, o valor de cada renda pode mudar só num mês; os outros continuam com o valor padrão, e a divisão proporcional dos gastos do casal segue a renda do mês do gasto. Precisa dos passos 2 e 5. Sem ele, cada renda tem um valor só.
 9. **`metas.sql`**: metas do casal ou separadas (só de uma pessoa). Com prazo, o app calcula quanto guardar por mês (na meta do casal, cada um na proporção da renda) e tira esse valor da sobra do mês no Orçamento. Precisa do passo 2. Sem ele, toda meta é do casal.
 10. **`compras_preco.sql`**: preço de cada item da lista de compras, para o casal ver os mesmos preços e o mesmo total. Sem ele, o preço fica só no celular de quem digitou.
+11. **`importar_ofx.sql`**: importar extrato da conta e fatura do cartão (veja [Importar extrato e fatura](#importar-extrato-e-fatura-ofx)). Precisa do passo 7. Se rodar de novo o `gastos_detectados.sql`, nada se perde.
 
 Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 
@@ -213,6 +215,16 @@ Detalhes:
 - **Avisos repetidos:** o mesmo valor da mesma pessoa em até 5 minutos conta uma vez só. Isso cobre o banco e a carteira avisando a mesma compra.
 - **Endereço:** o endereço de cada pessoa funciona como uma senha. Se vazar, use **Trocar endereço**, e o antigo para de funcionar.
 - **Quando um aviso não é reconhecido:** os bancos mudam o texto das notificações de tempos em tempos. Acrescente o texto real em `tests/gasto-parse.test.mjs` e ajuste o `supabase/functions/gasto/parse.ts`.
+
+### Importar extrato e fatura (.ofx)
+
+Em Finanças › Gastos, no card **Gastos detectados**, o botão **Importar extrato ou fatura (.ofx)** lê o arquivo OFX que o banco exporta (no Nubank: extrato da conta ou fatura do cartão › exportar › OFX). Funciona no navegador e no app Android, e precisa do `importar_ofx.sql`.
+
+- **O que entra:** tudo que saiu. Do extrato: compras no débito, Pix enviados e boletos. Da fatura: as compras, as parcelas do mês, juros e IOF.
+- **O que fica de fora:** entradas, pagamento da fatura (as compras já vêm na fatura), limite convertido em saldo, aplicações e resgates. O estorno desfaz a compra que ele devolveu.
+- **Sem repetir:** importar o mesmo arquivo de novo não duplica nada. Um gasto com o mesmo valor, da mesma pessoa e a até 1 dia de distância, que já veio pela notificação ou foi lançado à mão, também não entra.
+- **Revisão:** os gastos vão para a caixa de quem está selecionado, como os das notificações, e só viram gasto quando você lança (com a sugestão da loja, se houver). Conta fixa reconhecida já fica paga, como no cartão. Importar não manda aviso no celular.
+- **Outro banco:** o leitor tenta qualquer OFX. Se algo vier errado, acrescente um exemplo (com dados inventados) em `tests/ofx.test.mjs` e ajuste o `js/ofx.js`.
 
 ## Sem internet
 
