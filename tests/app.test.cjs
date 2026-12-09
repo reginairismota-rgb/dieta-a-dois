@@ -722,7 +722,7 @@ test("gastos detectados: lança pela folha, aprende a loja, lança com um toque 
     await page.click("[data-act=fibdel][data-id='3']");
     await page.waitForSelector("#toast .undo");
     assert.equal(db.fin_inbox[2].status, "descartado");
-    await page.waitForSelector("#fg-inbox", { state: "hidden" }); // a caixa vazia some
+    await page.waitForFunction(() => !document.querySelector("#fg-inbox li") && !!document.querySelector("#fg-inbox input.ofxin")); // a caixa vazia fica, com o botão de importar
     await page.click("#toast .undo");
     await page.waitForFunction(() => document.querySelectorAll("#fg-inbox li").length === 1);
     assert.equal(db.fin_inbox[2].status, "novo");

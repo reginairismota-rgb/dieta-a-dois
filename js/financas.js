@@ -245,7 +245,7 @@ function renderHojeFin(){
 
 /* importar extrato ou fatura (.ofx, js/ofx.js): prévia no card "Gastos detectados" e, confirmada, fin_import (importar_ofx.sql) */
 function ofxHTML(){const o=S.ofx,err=S.ofxErr?`<p class="small late">${esc(S.ofxErr)}</p>`:"";
-  if(!o)return `${err}<div class="row" style="margin-top:8px"><label class="btn ghost sm">Importar extrato ou fatura (.ofx)<input type="file" class="ofxin" accept=".ofx,.qfx,application/x-ofx" hidden></label></div>`;
+  if(!o)return `${err}<div class="row" style="margin-top:8px"><label class="btn ghost sm">Importar extrato ou fatura (.ofx)<input type="file" class="ofxin" hidden></label></div>`;
   const n=o.itens.length,per=o.start&&o.end?`, de ${fmtDM(o.start)} a ${fmtDM(o.end)}`:"";
   return `<div class="ofx-prev" style="margin-top:8px"><p class="small"><b>${o.kind==="cartao"?"Fatura do cartão":"Extrato da conta"}${o.bank?" "+esc(o.bank):""}</b>${per}: <b>${n}</b> ${n===1?"gasto":"gastos"}, ${brl(o.total)}.${o.ignorados?` Ficam de fora ${o.ignorados} (pagamentos, estornos e entradas).`:""}</p>
     <p class="muted small">Entram na caixa de ${esc(pname(S.sel))} para revisar. O que já está no app não entra de novo, e conta fixa reconhecida já fica paga.</p>

@@ -218,7 +218,7 @@ Detalhes:
 
 ### Importar extrato e fatura (.ofx)
 
-Em Finanças › Gastos, no card **Gastos detectados**, o botão **Importar extrato ou fatura (.ofx)** lê o arquivo OFX que o banco exporta (no Nubank: extrato da conta ou fatura do cartão › exportar › OFX). Funciona no navegador e no app Android, e precisa do `importar_ofx.sql`.
+Em Finanças › Gastos, no card **Gastos detectados**, o botão **Importar extrato ou fatura (.ofx)** lê o arquivo OFX que o banco exporta (no Nubank: extrato da conta ou fatura do cartão › exportar › OFX). Funciona no navegador e no app Android, e precisa do `importar_ofx.sql`. O seletor mostra todos os arquivos (o Android não reconhece o tipo .ofx e esconderia o extrato); se o arquivo não for OFX, o app avisa.
 
 - **O que entra:** tudo que saiu. Do extrato: compras no débito, Pix enviados e boletos. Da fatura: as compras, as parcelas do mês, juros e IOF.
 - **O que fica de fora:** entradas, pagamento da fatura (as compras já vêm na fatura), limite convertido em saldo, aplicações e resgates. O estorno desfaz a compra que ele devolveu.
