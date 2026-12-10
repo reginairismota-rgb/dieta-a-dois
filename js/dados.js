@@ -256,7 +256,7 @@ function bkCollect(){
     treinos:plans.map(pl=>({name:pl.name,exs:pl.exs.map(e=>({ex_key:e.key,ex_name:e.name,position:e.pos,sets:e.sets,reps:e.reps,rest_s:e.rest}))})),
     series:mySets().map(s=>({date:s.date,plan_name:planName(s.plan),ex_key:s.key,ex_name:s.name,set_no:s.no,reps:s.reps,kg:s.kg,created_at:s.at})),
     sessoes:mySess().map(s=>({date:s.date,plan_name:s.planName,started_at:s.start,ended_at:s.end})),
-    gastos:S.fin.ok?visExp().map(e=>({date:e.date,description:e.desc,amount:e.amount,category:e.cat?catName(e.cat):null,paid_by:e.paid_by,scope:e.scope==="casal"?"casal":"meu",share_a:e.share_a})):[]};
+    gastos:S.fin.ok?visExp().map(e=>({date:e.date,description:e.desc,amount:e.amount,category:e.cat?catName(e.cat):null,paid_by:e.paid_by,scope:e.scope==="casal"?"casal":e.scope===S.sel?"meu":"outro",share_a:e.share_a})):[]};
 }
 Object.assign(ACT,{
   async bkexport(){bkMsg("Reunindo seus dados…");await ensureFrom("2000-01-01");const d=bkCollect();
@@ -296,8 +296,8 @@ Object.assign(ACT,{
       let GG=[];
       if(S.fin.ok&&(j.gastos||[]).length){const haveG=new Set(visExp().map(e=>e.date+"|"+norm(e.desc)+"|"+e.amount.toFixed(2)));
         const cid=n=>{const c=S.fin.cats.find(x=>norm(x.name)===norm(n||""));return c?c.id:null;};
-        GG=j.gastos.filter(g=>g.date&&g.amount>0&&!haveG.has(g.date+"|"+norm(g.description||"")+"|"+Number(g.amount).toFixed(2))).map(g=>{const casal=g.scope==="casal";
-          return{date:g.date,description:g.description||"Gasto",amount:g.amount,category_id:cid(g.category),paid_by:casal&&(g.paid_by==="a"||g.paid_by==="b")?g.paid_by:p,scope:casal?"casal":p,share_a:casal&&g.share_a!=null?g.share_a:null};});
+        GG=j.gastos.filter(g=>g.date&&g.amount>0&&!haveG.has(g.date+"|"+norm(g.description||"")+"|"+Number(g.amount).toFixed(2))).map(g=>{const casal=g.scope==="casal",outro=g.scope==="outro",pb=g.paid_by==="a"||g.paid_by==="b"?g.paid_by:p;
+          return{date:g.date,description:g.description||"Gasto",amount:g.amount,category_id:cid(g.category),paid_by:outro?p:pb,scope:casal?"casal":outro?otherOf(p):p,share_a:casal&&g.share_a!=null?g.share_a:null};});
         await chunked("fin_expenses",GG);}
       await load("people","weights","log","sets","sessions","fin");
       S.bk=null;bkMsg("Pronto: "+L.length+" refeições, "+SS.length+" séries, "+SE.length+" sessões e "+GG.length+" gastos novos foram adicionados.");

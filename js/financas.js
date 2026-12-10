@@ -42,12 +42,14 @@ const pname=p=>S.people[p].name;
 function incomeOf(p){return sum(S.fin.income.filter(i=>i.person===p&&i.active));}
 function propShareA(){const a=incomeOf("a"),b=incomeOf("b");return a+b>0?a/(a+b):0.5;}
 function shareOf(e,p){if(e.scope!=="casal")return e.scope===p?1:0;const sa=e.share_a==null?propShareA():e.share_a;return p==="a"?sa:1-sa;}
-function visExp(){return S.fin.exp.filter(e=>e.scope==="casal"||e.scope===S.sel);}
+function visExp(){return S.fin.exp.filter(e=>e.scope==="casal"||e.scope===S.sel||e.paid_by===S.sel);}
+/* gasto pessoal de um que o outro pagou: entra inteiro no acerto */
+const paidForOther=e=>e.scope!=="casal"&&e.paid_by!==e.scope;
 function catName(id){const c=S.fin.cats.find(x=>x.id===id);return c?c.name:"Sem categoria";}
 /* positivo: o espaço b deve ao a; negativo: a deve ao b */
 function balanceA(){
   let n=0;
-  S.fin.exp.forEach(e=>{if(e.scope!=="casal")return;n+=e.paid_by==="a"?e.amount*shareOf(e,"b"):-e.amount*shareOf(e,"a");});
+  S.fin.exp.forEach(e=>{if(paidForOther(e)){n+=e.paid_by==="a"?e.amount:-e.amount;return;}if(e.scope!=="casal")return;n+=e.paid_by==="a"?e.amount*shareOf(e,"b"):-e.amount*shareOf(e,"a");});
   S.fin.setl.forEach(s=>{n+=s.from==="a"?s.amount:-s.amount;});
   return Math.round(n*100)/100;
 }
@@ -95,6 +97,7 @@ function renderFin(){
   fillSelect($("#ff-paid"),[["a",pname("a")],["b",pname("b")]]);
   if(!$("#ff-paid").dataset.set){$("#ff-paid").value=me;$("#ff-paid").dataset.set="1";}
   fillSelect($("#ff-share"),shareOpts());
+  {const o=$("#ff-scope-other");if(o)o.textContent="De "+pname(otherOf(me))+" (eu paguei)";}
   if(!$("#ff-date").value)$("#ff-date").value=todayStr();
   $("#ff-paid-l").hidden=$("#ff-scope").value!=="casal";$("#ff-split").hidden=$("#ff-scope").value!=="casal";
   $("#ff-pct-l").hidden=$("#ff-share").value!=="pct";$("#ff-pct-t").textContent="Parte de "+pname("a")+" (%)";
@@ -110,7 +113,9 @@ function renderFin(){
     :`<p class="good">Tudo acertado entre vocês.</p>`)+
     (ls.length?`<details><summary>Últimos acertos</summary><ul class="clean">${ls.map(s=>`<li><span class="small"><span class="tnum">${fmtDM(s.date)}</span> · ${esc(pname(s.from))} pagou ${brl(s.amount)} para ${esc(pname(s.to))}</span><button class="x" type="button" data-act="fdelsetl" data-id="${s.id}" aria-label="Apagar acerto">×</button></li>`).join("")}</ul></details>`:""));
   const byDay={};sm.ex.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id).forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e);});
-  const expRow=e=>{const who=e.scope==="casal"?`pago por ${esc(pname(e.paid_by))} · sua parte ${brl(e.amount*shareOf(e,me))}`:`<span class="badge">só seu</span>`;
+  const expRow=e=>{const who=e.scope==="casal"?`pago por ${esc(pname(e.paid_by))} · sua parte ${brl(e.amount*shareOf(e,me))}`
+      :e.scope!==me?`<span class="badge">de ${esc(pname(e.scope))}</span> você pagou, entra no acerto`
+      :e.paid_by!==me?`<span class="badge">só seu</span> pago por ${esc(pname(e.paid_by))}, entra no acerto`:`<span class="badge">só seu</span>`;
     return `<li><span class="grow" style="display:flex;flex-direction:column"><b style="font-weight:500">${esc(e.desc)}</b><span class="muted small">${esc(catName(e.cat))} · ${who}</span></span><span class="tnum" style="white-space:nowrap">${brl(e.amount)}</span><button class="x${armCls("e"+e.id)}" type="button" data-act="fdelexp" data-id="${e.id}" aria-label="Apagar ${esc(e.desc)}">${armTxt("e"+e.id,"×",1)}</button></li>`;};
   setHTML($("#fg-list"),"fglist",`<div class="row spread"><h2>Lançamentos</h2><span class="muted small">${sm.ex.length} no mês</span></div>`+(sm.ex.length?Object.keys(byDay).map(k=>`<div class="grp"><h3 class="cap">${esc(new Date(k+"T12:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"short"}))}</h3><ul class="clean">${byDay[k].map(expRow).join("")}</ul></div>`).join(""):`<p class="empty">Nenhum gasto neste mês.</p>`));
 
@@ -128,9 +133,9 @@ function renderFin(){
   const fixTot=sum(fixAll.map(b=>{const pay=billPay(b,m),pe=pay&&F.exp.find(e=>e.id===pay.exp);return pe?pe.amount:b.amount;}));
   setHTML($("#fo-fix"),"fofix",`<div class="row spread"><h2>Gastos fixos do mês</h2><span class="tnum"><b>${brl(fixTot)}</b></span></div>`+(fixAll.length?`<ul class="clean">${fixAll.map(fixRow).join("")}</ul><p class="muted small">Do casal e os só seus. Cadastre ou marque como paga na aba Contas.</p>`:`<p class="empty">Nenhuma conta fixa. Cadastre aluguel, luz, internet etc. na aba Contas.</p><div><button class="btn ghost sm" type="button" data-act="tab" data-tab="fcontas">Ir para Contas</button></div>`));
   const spent={},pend={},pspent={};
-  sm.ex.forEach(e=>{spent[e.cat||0]=(spent[e.cat||0]||0)+e.amount;});
+  sm.ex.forEach(e=>{if(e.scope!=="casal"&&e.scope!==me)return;spent[e.cat||0]=(spent[e.cat||0]||0)+e.amount;});
   sm.fix.forEach(b=>{if(b.scope!=="casal"&&b.scope!==me)return;spent[b.cat||0]=(spent[b.cat||0]||0)+b.amount;pend[b.cat||0]=(pend[b.cat||0]||0)+b.amount;});
-  prev.ex.forEach(e=>{pspent[e.cat||0]=(pspent[e.cat||0]||0)+e.amount;});prev.fix.forEach(b=>{pspent[b.cat||0]=(pspent[b.cat||0]||0)+b.amount;});
+  prev.ex.forEach(e=>{if(e.scope!=="casal"&&e.scope!==me)return;pspent[e.cat||0]=(pspent[e.cat||0]||0)+e.amount;});prev.fix.forEach(b=>{pspent[b.cat||0]=(pspent[b.cat||0]||0)+b.amount;});
   const catRow=c=>{const v=spent[c.id]||0,lim=c.limit,over=lim&&v>lim;
     return `<div class="macro"><div class="row" style="gap:8px"><span class="grow"><b>${esc(c.name)}</b> <span class="tnum">${brl(v)}</span>${lim?`<span class="muted small"> de ${brl(lim)}</span>`:""}${pend[c.id]?`<span class="muted small"> · ${brl(pend[c.id])} a pagar</span>`:""}</span>
       <input type="text" inputmode="decimal" style="width:110px;min-height:44px;padding:6px 10px" placeholder="Limite" value="${lim?esc(String(lim).replace(".",",")):""}" data-chg="flimit" data-id="${c.id}" aria-label="Limite de ${esc(c.name)}">
@@ -224,13 +229,13 @@ document.addEventListener("change",async e=>{
 document.addEventListener("submit",async e=>{
   const id=e.target.id;if(!["ff","fsf","fcf","fif","fbf","fgf"].includes(id))return;e.preventDefault();
   if(id==="ff"){
-    const amt=money($("#ff-amt").value),desc=$("#ff-desc").value.trim(),date=$("#ff-date").value,casal=$("#ff-scope").value==="casal";
+    const amt=money($("#ff-amt").value),desc=$("#ff-desc").value.trim(),date=$("#ff-date").value,casal=$("#ff-scope").value==="casal",other=$("#ff-scope").value==="other";
     if(!amt||!desc||!date){toast("Confira o valor, a descrição e a data.");return;}
     let sa=null;if(casal){const sh=$("#ff-share").value;
       if(sh==="50")sa=.5;else if(sh==="a")sa=1;else if(sh==="b")sa=0;
       else if(sh==="pct"){const p=parseFloat($("#ff-pct").value);if(!(p>=0&&p<=100)){toast("A parte deve ficar entre 0 e 100%.");return;}sa=p/100;}
       else sa=propShareA();}
-    const row={date,description:desc,amount:amt,category_id:catVal("ff-cat"),paid_by:casal?$("#ff-paid").value:S.sel,scope:casal?"casal":S.sel,share_a:casal?r4(sa):null};
+    const row={date,description:desc,amount:amt,category_id:catVal("ff-cat"),paid_by:casal?$("#ff-paid").value:S.sel,scope:casal?"casal":other?otherOf(S.sel):S.sel,share_a:casal?r4(sa):null};
     if(await mut(S.sb.from("fin_expenses").insert(row),["fin"],"Gasto lançado.")){$("#ff-amt").value="";$("#ff-desc").value="";$("#ff-share").value="prop";$("#ff-paid").value=S.sel;if(date.slice(0,7)!==S.fin.month){S.fin.month=date.slice(0,7);renderAll();}}
   }else if(id==="fsf"){const d=debt(),v=money($("#fs-amt").value);if(!d)return;if(!v){toast("Confira o valor.");return;}
     await mut(S.sb.from("fin_settlements").insert({date:todayStr(),from_person:d.from,to_person:d.to,amount:v}),["fin"],"Acerto registrado.");
