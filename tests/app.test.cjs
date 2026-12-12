@@ -736,6 +736,37 @@ test("gastos detectados: lança pela folha, aprende a loja, lança com um toque 
   } finally { await app.close(); }
 });
 
+test("gasto da outra pessoa que eu paguei: entra só no acerto e nos gastos dela", async () => {
+  const db = { ...baseDb(), fin_categories: [{ id: 1, name: "Farmácia", position: 1 }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page, mock } = app;
+    await page.evaluate(() => { S.tab = "fgastos"; renderAll(); openSheet("sh-gasto"); });
+    await page.waitForSelector("#sh-gasto:not([hidden])");
+    assert.equal(await page.textContent("#ff-scope-other"), "De Beto (eu paguei)");
+    await page.fill("#ff-amt", "50");
+    await page.fill("#ff-desc", "Remédio do Beto");
+    await page.selectOption("#ff-scope", "other");
+    assert.ok(await page.isHidden("#ff-paid-l"), "não pergunta quem pagou");
+    await page.click("#ff button[type=submit]");
+    await page.waitForFunction(() => S.fin.exp.length === 1);
+    const w = mock.state.writes.find((x) => x.table === "fin_expenses");
+    assert.equal(w.rows[0].scope, "b");
+    assert.equal(w.rows[0].paid_by, "a");
+    assert.equal(w.rows[0].share_a, null);
+    await page.evaluate(() => renderAll());
+    assert.match(await page.textContent("#fg-list"), /de Beto\s*você pagou/);
+    const top = await page.textContent("#fg-top");
+    assert.match(top, /Gastos do casal\s*R\$\s*0,00/);
+    assert.match(top, /Sua parte \+ só seus\s*R\$\s*0,00/);
+    assert.match(await page.textContent("#fg-acerto"), /Beto deve R\$\s*50,00 para Ana/);
+    await page.evaluate(() => { S.me = "b"; renderAll(); });
+    assert.match(await page.textContent("#fg-list"), /só seu\s*pago por Ana/);
+    assert.match(await page.textContent("#fg-top"), /Sua parte \+ só seus\s*R\$\s*50,00/);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 /* dentro do app Android (Capacitor): ponte nativa falsa com os plugins Gastos e PushNotifications */
 const nativeInit = () => {
   window.androidBridge = { postMessage() {} };
