@@ -54,6 +54,30 @@ test("sem internet: abre com a cópia local e guarda os registros na fila", asyn
   } finally { await app.close(); }
 });
 
+/* o login do Supabase vence em 1 h: sem internet, renovar ficava tentando por até 30 s com a tela parada,
+   e depois ia para o login se o celular achasse que tinha rede (Wi-Fi sem internet) */
+for (const onLine of [false, true]) {
+  test("sem internet com o login vencido: abre na hora com a cópia local" + (onLine ? " (celular acha que tem rede)" : ""), async () => {
+    const past = Math.floor(Date.now() / 1000) - 7200;
+    const t0 = Date.now();
+    const app = await openApp(server, { online: false,
+      init: onLine ? () => { Object.defineProperty(Navigator.prototype, "onLine", { get: () => true }); } : undefined,
+      storage: {
+        "sb-xkxqlfqitbhyyesbasii-auth-token": JSON.stringify({ access_token: "velho", token_type: "bearer", expires_in: 3600, expires_at: past, refresh_token: "r", user: { id: "u1", aud: "authenticated" } }),
+        "dad-couple-info": JSON.stringify({ multi: false, couple: null }),
+        "dad-snap-single": snapshot({ weights: [{ person: "a", date: day(7), kg: 64.2 }] }) } });
+    try {
+      const { page } = app;
+      assert.ok(await page.isVisible("#app"), "o app abriu");
+      assert.ok(Date.now() - t0 < 8000, "abriu sem esperar a renovação do login");
+      await page.waitForFunction(() => /Sem internet/.test(document.getElementById("banner").textContent), null, { timeout: 40000 });
+      assert.ok(await page.isVisible("#app"), "continua no app (não foi para o login)");
+      assert.ok(!(await page.isVisible("#auth")), "sem tela de login");
+      assert.deepEqual(app.errors, []);
+    } finally { await app.close(); }
+  });
+}
+
 test("abertura rápida: mostra a cópia local na hora e troca pelos dados do banco quando chegam", async () => {
   const db = { ...baseDb(), weights: [{ person: "a", date: day(1), kg: 62.5 }] };
   /* segura as leituras do banco até o teste liberar: o app precisa abrir antes delas */

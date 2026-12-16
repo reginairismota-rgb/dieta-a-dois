@@ -149,11 +149,13 @@ async function start(){
   /* sem as novas tentativas automáticas do Supabase (até ~7 s por leitura sem rede): o app tem a própria
      recuperação (fila de gravações, cópia local e recarga ao reconectar) e assim abre logo com a cópia */
   S.sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{db:{retry:false}});
-  const {data}=await S.sb.auth.getSession();
-  if(!data.session){
-    /* sem internet a renovação do login falha, mas a sessão continua guardada: abre com a cópia local */
-    let stored=false;try{stored=Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k));}catch(e){}
-    if(!(stored&&!navigator.onLine)){showAuth();return;}}
+  /* Com o login guardado, abre já e confere o login por trás: o login vence em 1 h e, sem internet, renová-lo
+     fica tentando por até 30 s (a tela ficava parada). Só vai para o login se ele foi recusado de verdade. */
+  let stored=false;try{stored=Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k));}catch(e){}
+  const sess=S.sb.auth.getSession().then(r=>r,e=>({data:{},error:e}));
+  const authOk=({data,error})=>!!(data&&data.session)||(stored&&!!error&&(error.name==="AuthRetryableFetchError"||isNetErr(error)));
+  if(!stored){if(!authOk(await sess)){showAuth();return;}await enter();return;}
+  sess.then(r=>{if(!authOk(r)){S.sb.auth.signOut({scope:"local"}).catch(()=>{});showAuth();}});
   await enter();
 }
 start();
