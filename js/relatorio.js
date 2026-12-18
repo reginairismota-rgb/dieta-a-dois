@@ -33,12 +33,29 @@ function repFin(m){
     bills:bills.length,paid:bills.filter(b=>billPay(b,m)).length,
     saved:sum(F.moves.filter(x=>inMonth(x.date,m)))};
 }
-function repPersonHTML(p,r){
-  const t=r.train,f=r.food,line=(lab,val)=>`<div class="row spread small" style="flex-wrap:nowrap;align-items:baseline"><span class="muted">${lab}</span><b class="tnum" style="font-weight:600;white-space:nowrap;text-align:right">${val}</b></div>`;
-  return `<div class="card"><p class="label"><i class="dot-${p}" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px"></i>${esc(r.name)}</p>
-    <h3>Peso</h3>${!r.w?`<p class="empty">Sem pesagem no mês.</p>`:r.w.one?line("Pesagem em "+fmtDM(r.w.to.date),f1(r.w.to.kg)+" kg"):line(fmtDM(r.w.from.date),f1(r.w.from.kg)+" kg")+line(fmtDM(r.w.to.date),f1(r.w.to.kg)+" kg")+line("Diferença",kgDiff(r.w.diff))}
-    <h3>Treino</h3>${t.days?line("Dias de treino",t.days)+line("Séries",t.sets)+(t.vol?line("Volume",numBR(t.vol)+" kg"):"")+(t.min?line("Tempo",fmtDur(t.min)):""):`<p class="empty">Nenhum treino registrado.</p>`}
-    <h3>Refeições</h3>${f.days?line("Dias registrados",f.days)+line("Média por dia",numBR(f.kcal)+" kcal")+(f.inGoal!=null?line("Dias na meta de kcal",f.inGoal+" de "+f.days):"")+line("Proteína média",numBR(f.prot)+" g")+(f.protOk!=null?line("Dias com a proteína da meta",f.protOk+" de "+f.days):""):`<p class="empty">Nenhuma refeição registrada.</p>`}
+/* uma tabela por seção: uma linha por métrica, uma coluna por pessoa ("—" quando a pessoa não tem o dado) */
+function repTable(title,rs,rows,empty){
+  const live=rows.filter(([,get])=>rs.some(r=>get(r)!=null));
+  const head=`<tr><th scope="col"><span class="sr">Métrica</span></th>${rs.map((r,i)=>`<th scope="col"><i class="rdot dot-${i?"b":"a"}"></i>${esc(r.name)}</th>`).join("")}</tr>`;
+  const body=live.map(([lab,get])=>`<tr><th scope="row">${lab}</th>${rs.map(r=>{const v=get(r);return `<td class="tnum">${v==null?"—":v}</td>`;}).join("")}</tr>`).join("");
+  return `<h3>${title}</h3>${live.length?`<table class="rtab"><thead>${head}</thead><tbody>${body}</tbody></table>`:`<p class="empty">${empty}</p>`}`;
+}
+function repTablesHTML(rs){
+  const W=f=>r=>r.w?f(r.w):null,T=f=>r=>r.train.days?f(r.train):null,F=f=>r=>r.food.days?f(r.food):null;
+  const kgOn=w=>`${f1(w.kg)} kg <span class="muted">${fmtDM(w.date)}</span>`;
+  return `<div class="card">
+    ${repTable("Peso",rs,[
+      ["Primeira pesagem",W(w=>w.one?null:kgOn(w.from))],
+      [rs.some(r=>r.w&&!r.w.one)?"Última pesagem":"Pesagem",W(w=>kgOn(w.to))],
+      ["Diferença",W(w=>w.one?null:kgDiff(w.diff))]],"Sem pesagem no mês.")}
+    ${repTable("Treino",rs,[
+      ["Dias de treino",T(t=>t.days)],["Séries",T(t=>t.sets)],
+      ["Volume",T(t=>t.vol?numBR(t.vol)+" kg":null)],["Tempo",T(t=>t.min?fmtDur(t.min):null)]],"Nenhum treino registrado.")}
+    ${repTable("Refeições",rs,[
+      ["Dias registrados",F(f=>f.days)],["Média por dia",F(f=>numBR(f.kcal)+" kcal")],
+      ["Dias na meta de kcal",F(f=>f.inGoal!=null?f.inGoal+" de "+f.days:null)],
+      ["Proteína média",F(f=>numBR(f.prot)+" g")],
+      ["Dias com a proteína da meta",F(f=>f.protOk!=null?f.protOk+" de "+f.days:null)]],"Nenhuma refeição registrada.")}
   </div>`;
 }
 function repText(m,rs,fin){
@@ -65,7 +82,7 @@ function renderRelatorio(){
       ${fin.cats.length?`<div class="small"><span class="muted">Onde mais gastaram (todos os gastos):</span> ${fin.cats.map(([n,v])=>`<b style="font-weight:600">${esc(n)}</b> ${brl(v)}`).join(" · ")}</div>`:""}
       <div class="small muted">Só de ${esc(S.people.a.name)}: ${brl(fin.own.a)} · só de ${esc(S.people.b.name)}: ${brl(fin.own.b)}${fin.bills?` · contas fixas pagas: ${fin.paid} de ${fin.bills}`:""}</div></div>`:"";
   const html=`<div class="mnav"><button class="btn ghost sm" type="button" data-act="repm" data-d="-1" aria-label="Mês anterior">‹</button><h3 class="cap">${esc(fMonthName(m))}</h3><button class="btn ghost sm" type="button" data-act="repm" data-d="1" aria-label="Próximo mês"${m>=curMonth()?" disabled":""}>›</button></div>
-    <div class="duo">${rs.map((r,i)=>repPersonHTML(i?"b":"a",r)).join("")}</div>${ft}
+    ${repTablesHTML(rs)}${ft}
     ${info("Dias na meta: entre 80% e 105% das calorias, só nos dias com refeição registrada.")}
     <div><button class="btn ghost sm" type="button" data-act="repshare">Compartilhar resumo</button></div>`;
   setHTML(el,"rep",html);

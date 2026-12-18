@@ -182,6 +182,16 @@ nav.tabs button[aria-current="page"]{color:var(--me);background:var(--me-soft);f
 .cal-d .mks i{width:6px;height:6px;border-radius:50%;display:block}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .duo .card{padding:14px}
+/* relatório do mês: tabela por seção, uma coluna por pessoa */
+.rtab{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+.rtab th,.rtab td{padding:7px 4px;border-top:1px solid var(--line);vertical-align:baseline}
+.rtab thead th{border-top:0;font-size:13px;font-weight:600;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtab thead th:first-child,.rtab tbody th{text-align:left}
+.rtab thead th:first-child{width:44%}
+.rtab tbody th{color:var(--ink2);font-weight:400}
+.rtab td{text-align:right;font-weight:600;white-space:nowrap}
+.rtab td .muted{display:block;font-weight:400;font-size:12px}
+.rdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:baseline}
 .cap::first-letter{text-transform:uppercase}
 .mk-w,.lg i.mk-w{background:var(--ink)}.mk-m,.lg i.mk-m{background:var(--warn)}.mk-t,.lg i.mk-t{background:var(--info)}
 .cal-d::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--line)}
