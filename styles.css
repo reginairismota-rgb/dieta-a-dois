@@ -485,3 +485,34 @@ ul.clean>li.ibx{flex-wrap:wrap}
 /* Compras: filtro ocupa a largura e "Nova semana" fica à direita quando quebra de linha */
 #seg{flex:1 1 auto}#seg button{flex:1}
 #newweek{margin-left:auto}
+
+/* ---------- treino em andamento: barra única no topo ---------- */
+.treinando .appbar{padding-top:env(safe-area-inset-top,0px);gap:0}
+.treinando .appbar>*,.treinando #subnav{display:none}
+.treinando .page{padding-top:0;gap:0}
+.treinando .page>.banner,.treinando .page>.updbar{margin-top:8px}
+.trbar{position:sticky;top:var(--abh,0px);z-index:5;margin:0 calc(-1*max(16px,env(safe-area-inset-left,0px)));padding:6px max(16px,env(safe-area-inset-left,0px));
+  display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.trbar .t{min-width:0;line-height:1.2}
+.trbar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trbar .clock{font-size:22px}
+.trbar .row{flex:none}
+/* ---------- treino: arrastar para mudar a ordem ---------- */
+.exhd{display:flex;align-items:flex-start;gap:8px}
+.exhd .grow{align-self:center}
+.exgrip{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--ink2);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.exgrip svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.ex .exgrip{margin-left:-10px}
+.exline{position:relative}
+.exline .exgrip{position:absolute;right:4px;top:50%;margin-top:-22px}
+.exline .exrow:not(:last-child){padding-right:52px}
+/* o cronômetro de descanso continua contando, só não cobre a lista */
+.ordenando #rest{display:none}
+.sorting{gap:8px;-webkit-user-select:none;user-select:none}
+.sorting>:not([data-exid]):not(.trbar){display:none}
+.sorting .ex{padding:8px 14px}
+.sorting .ex>:not(.exhd){display:none}
+.sorting .dragging{position:relative;z-index:4}
+.sorting .dragging,.sorting .dragging .exrow{border-color:var(--me);background:var(--surface2)}
+.sorting .dragging{border-radius:var(--r-md);box-shadow:var(--shadow-pop)}
+@media (prefers-reduced-motion:no-preference){.sorting [data-exid]:not(.dragging){transition:transform .16s var(--ease)}}
