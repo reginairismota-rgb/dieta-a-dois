@@ -131,19 +131,23 @@ function renderPeso(){
   const ws=pw(S.sel);
   if(!ws.length){$("#chart").innerHTML=emptyBox("scale","Sem pesagens ainda","Registre o primeiro peso e o gráfico aparece aqui.",emptyBtn("sheet",'data-id="sh-peso"',"Registrar peso"));$("#legend").innerHTML="";}
   else{
-    const W=640,H=260,L=46,R=50,T=14,B=30;
+    /* desenhado na largura real do gráfico (1 unidade = 1 px), para o texto ficar com 12 px também no celular */
+    const W=Math.round($("#chart").clientWidth||Math.min(innerWidth,720)-60),H=Math.max(200,Math.min(280,Math.round(W*.58))),L=38,R=42,T=14,B=26;
     const ds=ws.map(x=>dayNum(x.date)),minD=Math.min(...ds),maxD=Math.max(...ds,dayNum(todayStr()),minD+14),span=maxD-minD;
     const vals=ws.map(x=>x.kg);{const g=S.people[S.sel].goal;if(g)vals.push(g);}
-    const mn=Math.min(...vals),mx=Math.max(...vals),step=niceTicks(mn,mx);
-    const lo=Math.floor((mn-.5)/step)*step;let hi=Math.ceil((mx+.5)/step)*step;if(hi-lo<step*2)hi=lo+step*2;
+    const mn=Math.min(...vals),mx=Math.max(...vals);
+    /* umas 4 marcas no eixo Y: o menor passo "redondo" que cabe em até 5 linhas */
+    let step=50,lo=0,hi=0;for(const st of [.5,1,2,5,10,20,50]){const l=Math.floor(mn/st)*st;let h=Math.ceil(mx/st)*st;if(h-l<st*2)h=l+st*2;if(Math.round((h-l)/st)<=4){step=st;lo=l;hi=h;break;}}
+    if(hi===lo){lo=Math.floor(mn/step)*step;hi=Math.ceil(mx/step)*step||lo+step*2;}
     const X=d=>L+(d-minD)/span*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
     let g="";
-    for(let v=lo;v<=hi+1e-9;v+=step){g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${L-8}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end">${v}</text>`;}
-    for(let i=0;i<=4;i++){const d=minD+Math.round(span*i/4);g+=`<text x="${X(d).toFixed(1)}" y="${H-8}" text-anchor="${i===0?"start":i===4?"end":"middle"}">${fmtDM(dayStr(d))}</text>`;}
+    for(let v=lo;v<=hi+1e-9;v+=step){g+=`<line class="grid" x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end">${Number.isInteger(+v.toFixed(1))?Math.round(v):f1(v)}</text>`;}
+    for(let i=0;i<=3;i++){const d=minD+Math.round(span*i/3);g+=`<text x="${X(d).toFixed(1)}" y="${H-6}" text-anchor="${i===0?"start":i===3?"end":"middle"}">${fmtDM(dayStr(d))}</text>`;}
     const q2=S.sel,goal=S.people[q2].goal;
     if(goal)g+=`<line class="g${q2}" x1="${L}" x2="${W-R}" y1="${Y(goal).toFixed(1)}" y2="${Y(goal).toFixed(1)}"/><text class="v${q2}" x="${L+4}" y="${(Y(goal)-5).toFixed(1)}">meta ${f1(goal)}</text>`;
     if(ws.length>1)g+=`<polyline class="l${q2}" points="${ws.map(x=>X(dayNum(x.date)).toFixed(1)+","+Y(x.kg).toFixed(1)).join(" ")}"/>`;
-    ws.forEach((x,i)=>{g+=`<circle class="c${q2}" cx="${X(dayNum(x.date)).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="${i===ws.length-1?5.5:3.5}"/>`;});
+    /* com muitos pesos, só a linha e o último ponto, para não virar uma corrente de bolinhas */
+    ws.forEach((x,i)=>{const last=i===ws.length-1;if(!last&&ws.length>40)return;g+=`<circle class="c${q2}" cx="${X(dayNum(x.date)).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="${last?5.5:ws.length>20?2.5:3.5}"/>`;});
     const e=ws[ws.length-1];g+=`<text class="val v${q2}" x="${(X(dayNum(e.date))+9).toFixed(1)}" y="${(Y(e.kg)+4).toFixed(1)}">${f1(e.kg)}</text>`;
     $("#chart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc("Gráfico do peso. "+wSummary(S.sel,ws)+" Todos os registros estão no Histórico, abaixo.")}">${g}</svg>`;
     $("#legend").innerHTML=`<span><i class="dot-${S.sel}"></i>${esc(S.people[S.sel].name)}</span><span class="muted">linha tracejada: meta</span>`;
