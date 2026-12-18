@@ -97,7 +97,10 @@ ul.clean>li:first-child{border-top:0}
 .slot{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
 .slot:first-child{border-top:0}
 .slot .nm{font-weight:600}
-.ate{font-size:14px;margin-top:6px;display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap}
+.ate{font-size:14px;margin-top:6px;display:flex;gap:4px;align-items:center}
+.ate-t{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.ate .mac,.ate .mac>span{white-space:nowrap}
+.ate>.x{margin-right:-10px}
 .good{color:var(--ok)} .late{color:var(--warn)}
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) 110px auto auto;gap:8px;align-items:center}
 .sw{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;min-height:44px}

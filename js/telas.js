@@ -107,7 +107,7 @@ function renderHoje(){
      ${s.pct!=null?`<div class="bar" aria-label="Progresso até a meta"><span style="width:${s.pct.toFixed(0)}%"></span></div>`:""}
      <p class="muted small tnum">Variação ${s.lost>=0?"−":"+"}${f1(Math.abs(s.lost))} kg · Ritmo ${s.rate==null?"—":f1(s.rate)+" kg/sem"} · IMC ${s.bmi?f1(s.bmi):"—"}</p>`);}
   const slots=(S.meals[p]||[]).map(m=>({...m,time:effTime(p,m,todayStr())})),now=nowHM(),used=new Set();
-  const entry=(x,sl)=>`<div class="ate tnum"><span class="good">Comi às <b>${esc(x.at)}</b></span>${sl?`<span class="muted">${esc(diffTxt(diffMin(x.at,sl.time)))}</span>`:""}<span>${esc(x.name)} · ${Math.round(x.kcal)} kcal · P ${Math.round(x.prot)} C ${Math.round(x.carb||0)} G ${Math.round(x.fat||0)}${pendTag(x)}</span><button class="x" type="button" data-act="dellog" data-id="${esc(x.id)}" aria-label="Remover ${esc(x.name)}">×</button></div>`;
+  const entry=(x,sl)=>`<div class="ate tnum"><div class="ate-t"><span class="good">Comi às <b>${esc(x.at)}</b></span>${sl?`<span class="muted">${esc(diffTxt(diffMin(x.at,sl.time)))}</span>`:""}<span>${esc(x.name)} · ${Math.round(x.kcal)} kcal</span><span class="mac"><span>P ${Math.round(x.prot)}</span> <span>C ${Math.round(x.carb||0)}</span> <span>G ${Math.round(x.fat||0)}</span></span>${pendTag(x)}</div><button class="x" type="button" data-act="dellog" data-id="${esc(x.id)}" aria-label="Remover ${esc(x.name)}">×</button></div>`;
   $("#slots").innerHTML=slots.length?slots.map(sl=>{
     const done=t.e.filter(x=>x.slot_id===sl.id);done.forEach(x=>used.add(x.id));
     const late=!done.length&&diffMin(now,sl.time)>30;
