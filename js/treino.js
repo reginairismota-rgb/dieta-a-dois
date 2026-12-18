@@ -93,7 +93,7 @@ function trSession(pl){
   let h="";
   if(edit)h+=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="tredit">← Voltar</button><span class="muted small">Editando</span></div>
     <div class="card"><label class="label" for="plname">Nome do treino</label><input type="text" id="plname" value="${esc(pl.name)}" data-chg="plname" data-id="${esc(pl.id)}"><div><button class="btn ghost sm${armCls(pl.id)}" type="button" data-act="delplan" data-id="${esc(pl.id)}">${armTxt(pl.id,"Apagar treino")}</button></div></div>`;
-  else h+=`<div class="card" style="position:sticky;top:var(--abh,0px);z-index:5"><div class="row spread"><div><div class="muted small">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar treino</button></div></div></div>`;
+  else h+=`<div class="card" style="position:sticky;top:var(--abv,var(--abh,0px));z-index:5;transition:top .22s var(--ease)"><div class="row spread"><div><div class="muted small">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar treino</button></div></div></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios.</p></div>`;
   pl.exs.forEach((ex,i)=>{
     const ts=S.sets.filter(s=>s.person===p&&s.date===today&&skey(s)===skey(ex)).sort((a,b)=>a.no-b.no),meta=exByKey(ex.key),lt=lastTime(p,ex.key,ex.name,today),fin=ts.length>=ex.sets;

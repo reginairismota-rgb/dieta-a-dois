@@ -127,9 +127,21 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();S.installEv
 $("#sf-cat").innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join("");
 function fillPick(){const sig=allRecipes().map(r=>r.id).join("|");if(S.pickSig===sig)return;S.pickSig=sig;const cur=$("#lf-pick").value;$("#lf-pick").innerHTML=`<option value="">Escolher uma receita…</option>`+allRecipes().map(r=>`<option value="${esc(r.id)}">${esc(r.name)} (${r.kcal} kcal)</option>`).join("");$("#lf-pick").value=cur;}
 
-window.addEventListener("scroll",()=>{const a=document.querySelector(".appbar");if(a)a.classList.toggle("scrolled",window.scrollY>4);},{passive:true});
-/* altura do cabeçalho fixo, para o que gruda logo abaixo dele (cronômetro do treino) */
-{const ab=document.querySelector(".appbar");if(ab&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--abh",ab.offsetHeight+"px")).observe(ab);}
+/* rolar para baixo esconde o cabeçalho e a barra de baixo (mais espaço para o conteúdo); rolar para cima traz de volta.
+   --abv é a altura visível do cabeçalho, para o que gruda logo abaixo dele (cronômetro do treino) */
+let lastY=window.scrollY,abH=0;
+function setBars(off){if(document.body.classList.contains("bars-off")===off)return;document.body.classList.toggle("bars-off",off);document.documentElement.style.setProperty("--abv",(off?0:abH)+"px");}
+function showBars(){setBars(false);}
+window.addEventListener("scroll",()=>{
+  const y=window.scrollY,a=document.querySelector(".appbar");if(a)a.classList.toggle("scrolled",y>4);
+  document.body.classList.toggle("scrolled-y",y>40);
+  const d=y-lastY;
+  if(y<=abH||document.body.classList.contains("sheet-open"))setBars(false);
+  else if(d>6)setBars(true);else if(d<-6)setBars(false);
+  if(Math.abs(d)>6||y<=abH)lastY=y;
+},{passive:true});
+/* altura do cabeçalho fixo */
+{const ab=document.querySelector(".appbar");if(ab&&window.ResizeObserver)new ResizeObserver(()=>{abH=ab.offsetHeight;document.documentElement.style.setProperty("--abh",abH+"px");if(!document.body.classList.contains("bars-off"))document.documentElement.style.setProperty("--abv",abH+"px");}).observe(ab);}
 /* versão nova: o service worker novo assume o controle (skipWaiting + clients.claim) e o app avisa.
    Na primeira instalação não há controle anterior, então não avisa. */
 function watchUpdates(reg){

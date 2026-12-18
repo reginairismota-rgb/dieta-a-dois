@@ -5,7 +5,7 @@
 const LAZY={agenda:()=>renderAgenda(),nos:()=>renderNos(),peso:()=>renderPeso(),receitas:()=>renderReceitas(),historico:()=>renderHistorico(),sttreinos:()=>renderStTreinos()};
 /* cada aba lembra até onde foi rolada; ao voltar a ela, abre no mesmo lugar */
 const tabScroll={};
-function goTab(t){closeSheet(true);if(t!=="ajustes")S.aj=null;tabScroll[S.tab]=window.scrollY;S.exv=null;S.tab=t;if(t==="compras")S.dot=false;store();renderAll();window.scrollTo({top:tabScroll[t]||0});}
+function goTab(t){closeSheet(true);showBars();if(t!=="ajustes")S.aj=null;tabScroll[S.tab]=window.scrollY;S.exv=null;S.tab=t;if(t==="compras")S.dot=false;store();renderAll();window.scrollTo({top:tabScroll[t]||0});}
 let pend=false;function sched(){if(pend)return;pend=true;requestAnimationFrame(()=>{pend=false;renderAll();});}
 function renderAll(){
   if($("#app").hidden)return;
@@ -48,7 +48,8 @@ function renderAjSec(){
   if(k==="gastos")renderCapture();
 }
 function renderWho(){
-  $("#who").innerHTML=`<span class="me-tag" title="Este celular está no espaço de ${esc(S.people[S.sel].name)}"><i class="dot-${S.sel}" aria-hidden="true"></i>${esc(S.people[S.sel].name)}</span>`;
+  const n=S.people[S.sel].name||"",ini=(n.trim()[0]||"?").toUpperCase();
+  $("#who").innerHTML=`<span class="me-tag" role="img" title="Este celular está no espaço de ${esc(n)}" aria-label="Espaço de ${esc(n)}">${esc(ini)}</span>`;
 }
 function fillSlotSelect(){
   const slots=(S.meals[S.sel]||[]).map(m=>({...m,time:effTime(S.sel,m,todayStr())})),sig=S.sel+"|"+slots.map(s=>s.id+s.name+s.time).join("|");

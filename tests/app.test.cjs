@@ -620,13 +620,13 @@ test("gestos: arrastar apaga com Desfazer, troca de aba e puxar atualiza", async
     assert.equal(await page.evaluate(() => S.log.length), 0, "arrastar para a esquerda apagou");
     await page.click("#toast .undo");
     await page.waitForFunction(() => S.log.length === 1);
-    await swipe("#tab-refeicoes .card h2", -150, 4);
+    await swipe("#tab-refeicoes > .card", -150, 4);
     assert.equal(await page.evaluate(() => S.tab), "dieta", "arrastar para a esquerda vai para a próxima sub-aba");
     await swipe("#tab-dieta .card h2", 150, 4);
     assert.equal(await page.evaluate(() => S.tab), "refeicoes", "e para a direita volta");
     await page.evaluate(() => scrollTo(0, 0));
     await page.evaluate(() => { window.__refreshed = 0; const f = refreshAll; refreshAll = async () => { window.__refreshed++; return f(); }; });
-    await swipe("#tab-refeicoes .card h2", 0, 160);
+    await swipe("#tab-refeicoes > .card", 0, 160);
     await page.waitForFunction(() => window.__refreshed === 1);
     await page.waitForFunction(() => /Atualizado/.test(document.getElementById("toast").textContent));
     assert.deepEqual(app.errors, []);
