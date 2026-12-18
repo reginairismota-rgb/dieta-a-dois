@@ -332,6 +332,8 @@ textarea{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);bo
 .armed{color:var(--bad)!important;border-color:var(--bad)!important}
 /* dados dos gráficos e acessibilidade */
 .sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.fexpl>summary{font-size:14px;color:var(--ink2);font-weight:500;cursor:pointer;padding:6px 0}
+.fexpl>p{margin-top:6px}
 .cdata>summary{font-size:14px;color:var(--ink2);font-weight:500}
 .cdata table{width:100%;border-collapse:collapse;font-size:14px}
 .cdata th,.cdata td{padding:6px 4px;border-top:1px solid var(--line);text-align:left;font-weight:400}
