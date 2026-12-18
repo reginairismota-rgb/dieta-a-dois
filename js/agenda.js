@@ -211,6 +211,21 @@ Object.assign(ACT,{
   async addws(){const pl=(S.plans[S.sel]||[])[0];await mut(S.sb.from("workout_schedule").insert({person:S.sel,dow:dowOf(todayStr()),time:"18:00",plan_id:pl?pl.id:null,remind:true}),["wsched"],"Lembrete criado. Ajuste o dia e a hora.");},
   async delws(b){await delUndo("workout_schedule",{id:b.dataset.id},["wsched"],"Lembrete removido.");}
 });
+/* nova ordem dos exercícios depois de arrastar: muda na tela na hora e grava uma ordem por vez */
+let exSaving=Promise.resolve();
+function orderExs(ids){
+  const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!pl)return;
+  const at=x=>{const i=ids.indexOf(String(x.id));return i<0?ids.length:i;};
+  pl.exs=[...pl.exs].sort((a,b)=>at(a)-at(b));
+  const before=pl.exs.map(x=>x.pos),list=pl.exs.map((x,i)=>({id:x.id,position:i+1}));
+  pl.exs.forEach((x,i)=>{x.pos=i+1;});
+  const changed=list.filter((x,i)=>before[i]!==x.position);
+  exSaving=exSaving.then(async()=>{
+    try{await Promise.all(changed.map(x=>q(S.sb.from("plan_exercises").update({position:x.position}).eq("id",x.id))));}
+    catch(e){console.error(e);toast(isNetErr(e)?"Sem internet: a nova ordem não foi salva.":"Não consegui mudar a ordem.");}
+    await load("plans");
+  });
+}
 async function moveEx(id,dir){
   const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!pl)return;
   const i=pl.exs.findIndex(x=>String(x.id)===String(id)),j=i+dir;if(i<0||j<0||j>=pl.exs.length)return;

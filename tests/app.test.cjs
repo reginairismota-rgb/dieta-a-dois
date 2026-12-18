@@ -431,6 +431,44 @@ test("treino em andamento: o menu ⋯ do exercício abre e muda as séries", asy
   } finally { await app.close(); }
 });
 
+test("treino: arrastar pela alça muda a ordem e grava; no treino o topo fica compacto", async () => {
+  const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
+    plan_exercises: ["Supino", "Remada", "Agachamento", "Rosca"].map((n, i) => ({ id: "e" + (i + 1), plan_id: "p1", position: i + 1, ex_key: null, ex_name: n, sets: 3, reps: 10, rest_s: 60 })) };
+  const app = await openApp(server, { db });
+  try {
+    const { page } = app;
+    const order = () => page.$$eval("#treino-body [data-exid]", (l) => l.map((e) => e.dataset.exid).join());
+    const saved = () => [...db.plan_exercises].sort((a, b) => a.position - b.position).map((e) => e.id).join();
+    const grab = async (id) => { const g = page.locator(`[data-exid=${id}] .exgrip`); await g.scrollIntoViewIfNeeded(); const b = await g.boundingBox();
+      await page.mouse.move(b.x + 22, b.y + 22); await page.mouse.down(); await page.mouse.move(b.x + 22, b.y + 30); await page.waitForSelector(".sorting"); };
+    const dropOn = async (id, dy) => { const b = await page.locator(`[data-exid=${id}]`).boundingBox(); await page.mouse.move(b.x + 30, b.y + b.height / 2 + dy, { steps: 5 });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); await page.mouse.up(); };
+    /* o simulador não ordena: o app recebe as linhas já na ordem do banco */
+    const sortDb = () => db.plan_exercises.sort((a, b) => a.position - b.position);
+    await page.evaluate(() => { S.tab = "planos"; S.tr.plan = "p1"; renderAll(); });
+    await grab("e1"); await dropOn("e3", 8);
+    assert.equal(await order(), "e2,e3,e1,e4", "na lista do treino");
+    await page.evaluate(() => exSaving); sortDb(); await page.evaluate(() => load("plans"));
+    assert.equal(saved(), "e2,e3,e1,e4", "gravou no banco");
+
+    await page.click("[data-act=trstart]");
+    await page.waitForSelector(".treinando .trbar");
+    assert.equal(await page.isVisible("header.top"), false, "o logo some durante o treino");
+    assert.equal(await page.isVisible("#subnav"), false);
+    assert.ok((await page.locator(".trbar").boundingBox()).height <= 64, "barra compacta");
+    await page.fill("#kg-e4", "55");
+    await grab("e4"); await dropOn("e2", -8);
+    assert.equal(await order(), "e4,e2,e3,e1", "durante o treino");
+    assert.equal(await page.inputValue("#kg-e4"), "55", "o peso digitado continua");
+    await page.evaluate(() => exSaving); sortDb();
+    assert.equal(saved(), "e4,e2,e3,e1");
+    await page.click("[data-act=trpause]");
+    assert.ok(await page.isVisible("header.top"), "o topo volta ao sair do treino");
+    assert.ok(await page.isVisible("#subnav"));
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 test("botão voltar do celular: volta para a aba anterior", async () => {
   const app = await openApp(server, { db: baseDb() });
   try {

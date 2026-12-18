@@ -78,12 +78,14 @@ function trList(){
   h+=`<div class="card"><h3>Cronômetro de descanso</h3>${info("Começa sozinho ao registrar uma série.")}<div class="row">${[30,60,90,120].map(s=>`<button class="btn ghost sm" type="button" data-act="freerest" data-s="${s}">${s} s</button>`).join("")}</div></div>`;
   return h;
 }
+/* alça de arrastar (gestos.js); os botões Subir e Descer fazem o mesmo para quem não arrasta */
+const exGrip=pl=>pl.exs.length>1?`<span class="exgrip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span>`:"";
 function trOverview(pl){
   const act=activeSess(pl.id);
   let h=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="trback">← Treinos</button><button class="btn ghost sm" type="button" data-act="tredit">Editar treino</button></div>
    <div><h2 style="font-size:24px">${esc(pl.name)}</h2><p class="muted small">${pl.exs.length} exercício${pl.exs.length===1?"":"s"}</p></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios. Toque em Editar treino para adicionar.</p></div>`;
-  h+=pl.exs.map(ex=>{const m=exByKey(ex.key);return `<button type="button" class="exrow" data-act="openex" data-k="${esc(skey(ex))}" data-key="${esc(ex.key||"")}" data-n="${esc(ex.name)}">${exThumb(ex.key)}<span class="t"><b>${esc(ex.name)}</b><span class="muted small tnum">${ex.sets} × ${ex.reps} · descanso ${ex.rest} s</span>${m?`<span class="small" style="color:${MCOL[m.g]||"inherit"}">${esc(m.g)}</span>`:""}</span></button>`;}).join("");
+  h+=pl.exs.map(ex=>{const m=exByKey(ex.key);return `<div class="exline" data-exid="${esc(ex.id)}"><button type="button" class="exrow" data-act="openex" data-k="${esc(skey(ex))}" data-key="${esc(ex.key||"")}" data-n="${esc(ex.name)}">${exThumb(ex.key)}<span class="t"><b>${esc(ex.name)}</b><span class="muted small tnum">${ex.sets} × ${ex.reps} · descanso ${ex.rest} s</span>${m?`<span class="small" style="color:${MCOL[m.g]||"inherit"}">${esc(m.g)}</span>`:""}</span></button>${exGrip(pl)}</div>`;}).join("");
   if(pl.exs.length)h+=`<button class="btn bigbtn" type="button" data-act="trstart" data-id="${esc(pl.id)}">${act?"Continuar treino":"Iniciar treino"}</button>`;
   return h;
 }
@@ -93,12 +95,12 @@ function trSession(pl){
   let h="";
   if(edit)h+=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="tredit">← Voltar</button><span class="muted small">Editando</span></div>
     <div class="card"><label class="label" for="plname">Nome do treino</label><input type="text" id="plname" value="${esc(pl.name)}" data-chg="plname" data-id="${esc(pl.id)}"><div><button class="btn ghost sm${armCls(pl.id)}" type="button" data-act="delplan" data-id="${esc(pl.id)}">${armTxt(pl.id,"Apagar treino")}</button></div></div>`;
-  else h+=`<div class="card" style="position:sticky;top:var(--abv,var(--abh,0px));z-index:5;transition:top .22s var(--ease)"><div class="row spread"><div><div class="muted small">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar treino</button></div></div></div>`;
+  else h+=`<div class="trbar"><div class="t"><div class="muted small nm">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row tight" style="flex-wrap:nowrap"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar</button></div></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios.</p></div>`;
   pl.exs.forEach((ex,i)=>{
     const ts=S.sets.filter(s=>s.person===p&&s.date===today&&skey(s)===skey(ex)).sort((a,b)=>a.no-b.no),meta=exByKey(ex.key),lt=lastTime(p,ex.key,ex.name,today),fin=ts.length>=ex.sets;
     const open=!edit&&String(S.tr.open)===String(ex.id);
-    h+=`<article class="ex${fin&&!edit?" fin":""}"><div class="row spread" style="flex-wrap:nowrap;align-items:flex-start"><h3 class="grow">${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}${edit?"":`<button class="x" type="button" data-act="exmenu" data-id="${esc(ex.id)}" aria-expanded="${open}" aria-label="Opções de ${esc(ex.name)}" style="font-size:22px">${open?"✕":"⋯"}</button>`}</div>`;
+    h+=`<article class="ex${fin&&!edit?" fin":""}" data-exid="${esc(ex.id)}"><div class="exhd">${exGrip(pl)}<div class="grow"><h3>${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}</div>${edit?"":`<button class="x" type="button" data-act="exmenu" data-id="${esc(ex.id)}" aria-expanded="${open}" aria-label="Opções de ${esc(ex.name)}" style="font-size:22px">${open?"✕":"⋯"}</button>`}</div>`;
     if(open)h+=exLiveEdit(pl,ex,i,ts.length);
     h+=exImg(ex.key);
     if(edit){
@@ -117,7 +119,7 @@ function trSession(pl){
     h+=`</article>`;
   });
   if(edit)h+=`<div><button class="btn" type="button" data-act="addex">Adicionar exercício</button></div>`;
-  else h+=`<button class="btn ghost bigbtn" type="button" data-act="addex">+ Adicionar exercício</button>${info("No menu ⋯ de cada exercício: séries, repetições, descanso, trocar, reordenar ou remover. Fica salvo no treino.")}`;
+  else h+=`<button class="btn ghost bigbtn" type="button" data-act="addex">+ Adicionar exercício</button>${info("Arraste um exercício pela alça ☰ para mudar a ordem. No menu ⋯: séries, repetições, descanso, trocar ou remover. Fica salvo no treino.")}`;
   return h;
 }
 /* painel de edição de um exercício durante o treino (estilo Gym Day) */
@@ -193,8 +195,16 @@ function exvHTML(){
   }
   return h;
 }
+/* durante o treino, o logo e as sub-abas somem para sobrar tela; a barra do cronômetro fica no lugar */
+function trFocus(){
+  const pl=S.tr.plan&&(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);
+  const on=!!(pl&&S.tab==="planos"&&!S.exv&&!S.tr.pick&&!S.tr.edit&&S.tr.mode==="session"&&activeSess(pl.id));
+  if(document.body.classList.contains("treinando")===on)return;
+  document.body.classList.toggle("treinando",on);if(!on)placeSubnav();
+}
 function renderTreino(){
-  const body=$("#treino-body");if(!body)return;
+  const body=$("#treino-body");if(!body||exDrag)return;
+  trFocus();
   if(S.tr.pick){if(!S.tr.built){body.innerHTML=trPickerShell();S.tr.built=true;pkRefresh();}return;}
   const a=document.activeElement;if(a&&body.contains(a)&&a.matches("input,select"))return;
   let html;
