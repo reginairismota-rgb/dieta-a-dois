@@ -78,7 +78,7 @@ function trList(){
   h+=`<div class="card"><h3>Cronômetro de descanso</h3>${info("Começa sozinho ao registrar uma série.")}<div class="row">${[30,60,90,120].map(s=>`<button class="btn ghost sm" type="button" data-act="freerest" data-s="${s}">${s} s</button>`).join("")}</div></div>`;
   return h;
 }
-/* alça de arrastar (gestos.js); os botões Subir e Descer fazem o mesmo para quem não arrasta */
+/* alça de arrastar (gestos.js): a ordem dos exercícios muda só arrastando por ela */
 const exGrip=pl=>pl.exs.length>1?`<span class="exgrip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span>`:"";
 function trOverview(pl){
   const act=activeSess(pl.id);
@@ -101,12 +101,12 @@ function trSession(pl){
     const ts=S.sets.filter(s=>s.person===p&&s.date===today&&skey(s)===skey(ex)).sort((a,b)=>a.no-b.no),meta=exByKey(ex.key),lt=lastTime(p,ex.key,ex.name,today),fin=ts.length>=ex.sets;
     const open=!edit&&String(S.tr.open)===String(ex.id);
     h+=`<article class="ex${fin&&!edit?" fin":""}" data-exid="${esc(ex.id)}"><div class="exhd">${exGrip(pl)}<div class="grow"><h3>${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}</div>${edit?"":`<button class="x" type="button" data-act="exmenu" data-id="${esc(ex.id)}" aria-expanded="${open}" aria-label="Opções de ${esc(ex.name)}" style="font-size:22px">${open?"✕":"⋯"}</button>`}</div>`;
-    if(open)h+=exLiveEdit(pl,ex,i,ts.length);
+    if(open)h+=exLiveEdit(pl,ex,ts.length);
     h+=exImg(ex.key);
     if(edit){
       const lb=t=>`<label class="grow" style="font-size:13px;color:var(--ink2)">${t[0]}<input type="number" inputmode="numeric" min="${t[3]}" max="${t[4]}"${t[5]?` step="${t[5]}"`:""} value="${ex[t[1]]}" data-chg="exedit" data-f="${t[2]}" data-id="${esc(ex.id)}"></label>`;
       h+=`<div class="row" style="gap:8px">${lb(["Séries","sets","sets",1,20])}${lb(["Repetições","reps","reps",1,99])}${lb(["Descanso (s)","rest","rest_s",0,600,5])}</div>
-        <div class="row"><button class="btn ghost sm" type="button" data-act="exup" data-id="${esc(ex.id)}"${i===0?" disabled":""}>↑ Subir</button><button class="btn ghost sm" type="button" data-act="exdown" data-id="${esc(ex.id)}"${i===pl.exs.length-1?" disabled":""}>↓ Descer</button><button class="btn ghost sm" type="button" data-act="exdel" data-id="${esc(ex.id)}">Remover</button></div>`;
+        <div class="row"><button class="btn ghost sm" type="button" data-act="exdel" data-id="${esc(ex.id)}">Remover</button></div>`;
     }else{
       const last=ts[ts.length-1]||(lt&&lt.sets[lt.sets.length-1]);
       const kgv=S.draft["kg-"+ex.id]!=null?S.draft["kg-"+ex.id]:(last?String(last.kg).replace(".",","):""),rpv=S.draft["rp-"+ex.id]!=null?S.draft["rp-"+ex.id]:(last?last.reps:ex.reps);
@@ -123,14 +123,12 @@ function trSession(pl){
   return h;
 }
 /* painel de edição de um exercício durante o treino (estilo Gym Day) */
-function exLiveEdit(pl,ex,i,done){
+function exLiveEdit(pl,ex,done){
   const st=(lab,f,v,unit)=>`<div class="stepper"><span class="muted small">${lab}</span><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" type="button" data-act="exstep" data-id="${esc(ex.id)}" data-f="${f}" data-d="-1" aria-label="Diminuir ${lab.toLowerCase()}">−</button><b class="tnum" style="min-width:42px;text-align:center">${v}${unit||""}</b><button class="btn ghost sm" type="button" data-act="exstep" data-id="${esc(ex.id)}" data-f="${f}" data-d="1" aria-label="Aumentar ${lab.toLowerCase()}">+</button></div></div>`;
   return `<div class="exedit">
     <div class="steppers">${st("Séries","sets",ex.sets)}${st("Repetições","reps",ex.reps)}${st("Descanso","rest_s",ex.rest," s")}</div>
     <div class="row" style="gap:8px">
       <button class="btn ghost sm" type="button" data-act="exswap" data-id="${esc(ex.id)}">⇄ Trocar</button>
-      <button class="btn ghost sm" type="button" data-act="exup" data-id="${esc(ex.id)}"${i===0?" disabled":""} aria-label="Subir ${esc(ex.name)}">↑</button>
-      <button class="btn ghost sm" type="button" data-act="exdown" data-id="${esc(ex.id)}"${i===pl.exs.length-1?" disabled":""} aria-label="Descer ${esc(ex.name)}">↓</button>
       <button class="btn ghost sm" type="button" data-act="exrm" data-id="${esc(ex.id)}" style="">Remover</button>
     </div>
     ${done?`<p class="small late">As ${done} série${done===1?"":"s"} já feita${done===1?"":"s"} hoje continua${done===1?"":"m"} no histórico.</p>`:""}
@@ -149,7 +147,7 @@ Object.assign(ACT,{
     body.querySelectorAll("[data-act=exmenu]").forEach(x=>{x.textContent="⋯";x.setAttribute("aria-expanded","false");});
     if(!opening)return;
     const ex=pl.exs[i],done=S.sets.filter(s=>s.person===S.sel&&s.date===todayStr()&&skey(s)===skey(ex)).length;
-    hd.insertAdjacentHTML("afterend",exLiveEdit(pl,ex,i,done));
+    hd.insertAdjacentHTML("afterend",exLiveEdit(pl,ex,done));
     b.textContent="✕";b.setAttribute("aria-expanded","true");},
   async exstep(b){const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
     const f=b.dataset.f,[mn,mx,step]=EXLIM[f],cur=f==="rest_s"?ex.rest:ex[f],n=Math.max(mn,Math.min(mx,cur+step*(+b.dataset.d)));if(n===cur)return;

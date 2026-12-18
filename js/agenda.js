@@ -195,8 +195,6 @@ Object.assign(ACT,{
     if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;await mut(S.sb.from("plan_exercises").update({ex_key:null,ex_name:n}).eq("id",id),["plans"],"Trocado por "+n+".");S.sigs.treino="";renderTreino();return;}
     await mut(S.sb.from("plan_exercises").insert({plan_id:pl.id,ex_key:null,ex_name:n,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:3,reps:12,rest_s:60}),["plans"],n+" adicionado.");renderTreino();},
   async exdel(b){await delUndo("plan_exercises",{id:b.dataset.id},["plans"],"Exercício removido do treino.",()=>{S.sigs.treino="";renderTreino();});},
-  async exup(b){await moveEx(b.dataset.id,-1);},
-  async exdown(b){await moveEx(b.dataset.id,1);},
   plmenu(b){const id=b.dataset.id;S.tr.menu=S.tr.menu===id?null:id;S.confirmDel=null;S.sigs.treino="";renderTreino();},
   pledit(b){S.tr.menu=null;S.tr.plan=b.dataset.id;S.tr.edit=true;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   async delplan(b){if(S.confirmDel!==b.dataset.id){armConfirm(b.dataset.id);return;}S.confirmDel=null;S.tr.menu=null;S.tr.plan=null;S.tr.edit=false;S.sigs.treino="";
@@ -225,13 +223,6 @@ function orderExs(ids){
     catch(e){console.error(e);toast(isNetErr(e)?"Sem internet: a nova ordem não foi salva.":"Não consegui mudar a ordem.");}
     await load("plans");
   });
-}
-async function moveEx(id,dir){
-  const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!pl)return;
-  const i=pl.exs.findIndex(x=>String(x.id)===String(id)),j=i+dir;if(i<0||j<0||j>=pl.exs.length)return;
-  const a=pl.exs[i],b=pl.exs[j];let pa=a.pos||i+1,pb=b.pos||j+1;if(pa===pb)pb=pa+dir;
-  try{await q(S.sb.from("plan_exercises").update({position:pb}).eq("id",a.id));await q(S.sb.from("plan_exercises").update({position:pa}).eq("id",b.id));}catch(e){console.error(e);toast("Não consegui mudar a ordem.");return;}
-  await load("plans");
 }
 document.addEventListener("change",async e=>{
   const c=e.target.closest("[data-chg]");if(!c)return;const k=c.dataset.chg,v=c.type==="checkbox"?c.checked:c.value;
