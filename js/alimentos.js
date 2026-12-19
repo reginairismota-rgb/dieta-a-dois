@@ -116,6 +116,8 @@ document.addEventListener("change",e=>{if(e.target.closest("#cf")){calcSave({age
 const RMAC={"brownie-aveia":[14,5],"bolo-caneca-cacau":[20,11],"mousse-mamao-cacau":[22,4],"arroz-doce":[34,5],"maca-assada":[29,3],"bolo-laranja":[21,4],"pizza-pao":[33,11],"pizza-frigideira":[48,17],"hamburguer-caseiro":[28,15],"escondidinho":[40,20],"panqueca-frango":[22,20],"nuggets-assados":[14,16],"yakisoba":[55,15],"tapioca-frango":[34,10]};
 function allRecipes(){return RECIPES.map(r=>({...r,carb:(RMAC[r.id]||[0,0])[0],fat:(RMAC[r.id]||[0,0])[1]})).concat(S.custom||[]);}
 
+/* lembra se "Importar ou exportar" do Treino está aberto (a tela se redesenha sozinha) */
+document.addEventListener("toggle",e=>{if(e.target.id==="np-csv")S.tr.csv=e.target.open;},true);
 document.addEventListener("click",e=>{if(S.tr.menu){const w=e.target.closest(".pcwrap");if(!w||w.dataset.pc!==S.tr.menu){S.tr.menu=null;S.confirmDel=null;S.sigs.treino="";renderTreino();}}},true);
 const BUZZ=new Set(["ateplan","ate","addset"]);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const f=ACT[b.dataset.act];if(!f)return;if(BUZZ.has(b.dataset.act))buzz();

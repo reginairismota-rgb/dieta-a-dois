@@ -107,14 +107,8 @@
     <div class="card" id="diet-card">
       <h2>Minha dieta padrão</h2>
       <details class="info"><summary aria-label="Mais informações">ⓘ</summary><p class="muted small">Em Refeições, vira o botão “Comi o plano”.</p></details>
-      <details class="more"><summary>Importar ou exportar (CSV)</summary>
-        <div class="stack-sm">
-        <div class="row"><label class="btn sm">Importar dieta (CSV)<input type="file" class="csvin" data-auto="dieta" multiple hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="dieta">Baixar modelo</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="dieta">Exportar</button></div>
-        <p class="muted small">Colunas: <b>refeicao, horario, alimento, quantidade</b> e, se tiver, kcal, proteina, carboidrato, gordura. Sem kcal, calculo pela tabela. Refeições que já existem são trocadas pelas do arquivo.</p>
-        </div></details>
-      <div id="dt-prev" role="status"></div>
       <div id="diet-body"></div>
-      <details id="df-box"><summary>Adicionar alimento</summary>
+      <div id="df-box" class="addbox"><h3>Adicionar alimento</h3>
         <form class="f mt8" id="df">
           <label class="full">Refeição<select id="df-meal"></select></label>
           <label class="full">Alimento<input type="text" id="df-food" placeholder="Ex.: arroz branco cozido" autocomplete="off" required></label>
@@ -125,7 +119,13 @@
           <label>Gordura (g)<input type="number" id="df-fat" inputmode="decimal" min="0" step="any"></label>
           <button class="btn" type="submit">Adicionar</button>
         </form>
-      </details>
+      </div>
+      <details class="csvx"><summary>Importar ou exportar (CSV)</summary>
+        <div class="stack-sm">
+        <div class="row"><label class="btn ghost sm">Importar CSV<input type="file" class="csvin" data-auto="dieta" multiple hidden></label><button class="btn ghost sm" type="button" data-act="csvmodel" data-k="dieta">Baixar modelo</button><button class="btn ghost sm" type="button" data-act="bkcsv" data-k="dieta">Exportar</button></div>
+        <p class="muted small">Colunas: <b>refeicao, horario, alimento, quantidade</b> e, se tiver, kcal, proteina, carboidrato, gordura. Sem kcal, calculo pela tabela. Refeições que já existem são trocadas pelas do arquivo.</p>
+        </div></details>
+      <div id="dt-prev" role="status"></div>
     </div>
   </section>
 
