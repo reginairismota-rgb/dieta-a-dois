@@ -30,14 +30,21 @@ async function ensureMonth(y,m){
   if(first<S.histFrom){S.histFrom=first;await load("log","sets","sessions","over");}
 }
 
+/* Início: os treinos agendados para hoje ou, sem agenda, o treino da vez (o "Próximo" de Meus treinos).
+   Com séries hoje, aponta para o treino em que elas foram feitas e o botão vira "Continuar". */
 function renderHojeTreino(){
-  const p=S.sel,el=$("#hoje-treino"),dw=dowOf(todayStr());
-  const sch=(S.wsched[p]||[]).filter(s=>s.dow===dw),done=S.sets.filter(s=>s.person===p&&s.date===todayStr()).length;
-  if(!sch.length&&!done){el.hidden=true;return;}
+  const p=S.sel,el=$("#hoje-treino"),plans=S.plans[p]||[],today=todayStr(),dw=dowOf(today);
+  if(!plans.length){el.hidden=true;return;}
+  const sch=(S.wsched[p]||[]).filter(s=>s.dow===dw),todays=S.sets.filter(s=>s.person===p&&s.date===today),done=todays.length;
   el.hidden=false;
-  el.innerHTML=`<div class="row spread"><h2>Treino de hoje</h2><span class="muted small tnum">${done} série${done===1?"":"s"} registrada${done===1?"":"s"}</span></div>`+
-    sch.map(s=>{const pl=(S.plans[p]||[]).find(x=>x.id===s.plan);return `<div class="row spread"><span><b>${esc(pl?pl.name:"Treino")}</b> <span class="muted small tnum">às ${esc(s.time)}${s.remind?" · com lembrete":""}</span></span>${pl?`<button class="btn sm" type="button" data-act="gotreino" data-id="${esc(pl.id)}">Abrir</button>`:""}</div>`;}).join("")+
-    (!sch.length?`<div><button class="btn ghost sm" type="button" data-act="gotreino" data-id="">Ir para o treino</button></div>`:"");
+  const head=`<div class="row spread"><h2>Treino de hoje</h2>${done?`<span class="muted small tnum">${done} série${done===1?"":"s"} registrada${done===1?"":"s"}</span>`:""}</div>`;
+  if(sch.length){
+    el.innerHTML=head+sch.map(s=>{const pl=plans.find(x=>x.id===s.plan);return `<div class="row spread"><span><b>${esc(pl?pl.name:"Treino")}</b> <span class="muted small tnum">às ${esc(s.time)}${s.remind?" · com lembrete":""}</span></span>${pl?`<button class="btn sm" type="button" data-act="gotreino" data-id="${esc(pl.id)}">Abrir</button>`:""}</div>`;}).join("");
+    return;}
+  const act=activeSess(),last=todays.reduce((m,s)=>!m||s.at>m.at?s:m,null);
+  const id=[act&&act.plan,last&&last.plan,nextPlanId(p)].find(x=>x&&plans.some(pl=>pl.id===x));
+  const pl=plans.find(x=>x.id===id),n=pl.exs.length;
+  el.innerHTML=head+`<div class="row spread"><span><b>${esc(pl.name)}</b> <span class="muted small tnum">${done?"em andamento":n+" exercício"+(n===1?"":"s")}</span></span><button class="btn sm" type="button" data-act="gotreino" data-id="${esc(pl.id)}">${done?"Continuar":"Começar"}</button></div>`;
 }
 
 function renderAgenda(){

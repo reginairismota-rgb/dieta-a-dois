@@ -1043,3 +1043,33 @@ test("metas com prazo: valor por mês, dividido pela renda, sai da sobra", async
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+test("Início: Treino de hoje sem lembrete mostra o próximo treino, com Começar e Continuar", async () => {
+  const plans = [{ id: "p1", person: "a", name: "Treino A", position: 1 }, { id: "p2", person: "a", name: "Treino B", position: 2 }];
+  const exs = [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Supino", sets: 3, reps: 10, rest_s: 60 },
+    { id: "e2", plan_id: "p2", position: 1, ex_key: null, ex_name: "Agachamento", sets: 3, reps: 10, rest_s: 60 }];
+  const set = (id, d, plan) => ({ id, person: "a", date: day(d), plan_id: plan, ex_key: null, ex_name: "Supino", set_no: 1, reps: 10, kg: 40, created_at: day(d) + "T10:00:00Z" });
+  // sem treinos: o card some
+  let app = await openApp(server, { db: baseDb() });
+  try { assert.equal(await app.page.evaluate(() => document.getElementById("hoje-treino").hidden), true); } finally { await app.close(); }
+  // fez o A ontem: o próximo é o B, com Começar, e o botão abre o B
+  app = await openApp(server, { db: { ...baseDb(), workout_plans: plans, plan_exercises: exs, workout_sets: [set(1, 1, "p1")] } });
+  try {
+    const { page } = app;
+    assert.equal(await page.evaluate(() => document.getElementById("hoje-treino").hidden), false);
+    assert.match(await page.textContent("#hoje-treino"), /Treino B/);
+    assert.equal(await page.textContent("#hoje-treino [data-act=gotreino]"), "Começar");
+    await page.click("#hoje-treino [data-act=gotreino]");
+    assert.deepEqual(await page.evaluate(() => [S.tab, S.tr.plan]), ["planos", "p2"]);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+  // séries do A hoje: mostra quantas e Continuar no A (não pula para o B)
+  app = await openApp(server, { db: { ...baseDb(), workout_plans: plans, plan_exercises: exs, workout_sets: [set(1, 0, "p1"), { ...set(2, 0, "p1"), set_no: 2 }] } });
+  try {
+    const { page } = app;
+    const t = await page.textContent("#hoje-treino");
+    assert.match(t, /2 séries registradas/);
+    assert.match(t, /Treino A/);
+    assert.equal(await page.textContent("#hoje-treino [data-act=gotreino]"), "Continuar");
+  } finally { await app.close(); }
+});

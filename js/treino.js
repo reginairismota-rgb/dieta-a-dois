@@ -12,6 +12,14 @@ const e1rm=(kg,r)=>kg*36/(37-Math.min(Math.max(r,1),30));
 const mySets=()=>S.sets.filter(s=>s.person===S.sel);
 const mySess=()=>S.sessions.filter(s=>s.person===S.sel);
 const activeSess=plan=>mySess().find(s=>s.date===todayStr()&&!s.end&&(!plan||s.plan===plan));
+/* o treino da vez de p: o agendado para hoje, ou o seguinte ao último feito (o primeiro, se nunca treinou) */
+function nextPlanId(p){
+  const plans=S.plans[p]||[];if(!plans.length)return null;
+  const dw=dowOf(todayStr()),sp=(S.wsched[p]||[]).filter(s=>s.dow===dw).map(s=>s.plan).find(id=>plans.some(x=>x.id===id));
+  if(sp)return sp;
+  const mine=S.sets.filter(s=>s.person===p),lastOf=plans.map(pl=>mine.filter(s=>s.plan===pl.id).reduce((m,s)=>s.date>m?s.date:m,""));
+  let li=-1;lastOf.forEach((d,i)=>{if(d&&(li<0||d>lastOf[li]))li=i;});
+  return plans[li<0?0:(li+1)%plans.length].id;}
 const kFmt=v=>v>=1000?(Math.round(v/100)/10).toString().replace(".",",")+"k":String(Math.round(v));
 const monthName=(y,m)=>new Date(Date.UTC(y,m,1)).toLocaleDateString("pt-BR",{month:"long",year:"numeric",timeZone:"UTC"});
 function needFrom(d){if(d<S.histFrom)ensureFrom(d);}
@@ -58,11 +66,8 @@ function trList(){
   if(act)h+=`<div class="card" style="border-color:var(--me)"><div class="row spread"><div><b>Treino em andamento</b><div class="muted small">${esc(act.planName||"Treino")}</div></div>${act.plan?`<button class="btn sm" type="button" data-act="openplan" data-id="${esc(act.plan)}">Continuar</button>`:""}</div></div>`;
   if(sch.length&&!act)h+=`<div class="card"><h3>Hoje</h3>${sch.map(s=>{const pl=plans.find(x=>x.id===s.plan);return `<div class="row spread"><span><b>${esc(pl?pl.name:"Treino")}</b> <span class="muted small tnum">às ${esc(s.time)}</span></span>${pl?`<button class="btn sm" type="button" data-act="openplan" data-id="${esc(pl.id)}">Abrir</button>`:""}</div>`;}).join("")}</div>`;
   h+=`<div class="sec"><h2>Meus treinos</h2><span class="muted small">${plans.length}</span></div>`;
-  /* último dia feito de cada treino e o treino da vez (agendado hoje, ou o seguinte ao último feito) */
   const lastOf=plans.map(pl=>mine.filter(s=>s.plan===pl.id).reduce((m,s)=>s.date>m?s.date:m,""));
-  let nextId=null;
-  if(!act&&plans.length){const sp=sch.map(s=>s.plan).find(id=>plans.some(x=>x.id===id));
-    if(sp)nextId=sp;else{let li=-1;lastOf.forEach((d,i)=>{if(d&&(li<0||d>lastOf[li]))li=i;});nextId=plans[li<0?0:(li+1)%plans.length].id;}}
+  const nextId=act?null:nextPlanId(p);
   const ago=d=>{if(!d)return "nunca feito";const n=dayNum(todayStr())-dayNum(d);return n<=0?"feito hoje":n===1?"ontem":n<14?"há "+n+" dias":fmtDM(d);};
   if(plans.length)h+=`<div class="pcgrid">`+plans.map((pl,i)=>{
     const ld=lastOf[i],cnt={};pl.exs.forEach(e=>{const g=grpOfKey(e.key);cnt[g]=(cnt[g]||0)+1;});
