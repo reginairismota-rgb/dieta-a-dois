@@ -21,10 +21,36 @@ test("abre e mostra todas as abas sem erro", async () => {
   try {
     const { page } = app;
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(9, 9, 11)", "o CSS carregou");
-    const tabs = ["hoje", "refeicoes", "receitas", "compras", "peso", "planos", "historico", "sttreinos", "fgastos", "forc", "fcontas", "fmetas", "agenda", "nos", "ajustes", "backup", "dieta"];
+    const tabs = ["hoje", "refeicoes", "dieta", "receitas", "compras", "planos", "historico", "sttreinos", "peso", "fgastos", "forc", "fcontas", "fmetas", "agenda", "nos", "ajustes", "backup"];
     for (const t of tabs) {
       const ok = await page.evaluate((x) => { S.tab = x; S.exv = null; renderAll(); const e = document.getElementById("tab-" + x); return e.classList.contains("on") && e.offsetHeight > 50; }, t);
       assert.ok(ok, "a aba " + t + " abriu");
+    }
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("abas: Corpo fica no Treino, abre de onde parou e cabe em 360 px", async () => {
+  const db = { ...baseDb(), weights: [{ id: 1, person: "a", date: day(7), kg: 64.2 }, { id: 2, person: "a", date: day(1), kg: 63.9 }] };
+  const app = await openApp(server, { db, viewport: { width: 360, height: 780 }, storage: { "dad-ui": '{"tab":"peso"}' } });
+  try {
+    const { page } = app;
+    assert.deepEqual(await page.evaluate(() => ({ dieta: GROUPS.dieta.map((x) => x[1]), treino: GROUPS.treino.map((x) => x[1]) })),
+      { dieta: ["Refeições", "Plano", "Receitas", "Compras"], treino: ["Treinos", "Histórico", "Estatísticas", "Corpo"] });
+    assert.equal(await page.evaluate(() => S.tab), "peso", "a última aba salva (Corpo) continua abrindo");
+    assert.equal(await page.getAttribute("nav.tabs [data-g=treino]", "aria-current"), "page", "dentro do Treino");
+    assert.deepEqual(await page.evaluate(() => [subNeighbor(-1), subNeighbor(1)]), ["sttreinos", null], "deslizar segue a nova ordem");
+    await page.evaluate(() => goTab("compras"));
+    assert.equal(await page.evaluate(() => subNeighbor(1)), null, "Compras é a última da Dieta");
+    await page.evaluate(() => goTab("hoje"));
+    await page.click("#hoje-top [data-tab=peso]");
+    assert.equal(await page.evaluate(() => S.tab), "peso", "Ver evolução abre o Corpo");
+    assert.equal(await page.getAttribute("nav.tabs [data-g=treino]", "aria-current"), "page");
+    for (const t of ["refeicoes", "planos"]) {
+      await page.evaluate((x) => goTab(x), t);
+      const fit = await page.$$eval("#subnav button", (bs) => { const sn = document.getElementById("subnav"), r = sn.getBoundingClientRect();
+        return { n: bs.length, strip: sn.scrollWidth <= sn.clientWidth, cut: bs.filter((b) => { const q = b.getBoundingClientRect(); return q.left < r.left - 0.5 || q.right > r.right + 0.5 || b.scrollWidth > b.clientWidth; }).map((b) => b.textContent) }; });
+      assert.deepEqual(fit, { n: 4, strip: true, cut: [] }, "as 4 abas cabem em 360 px (" + t + ")");
     }
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
@@ -144,7 +170,7 @@ test("compras: preço de cada item soma o total, e tudo funciona sem internet", 
     await page.waitForSelector("#sh-shop", { state: "hidden" });
     assert.equal(await page.evaluate(() => S.shop.feijao && S.shop.feijao.price), 7, "o item novo aparece na hora");
     await page.check("[data-shop=leite]");
-    await page.waitForFunction(() => S.shop.leite.bought);
+    await page.waitForFunction(() => S.shop.leite.bought && !pend); // sem internet a tela é redesenhada no quadro seguinte (sched)
     assert.match(await page.textContent("#shop-cart"), /34,40/);
     await page.click("[data-act=delitem][data-id=cafe]");
     await page.waitForFunction(() => !S.shop.cafe);
