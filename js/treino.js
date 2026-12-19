@@ -97,22 +97,21 @@ function trOverview(pl){
 }
 function clockTxt(act){const s=Math.max(0,Math.floor((Date.now()-new Date(act.start))/1000)),h=Math.floor(s/3600);return (h?h+":":"")+pad(Math.floor(s/60)%60)+":"+pad(s%60);}
 function trSession(pl){
-  const p=S.sel,today=todayStr(),edit=S.tr.edit,act=activeSess(pl.id);
+  const p=S.sel,today=todayStr(),edit=S.tr.edit,act=activeSess(pl.id),arm=armCls(pl.id);
   let h="";
   if(edit)h+=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="tredit">← Voltar</button><span class="muted small">Editando</span></div>
-    <div class="card"><label class="label" for="plname">Nome do treino</label><input type="text" id="plname" value="${esc(pl.name)}" data-chg="plname" data-id="${esc(pl.id)}"><div><button class="btn ghost sm${armCls(pl.id)}" type="button" data-act="delplan" data-id="${esc(pl.id)}">${armTxt(pl.id,"Apagar treino")}</button></div></div>`;
+    <div class="card"><label class="label" for="plname">Nome do treino</label><div class="row tight" style="flex-wrap:nowrap"><input type="text" class="grow" id="plname" value="${esc(pl.name)}" data-chg="plname" data-id="${esc(pl.id)}"><button class="${arm?"btn ghost sm"+arm:"x del"}" type="button" data-act="delplan" data-id="${esc(pl.id)}" aria-label="${arm?"Apagar? Toque de novo para apagar":"Apagar"} o treino ${esc(pl.name)}">${armTxt(pl.id,"×",1)}</button></div></div>`;
   else h+=`<div class="trbar"><div class="t"><div class="muted small nm">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row tight" style="flex-wrap:nowrap"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar</button></div></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios.</p></div>`;
   pl.exs.forEach((ex,i)=>{
     const ts=S.sets.filter(s=>s.person===p&&s.date===today&&skey(s)===skey(ex)).sort((a,b)=>a.no-b.no),meta=exByKey(ex.key),lt=lastTime(p,ex.key,ex.name,today),fin=ts.length>=ex.sets;
     const open=!edit&&String(S.tr.open)===String(ex.id);
-    h+=`<article class="ex${fin&&!edit?" fin":""}" data-exid="${esc(ex.id)}"><div class="exhd">${exGrip(pl)}<div class="grow"><h3>${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}</div>${edit?"":`<button class="x" type="button" data-act="exmenu" data-id="${esc(ex.id)}" aria-expanded="${open}" aria-label="Opções de ${esc(ex.name)}" style="font-size:22px">${open?"✕":"⋯"}</button>`}</div>`;
+    h+=`<article class="ex${fin&&!edit?" fin":""}" data-exid="${esc(ex.id)}"><div class="exhd">${exGrip(pl)}<div class="grow"><h3>${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}</div>${edit?`<button class="x del" type="button" data-act="exdel" data-id="${esc(ex.id)}" aria-label="Remover ${esc(ex.name)} do treino">×</button>`:`<button class="x" type="button" data-act="exmenu" data-id="${esc(ex.id)}" aria-expanded="${open}" aria-label="Opções de ${esc(ex.name)}" style="font-size:22px">${open?"✕":"⋯"}</button>`}</div>`;
     if(open)h+=exLiveEdit(pl,ex,ts.length);
     h+=exImg(ex.key);
     if(edit){
       const lb=t=>`<label class="grow" style="font-size:13px;color:var(--ink2)">${t[0]}<input type="number" inputmode="numeric" min="${t[3]}" max="${t[4]}"${t[5]?` step="${t[5]}"`:""} value="${ex[t[1]]}" data-chg="exedit" data-f="${t[2]}" data-id="${esc(ex.id)}"></label>`;
-      h+=`<div class="row" style="gap:8px">${lb(["Séries","sets","sets",1,20])}${lb(["Repetições","reps","reps",1,99])}${lb(["Descanso (s)","rest","rest_s",0,600,5])}</div>
-        <div class="row"><button class="btn ghost sm" type="button" data-act="exdel" data-id="${esc(ex.id)}">Remover</button></div>`;
+      h+=`<div class="row" style="gap:8px">${lb(["Séries","sets","sets",1,20])}${lb(["Repetições","reps","reps",1,99])}${lb(["Descanso (s)","rest","rest_s",0,600,5])}</div>`;
     }else{
       const last=ts[ts.length-1]||(lt&&lt.sets[lt.sets.length-1]);
       const kgv=S.draft["kg-"+ex.id]!=null?S.draft["kg-"+ex.id]:(last?String(last.kg).replace(".",","):""),rpv=S.draft["rp-"+ex.id]!=null?S.draft["rp-"+ex.id]:(last?last.reps:ex.reps);

@@ -457,6 +457,56 @@ test("treino em andamento: o menu ⋯ do exercício abre e muda as séries", asy
   } finally { await app.close(); }
 });
 
+test("editar treino: × remove o exercício com Desfazer e apaga o treino com segundo toque", async () => {
+  const ex = (id, pos, name) => ({ id, plan_id: "p1", position: pos, ex_key: null, ex_name: name, sets: 3, reps: 10, rest_s: 60 });
+  const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
+    plan_exercises: [ex("e1", 1, "Supino"), ex("e2", 2, "Elevação lateral com halteres sentado no banco inclinado")] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"planos"}' } });
+  try {
+    const { page } = app;
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.click("[data-act=plmenu][data-id=p1]");
+    await page.click("[data-act=pledit]");
+    const rm = page.getByRole("button", { name: "Remover Supino do treino", exact: true });
+    const del = page.getByRole("button", { name: "Apagar o treino Treino A", exact: true });
+    const bad = await page.evaluate(() => { const i = document.createElement("i"); i.style.color = "var(--bad)"; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; });
+    for (const b of [rm, del]) {
+      assert.equal(await b.textContent(), "×");
+      assert.equal(await b.evaluate((e) => getComputedStyle(e).color), bad, "vermelho sem toque");
+      const r = await b.boundingBox();
+      assert.ok(r.width >= 44 && r.height >= 44, "área de toque de 44 px");
+    }
+    const inp = await page.locator("#plname").boundingBox(), dx = await del.boundingBox();
+    assert.ok(dx.x >= inp.x + inp.width && Math.abs(dx.y + dx.height / 2 - inp.y - inp.height / 2) < 2, "× ao lado do nome do treino");
+    for (const hd of await page.locator(".exhd").all()) {
+      const h = await hd.boundingBox(), r = await hd.locator("[data-act=exdel]").boundingBox();
+      assert.ok(Math.abs(r.x + r.width - h.x - h.width) < 1 && r.y - h.y < 2, "× no canto direito do cabeçalho");
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "cabe em 360 px");
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/editar.png" });
+
+    await rm.click();
+    await page.waitForFunction(() => document.querySelectorAll("[data-act=exdel]").length === 1);
+    await page.click("#toast .undo");
+    await rm.waitFor();
+
+    const arm = page.locator("#treino-body [data-act=delplan]");
+    await del.click();
+    assert.equal(await arm.textContent(), "Apagar?");
+    assert.equal(await arm.evaluate((e) => getComputedStyle(e).color), bad);
+    assert.equal(db.workout_plans.length, 1, "o primeiro toque não apaga");
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/armado.png" });
+    await del.waitFor({ timeout: 6000 });
+    assert.equal(await arm.textContent(), "×", "volta a ser × depois dos 4 segundos");
+
+    await del.click();
+    await arm.click();
+    await page.waitForFunction(() => !document.querySelector("#plname") && !document.querySelector(".plancard"));
+    assert.ok(app.mock.state.writes.some((w) => w.table === "workout_plans"), "o segundo toque apaga");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 test("treino: arrastar pela alça muda a ordem e grava; no treino o topo fica compacto", async () => {
   const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
     plan_exercises: ["Supino", "Remada", "Agachamento", "Rosca"].map((n, i) => ({ id: "e" + (i + 1), plan_id: "p1", position: i + 1, ex_key: null, ex_name: n, sets: 3, reps: 10, rest_s: 60 })) };

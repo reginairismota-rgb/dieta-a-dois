@@ -84,7 +84,7 @@ input:focus,select:focus{border-color:var(--me,var(--ink))}
 .btn:disabled{opacity:.5;cursor:default}
 /* alvos de toque de pelo menos 44 px */
 .x{background:transparent;border:0;color:var(--ink2);font-size:20px;line-height:1;padding:0 10px;min-width:44px;min-height:44px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.x:hover{color:var(--bad)}
+.x:hover,.x.del{color:var(--bad)}
 form.f{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 form.f label{display:flex;flex-direction:column;gap:4px;flex:1 1 110px;min-width:0;font-size:13px;color:var(--ink2)}
 
