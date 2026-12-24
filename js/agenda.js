@@ -6,6 +6,32 @@ const DOW=["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 const dowOf=s=>new Date(dayNum(s)*864e5).getUTCDay();
 const EXC=window.EX_CATALOG||[],EXB=window.EX_BASE||"";
 const exByKey=k=>EXC.find(e=>e.k===k);
+/* ---------- imagem de referência de exercícios sem item do catálogo (digitados à mão ou vindos de CSV) ----------
+   compara as palavras do nome com o nome e os apelidos (a) de cada item; empate fica com o mais comum (primeiro da lista) */
+const EX_STOP=new Set("a o e as os de da do das dos com sem no na nos nas em ao aos para pela pelo por um uma".split(" "));
+const exToks=s=>norm(s).replace(/\(.*?\)/g," ").replace(/[^a-z0-9]+/g," ").split(" ").filter(w=>w&&!EX_STOP.has(w)).map(w=>w.length>5&&w.endsWith("es")?w.slice(0,-2):w.length>3&&w.endsWith("s")?w.slice(0,-1):w);
+let exIdx=null;const exGuessMemo=new Map();
+function exGuess(name){
+  const k=norm(name||"");if(!k)return null;if(exGuessMemo.has(k))return exGuessMemo.get(k);
+  if(!exIdx)exIdx=EXC.map(e=>({e,c:[e.n,norm(e.n).replace(/\s*\(.*?\)\s*/g," ")].concat(e.a||[]).map(x=>({full:norm(x).trim(),t:new Set(exToks(x))}))}));
+  const q=exToks(name),qs=new Set(q);let best=null,bs=0;
+  if(q.length)for(const {e,c} of exIdx)for(const x of c){
+    let sc;if(x.full===k)sc=2;else{let n=0;x.t.forEach(w=>{if(qs.has(w))n++;});sc=x.t.size?2*n/(qs.size+x.t.size):0;}
+    if(sc>bs){bs=sc;best=e;}}
+  const r=bs>=0.6?best:null;exGuessMemo.set(k,r);return r;}
+/* imagem escolhida à mão: coluna img_key do exercício do treino (exercicio_imagem.sql); sem ela, guardada neste celular. "-" = sem imagem */
+const exImgKey=()=>"dad-eximg-"+(S.couple?S.couple.id:"single");
+function localExImgs(){try{const o=JSON.parse(localStorage.getItem(exImgKey())||"{}");return o&&typeof o==="object"?o:{};}catch(e){return{};}}
+function localExImgSet(id,v){try{const o=localExImgs();if(v==null)delete o[id];else o[id]=v;localStorage.setItem(exImgKey(),JSON.stringify(o));}catch(e){}}
+function exPinned(ex){
+  if(ex.id!=null){const v=ex.img||localExImgs()[ex.id];if(v)return v;}
+  /* telas do histórico: usa a escolha feita no treino para o mesmo exercício */
+  const k=skey(ex),lo=localExImgs();
+  for(const p of ["a","b"])for(const pl of S.plans[p]||[])for(const x of pl.exs){const v=x.img||lo[x.id];if(v&&skey(x)===k)return v;}
+  return null;}
+/* o item do catálogo que dá imagem (e grupo) ao exercício: escolhido à mão → do catálogo → pelo nome */
+function exMetaFor(ex){if(!ex)return null;const pin=exPinned(ex);if(pin==="-")return null;
+  return (pin&&exByKey(pin))||exByKey(ex.key)||exGuess(ex.name);}
 const skey=x=>x.key||("n:"+x.name);
 const mmss=n=>Math.floor(n/60)+":"+pad(n%60);
 const kgTxt=n=>String(Math.round(n*10)/10).replace(".",",");
@@ -17,7 +43,10 @@ function groupSets(list){const g=new Map();list.slice().sort((a,b)=>a.at<b.at?-1
 function lastTime(p,key,name,before){
   const k=key||("n:"+name),rows=S.sets.filter(s=>s.person===p&&skey(s)===k&&s.date<before);if(!rows.length)return null;
   const d=rows.reduce((m,s)=>s.date>m?s.date:m,"");return{date:d,sets:rows.filter(s=>s.date===d).sort((a,b)=>a.no-b.no)};}
-function exImg(key){const e=exByKey(key);if(!e)return "";
+/* busca da lista de exercícios: o texto inteiro ou todas as palavras, no nome, grupo, equipamento ou apelidos */
+const exHay=e=>e._h||(e._h=norm(e.n+" "+e.g+" "+e.e+" "+(e.a||[]).join(" ")));
+function exHit(e,q){const qn=norm(q||""),qt=exToks(q||"");return !qn||exHay(e).includes(qn)||(qt.length>0&&qt.every(w=>exHay(e).includes(w)));}
+function exImg(ex){const e=exMetaFor(ex);if(!e)return "";
   return `<div class="exim">${[0,1].slice(0,e.im).map(i=>`<img loading="lazy" decoding="async" src="${EXB}${encodeURIComponent(e.id)}/${i}.jpg" alt="${esc(e.n)}: ${i?"posição final":"posição inicial"}" onerror="this.style.display='none'">`).join("")}</div>`;}
 function setHTML(el,key,html){
   if(S.sigs[key]===html)return;
@@ -124,10 +153,17 @@ function pkGroups(){return ["Todos"].concat(EXC.map(e=>e.g).filter((g,i,a)=>a.in
 function pkRefresh(){
   const ch=$("#pk-g"),ls=$("#pk-list");if(!ch||!ls)return;
   ch.innerHTML=pkGroups().map(g=>`<button type="button" class="chip" data-act="pkg" data-g="${esc(g)}" aria-pressed="${S.tr.g===g}">${esc(g)}</button>`).join("");
-  const qn=norm(S.tr.q),l=EXC.filter(e=>(S.tr.g==="Todos"||e.g===S.tr.g)&&(!qn||norm(e.n+" "+e.g+" "+e.e).includes(qn)));
+  const qn=norm(S.tr.q||""),rank=e=>{if(!qn)return 0;const ns=[norm(e.n)].concat((e.a||[]).map(norm));return ns.includes(qn)?0:ns.some(x=>x.startsWith(qn))?1:2;};
+  const l=EXC.filter(e=>(S.tr.g==="Todos"||e.g===S.tr.g)&&exHit(e,S.tr.q)).map((e,i)=>[rank(e),i,e]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
   ls.innerHTML=l.map(e=>`<button type="button" class="pk" data-act="pickex" data-k="${esc(e.k)}"><img loading="lazy" decoding="async" src="${EXB}${encodeURIComponent(e.id)}/0.jpg" alt="" onerror="this.style.visibility='hidden'"><span class="t"><b>${esc(e.n)}</b><span class="muted small">${esc(e.g)} · ${esc(e.e)}</span></span></button>`).join("")||`<p class="empty">Nenhum exercício com esse nome. Use o campo de exercício personalizado.</p>`;
 }
 function trPickerShell(){
+  const im=S.tr.imgFor?findPlanEx(S.tr.imgFor):null;
+  if(im)return `<div class="row spread"><button class="btn ghost sm" type="button" data-act="pkback">← Voltar</button><h2>Escolher imagem</h2></div>
+    <p class="muted small">Imagem de referência para <b>${esc(im.name)}</b>. O nome e o histórico continuam iguais.</p>
+    <div class="card"><input type="text" id="pk-q" placeholder="Buscar (ex.: agachamento, rosca, prancha)" autocomplete="off" value="${esc(S.tr.q)}"><div class="row" id="pk-g"></div></div>
+    <div id="pk-list" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div><button class="btn ghost sm" type="button" data-act="exnoimg">Deixar sem imagem</button></div>`;
   return `<div class="row spread"><button class="btn ghost sm" type="button" data-act="pkback">← Voltar</button><h2>${S.tr.swap?"Trocar exercício":"Escolher exercício"}</h2></div>
     <div class="card"><input type="text" id="pk-q" placeholder="Buscar (ex.: agachamento, rosca, prancha)" autocomplete="off" value="${esc(S.tr.q)}"><div class="row" id="pk-g"></div></div>
     <div id="pk-list" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -191,15 +227,16 @@ Object.assign(ACT,{
   async setover(b){await mut(S.sb.from("day_overrides").upsert({person:S.sel,date:S.cal.sel,day_type_id:b.dataset.t},{onConflict:oc("person,date")}),["over"],"Dia alterado só nesta data.");},
   async clearover(){await mut(S.sb.from("day_overrides").delete().eq("person",S.sel).eq("date",S.cal.sel),["over"],"Voltou ao padrão da semana.");},
   addex(){S.tr.pick=true;S.tr.built=false;S.tr.q="";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
-  pkback(){S.tr.pick=false;S.tr.built=false;S.tr.swap=null;S.sigs.treino="";renderTreino();},
+  pkback(){S.tr.pick=false;S.tr.built=false;S.tr.swap=null;S.tr.imgFor=null;S.sigs.treino="";renderTreino();},
   pkg(b){S.tr.g=b.dataset.g;pkRefresh();},
   async pickex(b){const e=exByKey(b.dataset.k),pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!e||!pl)return;
+    if(S.tr.imgFor){await setExImg(S.tr.imgFor,e.k,"Imagem de "+e.n+" escolhida.");return;}
     S.tr.pick=false;S.tr.built=false;S.sigs.treino="";
-    if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;await mut(S.sb.from("plan_exercises").update({ex_key:e.k,ex_name:e.n}).eq("id",id),["plans"],"Trocado por "+e.n+".");S.sigs.treino="";renderTreino();window.scrollTo({top:0});return;}
+    if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;localExImgSet(id,null);await mut(S.sb.from("plan_exercises").update({ex_key:e.k,ex_name:e.n,...(S.exImgOk===true?{img_key:null}:{})}).eq("id",id),["plans"],"Trocado por "+e.n+".");S.sigs.treino="";renderTreino();window.scrollTo({top:0});return;}
     await mut(S.sb.from("plan_exercises").insert({plan_id:pl.id,ex_key:e.k,ex_name:e.n,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:e.g==="Cardio"?1:3,reps:e.g==="Cardio"?20:12,rest_s:60}),["plans"],e.n+" adicionado.");renderTreino();},
   async pkcustom(){const n=$("#pk-custom").value.trim(),pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!n||!pl){toast("Escreva o nome do exercício.");return;}
     S.tr.pick=false;S.tr.built=false;S.sigs.treino="";
-    if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;await mut(S.sb.from("plan_exercises").update({ex_key:null,ex_name:n}).eq("id",id),["plans"],"Trocado por "+n+".");S.sigs.treino="";renderTreino();return;}
+    if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;localExImgSet(id,null);await mut(S.sb.from("plan_exercises").update({ex_key:null,ex_name:n,...(S.exImgOk===true?{img_key:null}:{})}).eq("id",id),["plans"],"Trocado por "+n+".");S.sigs.treino="";renderTreino();return;}
     await mut(S.sb.from("plan_exercises").insert({plan_id:pl.id,ex_key:null,ex_name:n,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:3,reps:12,rest_s:60}),["plans"],n+" adicionado.");renderTreino();},
   async exdel(b){await delUndo("plan_exercises",{id:b.dataset.id},["plans"],"Exercício removido do treino.",()=>{S.sigs.treino="";renderTreino();});},
   plmenu(b){const id=b.dataset.id;S.tr.menu=S.tr.menu===id?null:id;S.confirmDel=null;S.sigs.treino="";renderTreino();},

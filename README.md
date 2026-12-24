@@ -55,6 +55,7 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 9. **`metas.sql`**: metas do casal ou separadas (só de uma pessoa). Com prazo, o app calcula quanto guardar por mês (na meta do casal, cada um na proporção da renda) e tira esse valor da sobra do mês no Orçamento. Precisa do passo 2. Sem ele, toda meta é do casal.
 10. **`compras_preco.sql`**: preço de cada item da lista de compras, para o casal ver os mesmos preços e o mesmo total. Sem ele, o preço fica só no celular de quem digitou.
 11. **`importar_ofx.sql`**: importar extrato da conta e fatura do cartão (veja [Importar extrato e fatura](#importar-extrato-e-fatura-ofx)). Precisa do passo 7. Se rodar de novo o `gastos_detectados.sql`, nada se perde.
+12. **`exercicio_imagem.sql`**: imagem de referência escolhida à mão para um exercício do treino (menu ⋯ › Imagem), para o casal ver a mesma. Sem ele, a escolha fica só no celular de quem escolheu. Exercícios do catálogo, e a maioria dos digitados à mão, já têm imagem sem precisar dele.
 
 Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 

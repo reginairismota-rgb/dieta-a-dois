@@ -59,7 +59,7 @@ function donutSVG(parts,center){
 }
 
 /* ----- tela Treinos ----- */
-function exThumb(key){const e=exByKey(key);return e&&e.im?`<img loading="lazy" decoding="async" src="${EXB}${encodeURIComponent(e.id)}/0.jpg" alt="" onerror="this.style.visibility='hidden'">`:`<span class="ph"></span>`;}
+function exThumb(ex){const e=exMetaFor(ex);return e&&e.im?`<img loading="lazy" decoding="async" src="${EXB}${encodeURIComponent(e.id)}/0.jpg" alt="" onerror="this.style.visibility='hidden'">`:`<span class="ph"></span>`;}
 function trList(){
   const p=S.sel,plans=S.plans[p]||[],dw=dowOf(todayStr()),sch=(S.wsched[p]||[]).filter(s=>s.dow===dw),act=activeSess(),mine=mySets();
   let h="";
@@ -91,7 +91,7 @@ function trOverview(pl){
   let h=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="trback">← Treinos</button><button class="btn ghost sm" type="button" data-act="tredit">Editar treino</button></div>
    <div><h2 style="font-size:24px">${esc(pl.name)}</h2><p class="muted small">${pl.exs.length} exercício${pl.exs.length===1?"":"s"}</p></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios. Toque em Editar treino para adicionar.</p></div>`;
-  h+=pl.exs.map(ex=>{const m=exByKey(ex.key);return `<div class="exline" data-exid="${esc(ex.id)}"><button type="button" class="exrow" data-act="openex" data-k="${esc(skey(ex))}" data-key="${esc(ex.key||"")}" data-n="${esc(ex.name)}">${exThumb(ex.key)}<span class="t"><b>${esc(ex.name)}</b><span class="muted small tnum">${ex.sets} × ${ex.reps} · descanso ${ex.rest} s</span>${m?`<span class="small" style="color:${MCOL[m.g]||"inherit"}">${esc(m.g)}</span>`:""}</span></button>${exGrip(pl)}</div>`;}).join("");
+  h+=pl.exs.map(ex=>{const m=exMetaFor(ex);return `<div class="exline" data-exid="${esc(ex.id)}"><button type="button" class="exrow" data-act="openex" data-k="${esc(skey(ex))}" data-key="${esc(ex.key||"")}" data-n="${esc(ex.name)}">${exThumb(ex)}<span class="t"><b>${esc(ex.name)}</b><span class="muted small tnum">${ex.sets} × ${ex.reps} · descanso ${ex.rest} s</span>${m?`<span class="small" style="color:${MCOL[m.g]||"inherit"}">${esc(m.g)}</span>`:""}</span></button>${exGrip(pl)}</div>`;}).join("");
   if(pl.exs.length)h+=`<button class="btn bigbtn" type="button" data-act="trstart" data-id="${esc(pl.id)}">${act?"Continuar treino":"Iniciar treino"}</button>`;
   return h;
 }
@@ -104,11 +104,11 @@ function trSession(pl){
   else h+=`<div class="trbar"><div class="t"><div class="muted small nm">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row tight" style="flex-wrap:nowrap"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar</button></div></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios.</p></div>`;
   pl.exs.forEach((ex,i)=>{
-    const ts=S.sets.filter(s=>s.person===p&&s.date===today&&skey(s)===skey(ex)).sort((a,b)=>a.no-b.no),meta=exByKey(ex.key),lt=lastTime(p,ex.key,ex.name,today),fin=ts.length>=ex.sets;
+    const ts=S.sets.filter(s=>s.person===p&&s.date===today&&skey(s)===skey(ex)).sort((a,b)=>a.no-b.no),meta=exMetaFor(ex),lt=lastTime(p,ex.key,ex.name,today),fin=ts.length>=ex.sets;
     const open=!edit&&String(S.tr.open)===String(ex.id);
     h+=`<article class="ex${fin&&!edit?" fin":""}" data-exid="${esc(ex.id)}"><div class="exhd">${exGrip(pl)}<div class="grow"><h3>${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}</div>${edit?`<button class="x del" type="button" data-act="exdel" data-id="${esc(ex.id)}" aria-label="Remover ${esc(ex.name)} do treino">×</button>`:`<button class="x" type="button" data-act="exmenu" data-id="${esc(ex.id)}" aria-expanded="${open}" aria-label="Opções de ${esc(ex.name)}" style="font-size:22px">${open?"✕":"⋯"}</button>`}</div>`;
     if(open)h+=exLiveEdit(pl,ex,ts.length);
-    h+=exImg(ex.key);
+    h+=meta?exImg(ex):edit?"":`<button class="btn ghost sm self-start" type="button" data-act="eximg" data-id="${esc(ex.id)}">Escolher imagem de referência</button>`;
     if(edit){
       const lb=t=>`<label class="grow" style="font-size:13px;color:var(--ink2)">${t[0]}<input type="number" inputmode="numeric" min="${t[3]}" max="${t[4]}"${t[5]?` step="${t[5]}"`:""} value="${ex[t[1]]}" data-chg="exedit" data-f="${t[2]}" data-id="${esc(ex.id)}"></label>`;
       h+=`<div class="row" style="gap:8px">${lb(["Séries","sets","sets",1,20])}${lb(["Repetições","reps","reps",1,99])}${lb(["Descanso (s)","rest","rest_s",0,600,5])}</div>`;
@@ -134,6 +134,7 @@ function exLiveEdit(pl,ex,done){
     <div class="steppers">${st("Séries","sets",ex.sets)}${st("Repetições","reps",ex.reps)}${st("Descanso","rest_s",ex.rest," s")}</div>
     <div class="row" style="gap:8px">
       <button class="btn ghost sm" type="button" data-act="exswap" data-id="${esc(ex.id)}">⇄ Trocar</button>
+      <button class="btn ghost sm" type="button" data-act="eximg" data-id="${esc(ex.id)}">Imagem</button>
       <button class="btn ghost sm" type="button" data-act="exrm" data-id="${esc(ex.id)}" style="">Remover</button>
     </div>
     ${done?`<p class="small late">As ${done} série${done===1?"":"s"} já feita${done===1?"":"s"} hoje continua${done===1?"":"m"} no histórico.</p>`:""}
@@ -158,6 +159,9 @@ Object.assign(ACT,{
     const f=b.dataset.f,[mn,mx,step]=EXLIM[f],cur=f==="rest_s"?ex.rest:ex[f],n=Math.max(mn,Math.min(mx,cur+step*(+b.dataset.d)));if(n===cur)return;
     if(f==="rest_s")ex.rest=n;else ex[f]=n;S.sigs.treino="";renderTreino();
     await mut(S.sb.from("plan_exercises").update({[f]:n}).eq("id",ex.id),["plans"]);S.sigs.treino="";renderTreino();},
+  eximg(b){const ex=findPlanEx(b.dataset.id);if(!ex)return;S.tr.imgFor=b.dataset.id;S.tr.swap=null;S.tr.open=null;S.tr.pick=true;S.tr.built=false;
+    const nq=ex.name.replace(/\s*\(.*?\)\s*/g," ").trim();S.tr.q=!exMetaFor(ex)&&EXC.some(e=>exHit(e,nq))?nq:"";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
+  exnoimg(){if(S.tr.imgFor)setExImg(S.tr.imgFor,"-","Este exercício fica sem imagem.");},
   exswap(b){S.tr.swap=b.dataset.id;S.tr.open=null;S.tr.pick=true;S.tr.built=false;S.tr.q="";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
   exrm(b){const id=b.dataset.id;S.tr.open=null;delUndo("plan_exercises",{id},["plans"],"Exercício removido do treino.",()=>{S.sigs.treino="";renderTreino();});},
   seted(b){S.tr.eset=b.dataset.id;S.sigs.treino="";renderTreino();const k=$("#es-kg");if(k){k.focus();k.select();}},
@@ -169,9 +173,21 @@ Object.assign(ACT,{
   delset(b){const id=b.dataset.id,rr=()=>{S.sigs.treino="";renderTreino();};
     if(delPending(id,"Série apagada.",rr))return;delUndo("workout_sets",{id},["sets"],"Série apagada.",rr);}
 });
+/* exercício de um treino, de qualquer pessoa, pelo id */
+function findPlanEx(id){for(const p of ["a","b"])for(const pl of S.plans[p]||[]){const x=pl.exs.find(e=>String(e.id)===String(id));if(x)return x;}return null;}
+/* grava a imagem escolhida (chave do catálogo, ou "-" para nenhuma) sem mudar nome nem histórico */
+async function setExImg(id,v,msg){
+  S.tr.pick=false;S.tr.built=false;S.tr.imgFor=null;S.tr.open=null;S.sigs.treino="";
+  const ex=findPlanEx(id);if(!ex){renderTreino();return;}
+  if(S.exImgOk!==false){
+    try{await q(S.sb.from("plan_exercises").update({img_key:v}).eq("id",id));ex.img=v;localExImgSet(id,null);}
+    catch(e){if(!finMissing(e)){console.error(e);toast(saveErr(e));renderTreino();return;}S.exImgOk=false;}}
+  if(S.exImgOk===false){localExImgSet(id,v);ex.img=null;msg+=" Ficou só neste celular: para os dois verem, rode o exercicio_imagem.sql no Supabase.";}
+  toast(msg,S.exImgOk===false?6000:undefined);renderTreino();
+  const el=document.querySelector(`[data-exid="${CSS.escape(String(id))}"]`);if(el)el.scrollIntoView({block:"center"});else window.scrollTo({top:0});}
 /* ----- detalhe do exercício ----- */
 function exvHTML(){
-  const x=S.exv,p=S.sel,rows=mySets().filter(s=>skey(s)===x.k),meta=x.key&&exByKey(x.key);
+  const x=S.exv,p=S.sel,rows=mySets().filter(s=>skey(s)===x.k),meta=exMetaFor({key:x.key,name:x.name});
   const byDate={};rows.forEach(s=>{(byDate[s.date]=byDate[s.date]||[]).push(s);});
   const dates=Object.keys(byDate).sort();
   let h=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="exvback">← Voltar</button></div><div><h2 style="font-size:22px">${esc(x.name)}</h2>${meta?`<p class="muted small"><span style="color:${MCOL[meta.g]||"inherit"}">${esc(meta.g)}</span> · ${esc(meta.e)}</p>`:""}</div>`;
@@ -179,7 +195,7 @@ function exvHTML(){
   const best=rows.reduce((m,s)=>s.kg>(m?m.kg:-1)?s:m,null);
   if(x.tab==="resumo"){
     const bestE=rows.reduce((m,s)=>Math.max(m,e1rm(s.kg,s.reps)),0),lt=dates.length?byDate[dates[dates.length-1]].sort((a,b)=>a.no-b.no):[];
-    h+=(x.key?exImg(x.key):"")+`<div class="tiles"><div class="tile"><span class="muted small">Treinos feitos</span><b class="tnum">${dates.length}</b></div><div class="tile"><span class="muted small">Séries</span><b class="tnum">${rows.length}</b></div><div class="tile"><span class="muted small">Maior carga</span><b class="tnum">${best?kgTxt(best.kg)+" kg":"—"}</b></div><div class="tile"><span class="muted small">1RM estimado</span><b class="tnum">${bestE?kgTxt(bestE)+" kg":"—"}</b></div></div>`;
+    h+=exImg({key:x.key,name:x.name})+`<div class="tiles"><div class="tile"><span class="muted small">Treinos feitos</span><b class="tnum">${dates.length}</b></div><div class="tile"><span class="muted small">Séries</span><b class="tnum">${rows.length}</b></div><div class="tile"><span class="muted small">Maior carga</span><b class="tnum">${best?kgTxt(best.kg)+" kg":"—"}</b></div><div class="tile"><span class="muted small">1RM estimado</span><b class="tnum">${bestE?kgTxt(bestE)+" kg":"—"}</b></div></div>`;
     if(lt.length)h+=`<div class="card"><h3>Última vez, ${fmtDM(dates[dates.length-1])}</h3>${lt.map(s=>`<div class="hset"><span class="setc tnum">${s.no}</span><b class="tnum">${kgTxt(s.kg)} kg × ${s.reps}</b></div>`).join("")}</div>`;
     else h+=`<div class="card"><p class="empty">Ainda não há séries registradas deste exercício.</p></div>`;
   }else if(x.tab==="hist"){
@@ -281,7 +297,7 @@ function renderStTreinos(){
       const desc=`${mn} por ${per==="semana"?"dia":per==="mes"?"dia":"mês"}, ${R.label}: total ${fmtB(tot)}`+(top.v>0?`; maior em ${top.l}, ${fmtB(top.v)}.`:".");
       return barsSVG(buckets,fmtB,desc)+dataTable(mn+", "+R.label,[per==="semana"||per==="mes"?"Dia":"Mês",mn],buckets.filter(x=>x.v>0).map(x=>[x.l,fmtB(x.v)]));})():`<p class="empty">Sem dados neste período.</p>`}</div>
    <div class="card"><h3>Séries por músculo</h3>${parts.length===1&&parts[0].g==="Outros"?`<p class="muted small">Os exercícios deste período foram digitados à mão e entram em “Outros”. Os do catálogo (com foto) aparecem aqui separados por músculo.</p>`:parts.length?donutSVG(parts,sets.length)+`<div class="legend2" style="margin-top:12px">${parts.map(x=>`<div style="--c:${x.c}"><span><b>${esc(x.g)}</b><span class="muted small tnum">${x.v} série${x.v>1?"s":""} · ${Math.round(x.v/sets.length*100)}%</span></span></div>`).join("")}</div>`:`<p class="empty">Sem séries neste período.</p>`}</div>
-   <div class="card"><h3>Exercícios mais feitos</h3>${exs.length?exs.map(e=>`<button type="button" class="exrow" style="margin-top:8px" data-act="openex" data-k="${esc(e.k)}" data-key="${esc(e.key)}" data-n="${esc(e.n)}">${exThumb(e.key)}<span class="t"><b>${esc(e.n)}</b><span class="muted small tnum">${e.c} série${e.c>1?"s":""}</span></span></button>`).join(""):`<p class="empty">Nada registrado neste período.</p>`}</div>`;
+   <div class="card"><h3>Exercícios mais feitos</h3>${exs.length?exs.map(e=>`<button type="button" class="exrow" style="margin-top:8px" data-act="openex" data-k="${esc(e.k)}" data-key="${esc(e.key)}" data-n="${esc(e.n)}">${exThumb({key:e.key,name:e.n})}<span class="t"><b>${esc(e.n)}</b><span class="muted small tnum">${e.c} série${e.c>1?"s":""}</span></span></button>`).join(""):`<p class="empty">Nada registrado neste período.</p>`}</div>`;
   if(S.sigs.st===html)return;S.sigs.st=html;el.innerHTML=html;
 }
 

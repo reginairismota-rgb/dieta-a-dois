@@ -1123,3 +1123,77 @@ test("Início: Treino de hoje sem lembrete mostra o próximo treino, com Começa
     assert.equal(await page.textContent("#hoje-treino [data-act=gotreino]"), "Continuar");
   } finally { await app.close(); }
 });
+
+test("catálogo de exercícios: chaves antigas iguais, ids únicos e apelidos achando a imagem", async () => {
+  const app = await openApp(server, { db: baseDb() });
+  try {
+    const { page } = app;
+    const r = await page.evaluate(() => ({
+      n: EXC.length, ids: new Set(EXC.map((e) => e.id)).size, keys: new Set(EXC.map((e) => e.k)).size,
+      old: [EXC[0].k + EXC[0].id, EXC[30].k + EXC[30].id, EXC[81].k + EXC[81].id],
+      g: ["Supino reto com barra", "puxada frente aberta", "Remada baixa triângulo", "Leg 45", "Tríceps corda", "Elevação pélvica", "Abdutora", "Rosca scott", "Panturrilha no leg press", "Tricipes frances unilateral", "Treino de natação"]
+        .map((n) => { const e = exGuess(n); return e ? e.k : null; }),
+    }));
+    assert.ok(r.n > 300, "catálogo ampliado");
+    assert.equal(r.ids, r.n, "cada imagem aparece uma vez");
+    assert.equal(r.keys, r.n, "chaves únicas");
+    assert.deepEqual(r.old, ["ex001Barbell_Squat", "ex031Barbell_Bench_Press_-_Medium_Grip", "ex082Rope_Jumping"]);
+    const k = (n) => page.evaluate((x) => EXC.find((e) => e.n === x).k, n);
+    assert.deepEqual(r.g.slice(0, 7), ["ex031", "ex041", "ex045", "ex005", "ex065", "ex022", "ex017"]);
+    assert.equal(r.g[7], await k("Rosca Scott com barra"));
+    assert.equal(r.g[8], await k("Panturrilha no leg press"));
+    assert.equal(r.g[10], null, "nome sem nada parecido fica sem imagem");
+  } finally { await app.close(); }
+});
+
+test("imagem de referência: exercício digitado à mão ganha imagem e dá para escolher outra sem mudar o histórico", async () => {
+  const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
+    plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Puxada frente aberta", sets: 3, reps: 10, rest_s: 60, img_key: null },
+      { id: "e2", plan_id: "p1", position: 2, ex_key: null, ex_name: "Movimento do meu professor", sets: 3, reps: 10, rest_s: 60, img_key: null }],
+    workout_sets: [{ id: 1, person: "a", date: day(2), plan_id: "p1", ex_key: null, ex_name: "Movimento do meu professor", set_no: 1, reps: 10, kg: 20, created_at: day(2) + "T10:00:00Z" }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page, mock } = app;
+    await page.evaluate(() => { S.tab = "planos"; S.exv = null; S.tr.plan = "p1"; renderAll(); });
+    await page.click("[data-act=trstart]");
+    assert.match(await page.getAttribute("[data-exid=e1] .exim img", "src"), /Wide-Grip_Lat_Pulldown\/0\.jpg$/, "achou pelo apelido");
+    assert.equal(await page.locator("[data-exid=e2] .exim").count(), 0);
+    await page.click("[data-exid=e2] [data-act=eximg]");
+    assert.equal(await page.inputValue("#pk-q"), "", "nome sem nada parecido: a busca começa vazia");
+    await page.fill("#pk-q", "remada cavalinho");
+    await page.click("#pk-list .pk >> nth=0");
+    await page.waitForSelector("[data-exid=e2] .exim img");
+    assert.match(await page.getAttribute("[data-exid=e2] .exim img", "src"), /T-Bar_Row_with_Handle/);
+    const w = mock.state.writes.filter((x) => x.table === "plan_exercises").pop();
+    assert.deepEqual(w.patch, { img_key: await page.evaluate(() => EXC.find((e) => e.id === "T-Bar_Row_with_Handle").k) });
+    const ex = await page.evaluate(() => S.plans.a[0].exs[1]);
+    assert.equal(ex.name, "Movimento do meu professor", "o nome continua");
+    assert.equal(ex.key, null, "a chave do histórico continua");
+    assert.match(await page.textContent("[data-exid=e2]"), /Última vez/, "o histórico de antes continua ligado");
+    /* tirar a imagem que veio pelo nome */
+    await page.click("[data-act=exmenu][data-id=e1]");
+    await page.click("[data-act=eximg][data-id=e1]");
+    await page.click("[data-act=exnoimg]");
+    await page.waitForFunction(() => !document.querySelector("[data-exid=e1] .exim"));
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("imagem de referência: sem o exercicio_imagem.sql, a escolha fica neste celular", async () => {
+  const db = { ...baseDb(), workout_plans: [{ id: "p1", person: "a", name: "Treino A", position: 1 }],
+    plan_exercises: [{ id: "e1", plan_id: "p1", position: 1, ex_key: null, ex_name: "Movimento do meu professor", sets: 3, reps: 10, rest_s: 60 }] };
+  const app = await openApp(server, { db });
+  try {
+    const { page, mock } = app;
+    await page.evaluate(() => { S.tab = "planos"; S.exv = null; S.tr.plan = "p1"; renderAll(); });
+    await page.click("[data-act=trstart]");
+    await page.click("[data-exid=e1] [data-act=eximg]");
+    await page.fill("#pk-q", "prancha");
+    await page.click("#pk-list .pk >> nth=0");
+    await page.waitForSelector("[data-exid=e1] .exim img");
+    assert.match(await page.textContent("#toast"), /só neste celular/);
+    assert.equal(mock.state.writes.filter((x) => x.table === "plan_exercises").length, 0, "não tentou gravar a coluna que não existe");
+    assert.ok(await page.evaluate(() => Object.keys(localExImgs()).includes("e1")));
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

@@ -83,7 +83,7 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=57;
+const APP_VERSION=58;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
@@ -147,9 +147,9 @@ const LOAD={
   async mealTimes(){const m={};(await q(S.sb.from("meal_times").select("*"))).forEach(r=>{(m[r.day_type_id]=m[r.day_type_id]||{})[r.meal_id]=String(r.time).slice(0,5);});S.mealTimes=m;},
   async week(){const w={a:{},b:{}};(await q(S.sb.from("week_plan").select("*"))).forEach(r=>{if(w[r.person])w[r.person][r.dow]=r.day_type_id;});S.week=w;},
   async over(){const o={a:{},b:{}};(await q(S.sb.from("day_overrides").select("*").gte("date",S.histFrom))).forEach(r=>{if(o[r.person])o[r.person][r.date]=r.day_type_id;});S.over=o;},
-  async plans(){const m={a:[],b:[]};const ps=await q(S.sb.from("workout_plans").select("*").order("position"));const es=await q(S.sb.from("plan_exercises").select("*").order("position"));
+  async plans(){const m={a:[],b:[]};const ps=await q(S.sb.from("workout_plans").select("*").order("position"));const es=await q(S.sb.from("plan_exercises").select("*").order("position"));if(es.length)S.exImgOk=es.some(r=>"img_key" in r);
     ps.forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name,exs:[]});});
-    es.forEach(e=>{for(const p of ["a","b"]){const pl=m[p].find(x=>x.id===e.plan_id);if(pl){pl.exs.push({id:e.id,pos:e.position,key:e.ex_key,name:e.ex_name,sets:e.sets,reps:e.reps,rest:e.rest_s});break;}}});S.plans=m;},
+    es.forEach(e=>{for(const p of ["a","b"]){const pl=m[p].find(x=>x.id===e.plan_id);if(pl){pl.exs.push({id:e.id,pos:e.position,key:e.ex_key,name:e.ex_name,sets:e.sets,reps:e.reps,rest:e.rest_s,img:e.img_key||null});break;}}});S.plans=m;},
   async wsched(){const m={a:[],b:[]};(await q(S.sb.from("workout_schedule").select("*"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,dow:r.dow,time:String(r.time).slice(0,5),plan:r.plan_id,remind:r.remind});});S.wsched=m;},
   async sets(){S.sets=(await qAll(()=>S.sb.from("workout_sets").select("*").gte("date",S.histFrom).order("date").order("created_at").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at}));},
   async sessions(){S.sessions=(await qAll(()=>S.sb.from("workout_sessions").select("*").gte("date",S.histFrom).order("started_at").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:r.ended_at}));},
@@ -190,7 +190,7 @@ const isNetErr=e=>!navigator.onLine||/failed to fetch|fetch failed|networkerror|
 const isAuthErr=e=>!!e&&(e.code==="PGRST301"||e.status===401||/JWT/i.test(e.message||""));
 const saveErr=e=>e&&e.code==="23505"?"Esse item já existe.":isAuthErr(e)?"Sessão expirada. Saia e entre de novo.":isNetErr(e)?"Sem internet: isto só pode ser salvo com conexão.":"Não consegui salvar. Confira a internet.";
 /* cópia dos dados: o app abre com ela quando está sem internet */
-const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","dayTypes","mealTimes","week","over","plans","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
+const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","dayTypes","mealTimes","week","over","plans","exImgOk","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
 const snapKey=()=>"dad-snap-"+(S.couple?S.couple.id:"single");
 function snapSave(){try{const o={t:Date.now()};SNAP_KEYS.forEach(k=>{o[k]=S[k];});
   ["weights","logAll","sets","sessions"].forEach(k=>{o[k]=o[k].filter(x=>!x.pend);});
