@@ -17,7 +17,7 @@ function repPerson(p,m){
   const days=Object.values(byDay),goal=S.people[p].kcal,pg=S.people[p].protein;
   return{name:S.people[p].name,
     w:w1?{from:w0,to:w1,diff:w1.kg-w0.kg,one:w0===w1}:null,
-    train:{days:tdays.size,sets:sets.length,vol:sets.reduce((a,s)=>a+s.kg*s.reps,0),min:sess.reduce((a,s)=>a+durOf(s),0)},
+    train:{days:tdays.size,sets:sets.length,vol:sets.reduce((a,s)=>a+setVol(s),0),cardio:cardioSum(sets).txt,min:sess.reduce((a,s)=>a+durOf(s),0)},
     food:{days:days.length,kcal:days.length?days.reduce((a,d)=>a+d.k,0)/days.length:0,prot:days.length?days.reduce((a,d)=>a+d.p,0)/days.length:0,
       inGoal:goal?days.filter(d=>d.k>=goal*.8&&d.k<=goal*1.05).length:null,protOk:pg?days.filter(d=>d.p>=pg).length:null,goal,pg}};
 }
@@ -50,7 +50,7 @@ function repTablesHTML(rs){
       ["Diferença",W(w=>w.one?null:kgDiff(w.diff))]],"Sem pesagem no mês.")}
     ${repTable("Treino",rs,[
       ["Dias de treino",T(t=>t.days)],["Séries",T(t=>t.sets)],
-      ["Volume",T(t=>t.vol?numBR(t.vol)+" kg":null)],["Tempo",T(t=>t.min?fmtDur(t.min):null)]],"Nenhum treino registrado.")}
+      ["Volume",T(t=>t.vol?numBR(t.vol)+" kg":null)],["Cardio",T(t=>t.cardio||null)],["Tempo",T(t=>t.min?fmtDur(t.min):null)]],"Nenhum treino registrado.")}
     ${repTable("Refeições",rs,[
       ["Dias registrados",F(f=>f.days)],["Média por dia",F(f=>numBR(f.kcal)+" kcal")],
       ["Dias na meta de kcal",F(f=>f.inGoal!=null?f.inGoal+" de "+f.days:null)],

@@ -132,11 +132,12 @@ test("quando a internet volta, envia a fila na ordem", async () => {
     mock.state.online = false;
     await page.evaluate(async () => { await ACT.trstart({ dataset: { id: "p1" } }); S.tr.plan = "p1"; S.tab = "planos"; renderAll();
       document.getElementById("kg-e1").value = "40"; document.getElementById("rp-e1").value = "10"; await ACT.addset({ dataset: { id: "e1" } }); await ACT.trfinish(); });
-    assert.deepEqual(await page.evaluate(() => OQ.map((o) => o.table + ":" + o.op)), ["workout_sessions:insert", "workout_sets:insert", "workout_sessions:update"]);
+    assert.deepEqual(await page.evaluate(() => OQ.map((o) => o.table + ":" + o.op)), ["workout_sessions:insert", "workout_sets:insert"], "o fim do treino entra no início, que ainda não foi enviado");
     mock.state.online = true;
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await page.waitForFunction(() => OQ.length === 0);
-    assert.deepEqual(mock.state.writes.map((w) => w.method + " " + w.table), ["POST workout_sessions", "POST workout_sets", "PATCH workout_sessions"]);
+    assert.deepEqual(mock.state.writes.map((w) => w.method + " " + w.table), ["POST workout_sessions", "POST workout_sets"]);
+    assert.ok(mock.state.writes[0].rows[0].ended_at, "com a hora do fim");
     assert.equal(mock.state.writes[1].rows[0].kg, 40);
     assert.ok(await page.evaluate(() => document.getElementById("netpill").hidden), "a pílula some");
     assert.deepEqual(app.errors, []);
@@ -502,7 +503,8 @@ test("editar treino: × remove o exercício com Desfazer e apaga o treino com se
     await del.click();
     await arm.click();
     await page.waitForFunction(() => !document.querySelector("#plname") && !document.querySelector(".plancard"));
-    assert.ok(app.mock.state.writes.some((w) => w.table === "workout_plans"), "o segundo toque apaga");
+    await page.waitForFunction(() => OQ.length === 0);
+    assert.ok(app.mock.state.writes.some((w) => w.table === "workout_plans" && w.method === "DELETE"), "o segundo toque apaga");
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });

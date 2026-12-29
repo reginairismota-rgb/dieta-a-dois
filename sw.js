@@ -1,16 +1,23 @@
-const CACHE = "dieta-a-dois-v58";
+const CACHE = "dieta-a-dois-v59";
 const SHELL = [
   "./", "index.html", "styles.css", "config.js", "exercises.js", "manifest.webmanifest", "icon-192.png", "icon-512.png",
-  "js/capacitor.js", "js/nucleo.js", "js/telas.js", "js/folha.js", "js/gestos.js", "js/agenda.js", "js/treino.js", "js/voltar.js", "js/dados.js", "js/alimentos.js", "js/ofx.js", "js/financas.js", "js/relatorio.js", "js/push.js", "js/captura.js", "js/inicio.js"
+  "js/capacitor.js", "js/nucleo.js", "js/treino-local.js", "js/telas.js", "js/folha.js", "js/gestos.js", "js/agenda.js", "js/treino.js", "js/voltar.js", "js/dados.js", "js/alimentos.js", "js/ofx.js", "js/financas.js", "js/relatorio.js", "js/push.js", "js/captura.js", "js/inicio.js"
 ];
 
 /* arquivos de fora que nunca mudam no mesmo endereço (versão fixa): ficam guardados entre versões do app */
 const EXTRA = "dieta-a-dois-extras";
+/* igual ao endereço no index.html (um teste confere) */
+const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js";
 const EXTRA_HOSTS = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com", "raw.githubusercontent.com"];
 
 self.addEventListener("install", (e) => {
-  /* cache: "reload" pula o cache do navegador: a versão nova guarda os arquivos novos de verdade */
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" }))).catch(() => {})));
+  /* cache: "reload" pula o cache do navegador: a versão nova guarda os arquivos novos de verdade.
+     Se algum arquivo falhar (internet caiu no meio), a instalação falha e a versão anterior, completa, continua valendo. */
+  e.waitUntil(Promise.all([
+    caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))),
+    /* sem a biblioteca o app não abre: guarda já na primeira visita */
+    caches.open(EXTRA).then(async (c) => { if (!(await c.match(LIB, { ignoreVary: true }))) await c.add(new Request(LIB, { mode: "cors", credentials: "omit" })); }).catch(() => {})
+  ]));
   self.skipWaiting();
 });
 
@@ -38,8 +45,8 @@ self.addEventListener("fetch", (e) => {
   const name = own ? CACHE : EXTRA;
   e.respondWith(
     caches.open(name)
-      .then((c) => c.match(r, { ignoreSearch: own }))
-      .then((hit) => hit || fetch(r).then((res) => put(name, r, res)))
+      .then((c) => c.match(r, { ignoreSearch: own, ignoreVary: true }))
+      .then((hit) => hit || fetch(own ? r : new Request(r.url, { mode: "cors", credentials: "omit" })).then((res) => put(name, r, res)))
       .catch(() => (r.mode === "navigate" ? caches.match("index.html") : Response.error()))
   );
 });

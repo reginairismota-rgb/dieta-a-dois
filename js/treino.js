@@ -91,10 +91,12 @@ function trOverview(pl){
   let h=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="trback">← Treinos</button><button class="btn ghost sm" type="button" data-act="tredit">Editar treino</button></div>
    <div><h2 style="font-size:24px">${esc(pl.name)}</h2><p class="muted small">${pl.exs.length} exercício${pl.exs.length===1?"":"s"}</p></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios. Toque em Editar treino para adicionar.</p></div>`;
-  h+=pl.exs.map(ex=>{const m=exMetaFor(ex);return `<div class="exline" data-exid="${esc(ex.id)}"><button type="button" class="exrow" data-act="openex" data-k="${esc(skey(ex))}" data-key="${esc(ex.key||"")}" data-n="${esc(ex.name)}">${exThumb(ex)}<span class="t"><b>${esc(ex.name)}</b><span class="muted small tnum">${ex.sets} × ${ex.reps} · descanso ${ex.rest} s</span>${m?`<span class="small" style="color:${MCOL[m.g]||"inherit"}">${esc(m.g)}</span>`:""}</span></button>${exGrip(pl)}</div>`;}).join("");
+  const runs=ssRuns(pl);
+  h+=pl.exs.map((ex,i)=>{const m=exMetaFor(ex),ss=runs[i];return `<div class="exline${ss?" ss":""}" data-exid="${esc(ex.id)}"><button type="button" class="exrow" data-act="openex" data-k="${esc(skey(ex))}" data-key="${esc(ex.key||"")}" data-n="${esc(ex.name)}">${exThumb(ex)}<span class="t">${ss?ssTag(ss):""}<b>${esc(ex.name)}</b><span class="muted small tnum">${goalTxt(ex)} · descanso ${ex.rest} s</span>${m?`<span class="small" style="color:${MCOL[m.g]||"inherit"}">${esc(m.g)}</span>`:""}</span></button>${exGrip(pl)}</div>`;}).join("");
   if(pl.exs.length)h+=`<button class="btn bigbtn" type="button" data-act="trstart" data-id="${esc(pl.id)}">${act?"Continuar treino":"Iniciar treino"}</button>`;
   return h;
 }
+const ssTag=ss=>`<span class="sstag">Superserie ${ss.l} · ${ss.i+1} de ${ss.n}</span>`;
 function clockTxt(act){const s=Math.max(0,Math.floor((Date.now()-new Date(act.start))/1000)),h=Math.floor(s/3600);return (h?h+":":"")+pad(Math.floor(s/60)%60)+":"+pad(s%60);}
 function trSession(pl){
   const p=S.sel,today=todayStr(),edit=S.tr.edit,act=activeSess(pl.id),arm=armCls(pl.id);
@@ -103,39 +105,47 @@ function trSession(pl){
     <div class="card"><label class="label" for="plname">Nome do treino</label><div class="row tight" style="flex-wrap:nowrap"><input type="text" class="grow" id="plname" value="${esc(pl.name)}" data-chg="plname" data-id="${esc(pl.id)}"><button class="${arm?"btn ghost sm"+arm:"x del"}" type="button" data-act="delplan" data-id="${esc(pl.id)}" aria-label="${arm?"Apagar? Toque de novo para apagar":"Apagar"} o treino ${esc(pl.name)}">${armTxt(pl.id,"×",1)}</button></div></div>`;
   else h+=`<div class="trbar"><div class="t"><div class="muted small nm">${esc(pl.name)}</div><div class="clock tnum" id="clock">${act?clockTxt(act):"00:00"}</div></div><div class="row tight" style="flex-wrap:nowrap"><button class="btn ghost sm" type="button" data-act="trpause">Voltar</button><button class="btn sm" type="button" data-act="trfinish">Finalizar</button></div></div>`;
   if(!pl.exs.length)h+=`<div class="card"><p class="empty">Este treino ainda não tem exercícios.</p></div>`;
+  const runs=ssRuns(pl);
   pl.exs.forEach((ex,i)=>{
+    const ss=runs[i],cd=isCardio(ex);
     const ts=S.sets.filter(s=>s.person===p&&s.date===today&&skey(s)===skey(ex)).sort((a,b)=>a.no-b.no),meta=exMetaFor(ex),lt=lastTime(p,ex.key,ex.name,today),fin=ts.length>=ex.sets;
     const open=!edit&&String(S.tr.open)===String(ex.id);
-    h+=`<article class="ex${fin&&!edit?" fin":""}" data-exid="${esc(ex.id)}"><div class="exhd">${exGrip(pl)}<div class="grow"><h3>${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}</div>${edit?`<button class="x del" type="button" data-act="exdel" data-id="${esc(ex.id)}" aria-label="Remover ${esc(ex.name)} do treino">×</button>`:`<button class="x" type="button" data-act="exmenu" data-id="${esc(ex.id)}" aria-expanded="${open}" aria-label="Opções de ${esc(ex.name)}" style="font-size:22px">${open?"✕":"⋯"}</button>`}</div>`;
+    h+=`<article class="ex${fin&&!edit?" fin":""}${ss?" ss":""}" data-exid="${esc(ex.id)}"><div class="exhd">${exGrip(pl)}<div class="grow">${ss?ssTag(ss):""}<h3>${esc(ex.name)}</h3>${meta?`<span class="badge">${esc(meta.g)}</span>`:""}</div>${edit?`<button class="x del" type="button" data-act="exdel" data-id="${esc(ex.id)}" aria-label="Remover ${esc(ex.name)} do treino">×</button>`:`<button class="x" type="button" data-act="exmenu" data-id="${esc(ex.id)}" aria-expanded="${open}" aria-label="Opções de ${esc(ex.name)}" style="font-size:22px">${open?"✕":"⋯"}</button>`}</div>`;
     if(open)h+=exLiveEdit(pl,ex,ts.length);
     h+=meta?exImg(ex):edit?"":`<button class="btn ghost sm self-start" type="button" data-act="eximg" data-id="${esc(ex.id)}">Escolher imagem de referência</button>`;
     if(edit){
       const lb=t=>`<label class="grow" style="font-size:13px;color:var(--ink2)">${t[0]}<input type="number" inputmode="numeric" min="${t[3]}" max="${t[4]}"${t[5]?` step="${t[5]}"`:""} value="${ex[t[1]]}" data-chg="exedit" data-f="${t[2]}" data-id="${esc(ex.id)}"></label>`;
-      h+=`<div class="row" style="gap:8px">${lb(["Séries","sets","sets",1,20])}${lb(["Repetições","reps","reps",1,99])}${lb(["Descanso (s)","rest","rest_s",0,600,5])}</div>`;
+      h+=`<div class="row" style="gap:8px">${lb(["Séries","sets","sets",1,20])}${lb([cd?"Tempo (min)":"Repetições","reps","reps",1,99])}${lb(["Descanso (s)","rest","rest_s",0,600,5])}</div>${ssBtn(pl,ex)}`;
     }else{
       const last=ts[ts.length-1]||(lt&&lt.sets[lt.sets.length-1]);
-      const kgv=S.draft["kg-"+ex.id]!=null?S.draft["kg-"+ex.id]:(last?String(last.kg).replace(".",","):""),rpv=S.draft["rp-"+ex.id]!=null?S.draft["rp-"+ex.id]:(last?last.reps:ex.reps);
-      h+=`<p class="muted small tnum">Meta: ${ex.sets} × ${ex.reps} · descanso ${ex.rest} s</p>`;
-      if(lt)h+=`<p class="muted small tnum">Última vez (${fmtDM(lt.date)}): ${lt.sets.map(s=>kgTxt(s.kg)+" kg × "+s.reps).join(" · ")}</p>`;
-      if(ts.length)h+=`<div>${ts.map(s=>String(S.tr.eset)===String(s.id)?`<div class="hset" style="flex-wrap:wrap;align-items:flex-end"><span class="setc tnum">${s.no}</span><label class="grow" style="font-size:13px;color:var(--ink2);flex:1 1 90px">Peso (kg)<input type="text" inputmode="decimal" id="es-kg" value="${esc(String(s.kg).replace(".",","))}"></label><label class="grow" style="font-size:13px;color:var(--ink2);flex:1 1 90px">Repetições<input type="number" inputmode="numeric" id="es-rp" value="${esc(s.reps)}"></label><div class="row" style="gap:6px"><button class="btn sm" type="button" data-act="setsave" data-id="${esc(s.id)}">Salvar</button><button class="btn ghost sm" type="button" data-act="setcancel">Cancelar</button></div></div>`
-        :`<div class="hset"><span class="setc tnum">${s.no}</span><button type="button" class="grow tnum" data-act="seted" data-id="${esc(s.id)}" style="background:transparent;border:0;text-align:left;padding:0;min-height:44px" aria-label="Corrigir série ${s.no}: ${kgTxt(s.kg)} kg, ${s.reps} repetições"><b>${kgTxt(s.kg)} kg × ${s.reps}</b> <span class="muted small">editar</span>${pendTag(s)}</button><button class="x" type="button" data-act="delset" data-id="${esc(s.id)}" aria-label="Apagar série ${s.no}">×</button></div>`).join("")}</div>`;
-      h+=`<div class="row" style="align-items:flex-end;gap:8px"><label class="grow" style="font-size:13px;color:var(--ink2)">Peso (kg)<input type="text" inputmode="decimal" id="kg-${esc(ex.id)}" value="${esc(kgv)}" placeholder="0"></label><label class="grow" style="font-size:13px;color:var(--ink2)">Repetições<input type="number" inputmode="numeric" id="rp-${esc(ex.id)}" value="${esc(rpv)}"></label><button class="btn" type="button" data-act="addset" data-id="${esc(ex.id)}">Série ${ts.length+1}</button></div>`;
+      const kgv=S.draft["kg-"+ex.id]!=null?S.draft["kg-"+ex.id]:(last&&!cd?String(last.kg).replace(".",","):""),rpv=S.draft["rp-"+ex.id]!=null?S.draft["rp-"+ex.id]:(last?last.reps:ex.reps);
+      h+=`<p class="muted small tnum">Meta: ${goalTxt(ex)} · descanso ${ex.rest} s</p>`;
+      if(lt)h+=`<p class="muted small tnum">Última vez (${fmtDM(lt.date)}): ${lt.sets.map(setTxt).join(cd?" + ":" · ")}</p>`;
+      if(ts.length)h+=`<div>${ts.map(s=>String(S.tr.eset)===String(s.id)?`<div class="hset" style="flex-wrap:wrap;align-items:flex-end"><span class="setc tnum">${s.no}</span>${setInputs(cd,'style="font-size:13px;color:var(--ink2);flex:1 1 90px"',"es-kg",String(s.kg||(cd?"":0)).replace(".",","),"es-rp",s.reps)}<div class="row" style="gap:6px"><button class="btn sm" type="button" data-act="setsave" data-id="${esc(s.id)}">Salvar</button><button class="btn ghost sm" type="button" data-act="setcancel">Cancelar</button></div></div>`
+        :`<div class="hset"><span class="setc tnum">${s.no}</span><button type="button" class="grow tnum" data-act="seted" data-id="${esc(s.id)}" style="background:transparent;border:0;text-align:left;padding:0;min-height:44px" aria-label="Corrigir série ${s.no}: ${cd?setTxt(s):kgTxt(s.kg)+" kg, "+s.reps+" repetições"}"><b>${setTxt(s)}</b> <span class="muted small">editar</span>${pendTag(s)}</button><button class="x" type="button" data-act="delset" data-id="${esc(s.id)}" aria-label="Apagar série ${s.no}">×</button></div>`).join("")}</div>`;
+      h+=`<div class="row" style="align-items:flex-end;gap:8px">${setInputs(cd,'style="font-size:13px;color:var(--ink2)"',"kg-"+ex.id,kgv,"rp-"+ex.id,rpv)}<button class="btn" type="button" data-act="addset" data-id="${esc(ex.id)}">${cd&&ex.sets===1&&!ts.length?"Registrar":"Série "+(ts.length+1)}</button></div>`;
     }
     h+=`</article>`;
   });
   if(edit)h+=`<div><button class="btn" type="button" data-act="addex">Adicionar exercício</button></div>`;
-  else h+=`<button class="btn ghost bigbtn" type="button" data-act="addex">+ Adicionar exercício</button>${info("Arraste um exercício pela alça ☰ para mudar a ordem. No menu ⋯: séries, repetições, descanso, trocar ou remover. Fica salvo no treino.")}`;
+  else h+=`<button class="btn ghost bigbtn" type="button" data-act="addex">+ Adicionar exercício</button>${info("Arraste um exercício pela alça ☰ para mudar a ordem. No menu ⋯: séries, repetições, descanso, superserie, trocar ou remover. Fica salvo no treino.")}`;
   return h;
 }
+/* campos de uma série: peso e repetições ou, no cardio, tempo e distância */
+function setInputs(cd,st,kid,kg,rid_,reps){
+  const k=`<label class="grow" ${st}>${cd?"Distância (km)":"Peso (kg)"}<input type="text" inputmode="decimal" id="${esc(kid)}" value="${esc(kg)}" placeholder="${cd?"opcional":"0"}"></label>`,
+    r=`<label class="grow" ${st}>${cd?"Tempo (min)":"Repetições"}<input type="number" inputmode="numeric" id="${esc(rid_)}" value="${esc(reps)}"></label>`;
+  return cd?r+k:k+r;}
 /* painel de edição de um exercício durante o treino (estilo Gym Day) */
 function exLiveEdit(pl,ex,done){
   const st=(lab,f,v,unit)=>`<div class="stepper"><span class="muted small">${lab}</span><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn ghost sm" type="button" data-act="exstep" data-id="${esc(ex.id)}" data-f="${f}" data-d="-1" aria-label="Diminuir ${lab.toLowerCase()}">−</button><b class="tnum" style="min-width:42px;text-align:center">${v}${unit||""}</b><button class="btn ghost sm" type="button" data-act="exstep" data-id="${esc(ex.id)}" data-f="${f}" data-d="1" aria-label="Aumentar ${lab.toLowerCase()}">+</button></div></div>`;
   return `<div class="exedit">
-    <div class="steppers">${st("Séries","sets",ex.sets)}${st("Repetições","reps",ex.reps)}${st("Descanso","rest_s",ex.rest," s")}</div>
+    <div class="steppers">${st("Séries","sets",ex.sets)}${isCardio(ex)?st("Tempo","reps",ex.reps," min"):st("Repetições","reps",ex.reps)}${st("Descanso","rest_s",ex.rest," s")}</div>
     <div class="row" style="gap:8px">
       <button class="btn ghost sm" type="button" data-act="exswap" data-id="${esc(ex.id)}">⇄ Trocar</button>
       <button class="btn ghost sm" type="button" data-act="eximg" data-id="${esc(ex.id)}">Imagem</button>
-      <button class="btn ghost sm" type="button" data-act="exrm" data-id="${esc(ex.id)}" style="">Remover</button>
+      <button class="btn ghost sm" type="button" data-act="exrm" data-id="${esc(ex.id)}">Remover</button>
+      ${ssBtn(pl,ex)}
     </div>
     ${done?`<p class="small late">As ${done} série${done===1?"":"s"} já feita${done===1?"":"s"} hoje continua${done===1?"":"m"} no histórico.</p>`:""}
   </div>`;
@@ -145,7 +155,7 @@ const EXLIM={sets:[1,20,1],reps:[1,99,1],rest_s:[0,600,15]};
 function trRefresh(){const a=document.activeElement;if(a&&a!==document.body&&$("#treino-body").contains(a))a.blur();S.sigs.treino="";renderTreino();}
 Object.assign(ACT,{
   /* abre/fecha o painel direto no exercício tocado, sem depender de redesenhar a tela toda */
-  exmenu(b){const id=b.dataset.id,opening=String(S.tr.open)!==id;S.tr.open=opening?id:null;S.tr.eset=null;S.sigs.treino="";
+  exmenu(b){const id=String(rid(b.dataset.id)),opening=String(S.tr.open)!==id;S.tr.open=opening?id:null;S.tr.eset=null;S.sigs.treino="";
     const pl=(S.plans[S.sel]||[]).find(x=>String(x.id)===String(S.tr.plan)),i=pl?pl.exs.findIndex(x=>String(x.id)===id):-1,art=b.closest("article.ex"),hd=b.parentElement;
     if(i<0||!art||!hd){trRefresh();return;}
     const body=$("#treino-body");
@@ -155,36 +165,39 @@ Object.assign(ACT,{
     const ex=pl.exs[i],done=S.sets.filter(s=>s.person===S.sel&&s.date===todayStr()&&skey(s)===skey(ex)).length;
     hd.insertAdjacentHTML("afterend",exLiveEdit(pl,ex,done));
     b.textContent="✕";b.setAttribute("aria-expanded","true");},
-  async exstep(b){const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
-    const f=b.dataset.f,[mn,mx,step]=EXLIM[f],cur=f==="rest_s"?ex.rest:ex[f],n=Math.max(mn,Math.min(mx,cur+step*(+b.dataset.d)));if(n===cur)return;
-    if(f==="rest_s")ex.rest=n;else ex[f]=n;S.sigs.treino="";renderTreino();
-    await mut(S.sb.from("plan_exercises").update({[f]:n}).eq("id",ex.id),["plans"]);S.sigs.treino="";renderTreino();},
+  /* liga ou separa o exercício do vizinho numa superserie */
+  sslink(b){const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),i=pl?pl.exs.findIndex(x=>String(x.id)===String(rid(b.dataset.id))):-1;if(i<0)return;
+    const j=i<pl.exs.length-1?i:i-1,link=ssLinks(pl);link[j]=!link[j];ssWrite(pl,link);trRefresh();
+    toast((link[j]?"Superserie: "+pl.exs[j].name+" + "+pl.exs[j+1].name+".":"Separados.")+(S.exSsOk===false?" Ficou só neste celular: para os dois verem, rode o superserie.sql no Supabase.":""),S.exSsOk===false?6000:undefined);},
+  exstep(b){const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===String(rid(b.dataset.id)));if(!ex)return;
+    const f=b.dataset.f,[mn,mx,st1]=EXLIM[f],step=f==="reps"&&isCardio(ex)?5:st1,cur=f==="rest_s"?ex.rest:ex[f],n=Math.max(mn,Math.min(mx,cur+step*(+b.dataset.d)));if(n===cur)return;
+    trUpd("plan_exercises",ex.id,{[f]:n});S.sigs.treino="";renderTreino();},
   eximg(b){const ex=findPlanEx(b.dataset.id);if(!ex)return;S.tr.imgFor=b.dataset.id;S.tr.swap=null;S.tr.open=null;S.tr.pick=true;S.tr.built=false;
     const nq=ex.name.replace(/\s*\(.*?\)\s*/g," ").trim();S.tr.q=!exMetaFor(ex)&&EXC.some(e=>exHit(e,nq))?nq:"";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
   exnoimg(){if(S.tr.imgFor)setExImg(S.tr.imgFor,"-","Este exercício fica sem imagem.");},
   exswap(b){S.tr.swap=b.dataset.id;S.tr.open=null;S.tr.pick=true;S.tr.built=false;S.tr.q="";S.tr.g="Todos";renderTreino();window.scrollTo({top:0});},
-  exrm(b){const id=b.dataset.id;S.tr.open=null;delUndo("plan_exercises",{id},["plans"],"Exercício removido do treino.",()=>{S.sigs.treino="";renderTreino();});},
-  seted(b){S.tr.eset=b.dataset.id;S.sigs.treino="";renderTreino();const k=$("#es-kg");if(k){k.focus();k.select();}},
+  exrm(b){S.tr.open=null;trDel("plan_exercises",b.dataset.id,"Exercício removido do treino.");},
+  seted(b){S.tr.eset=rid(b.dataset.id);S.sigs.treino="";renderTreino();const k=$("#es-kg");if(k){k.focus();k.select();}},
   setcancel(){S.tr.eset=null;trRefresh();},
-  async setsave(b){const kgv=parseFloat(String($("#es-kg").value).replace(",",".")),reps=parseInt($("#es-rp").value,10);
-    if(!(reps>0)){toast("Informe as repetições.");return;}const kg=isFinite(kgv)&&kgv>=0?kgv:0;
-    if(pendEdit(b.dataset.id,o=>{o.row.kg=kg;o.row.reps=reps;})){S.tr.eset=null;trRefresh();toast("Série corrigida.");return;}
-    if(await mut(S.sb.from("workout_sets").update({kg,reps}).eq("id",b.dataset.id),["sets"],"Série corrigida.")){S.tr.eset=null;trRefresh();}},
-  delset(b){const id=b.dataset.id,rr=()=>{S.sigs.treino="";renderTreino();};
-    if(delPending(id,"Série apagada.",rr))return;delUndo("workout_sets",{id},["sets"],"Série apagada.",rr);}
+  setsave(b){const id=String(rid(b.dataset.id)),v=readSet("es-kg","es-rp",S.sets.find(x=>String(x.id)===id));if(!v)return;
+    trUpd("workout_sets",id,v);S.tr.eset=null;trRefresh();toast("Série corrigida.");},
+  delset(b){trDel("workout_sets",b.dataset.id,"Série apagada.",()=>{S.sigs.treino="";renderTreino();});}
 });
+/* lê os dois campos de uma série de x; null (com aviso) se faltar o principal */
+function readSet(kid,rpid,x){const cd=!!x&&isCardio(x),n=parseFloat(String($("#"+CSS.escape(kid)).value).replace(",",".")),reps=Math.round(parseFloat(String($("#"+CSS.escape(rpid)).value).replace(",",".")));
+  if(!(reps>0)){toast(cd?"Informe o tempo em minutos.":"Informe as repetições.");return null;}
+  return{kg:isFinite(n)&&n>=0?n:0,reps};}
 /* exercício de um treino, de qualquer pessoa, pelo id */
-function findPlanEx(id){for(const p of ["a","b"])for(const pl of S.plans[p]||[]){const x=pl.exs.find(e=>String(e.id)===String(id));if(x)return x;}return null;}
+function findPlanEx(id){id=rid(id);for(const p of ["a","b"])for(const pl of S.plans[p]||[]){const x=pl.exs.find(e=>String(e.id)===String(id));if(x)return x;}return null;}
 /* grava a imagem escolhida (chave do catálogo, ou "-" para nenhuma) sem mudar nome nem histórico */
-async function setExImg(id,v,msg){
+function setExImg(id,v,msg){
   S.tr.pick=false;S.tr.built=false;S.tr.imgFor=null;S.tr.open=null;S.sigs.treino="";
   const ex=findPlanEx(id);if(!ex){renderTreino();return;}
   if(S.exImgOk!==false){
-    try{await q(S.sb.from("plan_exercises").update({img_key:v}).eq("id",id));ex.img=v;localExImgSet(id,null);}
-    catch(e){if(!finMissing(e)){console.error(e);toast(saveErr(e));renderTreino();return;}S.exImgOk=false;}}
-  if(S.exImgOk===false){localExImgSet(id,v);ex.img=null;msg+=" Ficou só neste celular: para os dois verem, rode o exercicio_imagem.sql no Supabase.";}
+    trUpd("plan_exercises",ex.id,{img_key:v});localExImgSet(ex.id,null);cacheExImgs();}
+  else{localExImgSet(ex.id,v);ex.img=null;msg+=" Ficou só neste celular: para os dois verem, rode o exercicio_imagem.sql no Supabase.";}
   toast(msg,S.exImgOk===false?6000:undefined);renderTreino();
-  const el=document.querySelector(`[data-exid="${CSS.escape(String(id))}"]`);if(el)el.scrollIntoView({block:"center"});else window.scrollTo({top:0});}
+  const el=document.querySelector(`[data-exid="${CSS.escape(String(ex.id))}"]`);if(el)el.scrollIntoView({block:"center"});else window.scrollTo({top:0});}
 /* ----- detalhe do exercício ----- */
 function exvHTML(){
   const x=S.exv,p=S.sel,rows=mySets().filter(s=>skey(s)===x.k),meta=exMetaFor({key:x.key,name:x.name});
@@ -192,22 +205,27 @@ function exvHTML(){
   const dates=Object.keys(byDate).sort();
   let h=`<div class="row spread"><button class="btn ghost sm" type="button" data-act="exvback">← Voltar</button></div><div><h2 style="font-size:22px">${esc(x.name)}</h2>${meta?`<p class="muted small"><span style="color:${MCOL[meta.g]||"inherit"}">${esc(meta.g)}</span> · ${esc(meta.e)}</p>`:""}</div>`;
   h+=`<div class="subtabs">${[["resumo","Resumo"],["hist","Histórico"],["est","Estatísticas"]].map(([k,n])=>`<button type="button" data-act="exvtab" data-t="${k}" aria-pressed="${x.tab===k}">${n}</button>`).join("")}</div>`;
+  const cd=isCardio({key:x.key,name:x.name}),cs=cd?cardioSum(rows):null;
   const best=rows.reduce((m,s)=>s.kg>(m?m.kg:-1)?s:m,null);
   if(x.tab==="resumo"){
     const bestE=rows.reduce((m,s)=>Math.max(m,e1rm(s.kg,s.reps)),0),lt=dates.length?byDate[dates[dates.length-1]].sort((a,b)=>a.no-b.no):[];
-    h+=exImg({key:x.key,name:x.name})+`<div class="tiles"><div class="tile"><span class="muted small">Treinos feitos</span><b class="tnum">${dates.length}</b></div><div class="tile"><span class="muted small">Séries</span><b class="tnum">${rows.length}</b></div><div class="tile"><span class="muted small">Maior carga</span><b class="tnum">${best?kgTxt(best.kg)+" kg":"—"}</b></div><div class="tile"><span class="muted small">1RM estimado</span><b class="tnum">${bestE?kgTxt(bestE)+" kg":"—"}</b></div></div>`;
-    if(lt.length)h+=`<div class="card"><h3>Última vez, ${fmtDM(dates[dates.length-1])}</h3>${lt.map(s=>`<div class="hset"><span class="setc tnum">${s.no}</span><b class="tnum">${kgTxt(s.kg)} kg × ${s.reps}</b></div>`).join("")}</div>`;
+    h+=exImg({key:x.key,name:x.name})+`<div class="tiles"><div class="tile"><span class="muted small">Treinos feitos</span><b class="tnum">${dates.length}</b></div><div class="tile"><span class="muted small">Séries</span><b class="tnum">${rows.length}</b></div>${cd?`<div class="tile"><span class="muted small">Tempo total</span><b class="tnum">${cs.min?fmtDur(cs.min):"—"}</b></div><div class="tile"><span class="muted small">Distância total</span><b class="tnum">${cs.km?kmTxt(cs.km):"—"}</b></div>`:`<div class="tile"><span class="muted small">Maior carga</span><b class="tnum">${best?kgTxt(best.kg)+" kg":"—"}</b></div><div class="tile"><span class="muted small">1RM estimado</span><b class="tnum">${bestE?kgTxt(bestE)+" kg":"—"}</b></div>`}</div>`;
+    if(lt.length)h+=`<div class="card"><h3>Última vez, ${fmtDM(dates[dates.length-1])}</h3>${lt.map(s=>`<div class="hset"><span class="setc tnum">${s.no}</span><b class="tnum">${setTxt(s)}</b></div>`).join("")}</div>`;
     else h+=`<div class="card"><p class="empty">Ainda não há séries registradas deste exercício.</p></div>`;
   }else if(x.tab==="hist"){
-    h+=dates.length?[...dates].reverse().slice(0,60).map(d=>`<div class="card"><h3>${esc(fmtLong(d))}</h3>${byDate[d].sort((a,b)=>a.no-b.no).map(s=>`<div class="hset"><span class="setc tnum">${s.no}</span><b class="tnum">${kgTxt(s.kg)} kg × ${s.reps}</b></div>`).join("")}</div>`).join(""):`<div class="card"><p class="empty">Nada registrado ainda.</p></div>`;
+    h+=dates.length?[...dates].reverse().slice(0,60).map(d=>`<div class="card"><h3>${esc(fmtLong(d))}</h3>${byDate[d].sort((a,b)=>a.no-b.no).map(s=>`<div class="hset"><span class="setc tnum">${s.no}</span><b class="tnum">${setTxt(s)}</b></div>`).join("")}</div>`).join(""):`<div class="card"><p class="empty">Nada registrado ainda.</p></div>`;
   }else{
     const t=todayStr(),per=x.per;let a="0000-01-01";
     if(per==="90")a=dayStr(dayNum(t)-89);else if(per==="mes")a=t.slice(0,7)+"-01";else if(per==="ano")a=t.slice(0,4)+"-01-01";
     needFrom(per==="todos"?"2000-01-01":a);
-    const ds=dates.filter(d=>d>=a),pts=ds.map(d=>({d:dayNum(d),y:Math.max(...byDate[d].map(s=>e1rm(s.kg,s.reps)))}));
+    const ds=dates.filter(d=>d>=a),pills=`<div class="pills">${[["90","90 dias"],["mes","Mês"],["ano","Ano"],["todos","Todos"]].map(([k,n])=>`<button type="button" class="pill" data-act="exvper" data-p="${k}" aria-pressed="${per===k}">${n}</button>`).join("")}</div>`;
+    if(cd){ // cardio: distância por treino (ou o tempo, quando não há distância)
+      const sm=ds.map(d=>({d,...cardioSum(byDate[d])})),km=sm.some(q=>q.km),u=km?"Distância (km)":"Tempo (min)",val=q=>km?q.km:q.min,top=sm.reduce((m,q)=>!m||val(q)>val(m)?q:m,null),tot=cardioSum(rows.filter(s=>s.date>=a));
+      return h+pills+`<div class="card chartwrap"><h3>${u}</h3>${sm.length?barsSVG(sm.map(q=>({l:fmtDM(q.d),v:val(q)})),v=>String(Math.round(v*10)/10).replace(".",","),`${u} de ${x.name} por treino: ${sm.length} treino${sm.length>1?"s":""}, ${tot.txt} no total.`)+dataTable(u+" por treino",["Data","Tempo e distância"],sm.slice().reverse().map(q=>[fmtDM(q.d),q.txt])):`<p class="empty">Sem registros neste período.</p>`}</div>
+      <div class="tiles"><div class="tile hl"><span class="muted small">Melhor treino</span><b class="tnum">${top?top.txt:"—"}</b>${top?`<span class="muted small">${fmtDM(top.d)}</span>`:""}</div><div class="tile"><span class="muted small">Treinos no período</span><b class="tnum">${ds.length}</b></div></div>`;}
+    const pts=ds.map(d=>({d:dayNum(d),y:Math.max(...byDate[d].map(s=>e1rm(s.kg,s.reps)))}));
     const bb=ds.length?rows.filter(s=>s.date>=a).reduce((m,s)=>s.kg>(m?m.kg:-1)?s:m,null):null;
-    h+=`<div class="pills">${[["90","90 dias"],["mes","Mês"],["ano","Ano"],["todos","Todos"]].map(([k,n])=>`<button type="button" class="pill" data-act="exvper" data-p="${k}" aria-pressed="${per===k}">${n}</button>`).join("")}</div>
-    <div class="card chartwrap"><h3>1RM estimado (kg)</h3>${pts.length?(()=>{const best=pts.reduce((m,x)=>x.y>m.y?x:m,pts[0]),a=pts[0],e=pts[pts.length-1];
+    h+=pills+`<div class="card chartwrap"><h3>1RM estimado (kg)</h3>${pts.length?(()=>{const best=pts.reduce((m,x)=>x.y>m.y?x:m,pts[0]),a=pts[0],e=pts[pts.length-1];
       const desc=`1RM estimado de ${x.name}: ${pts.length} treino${pts.length>1?"s":""}, de ${Math.round(a.y)} kg em ${fmtDM(dayStr(a.d))} a ${Math.round(e.y)} kg em ${fmtDM(dayStr(e.d))}. Maior: ${Math.round(best.y)} kg em ${fmtDM(dayStr(best.d))}.`;
       return lineSVG(pts,v=>String(Math.round(v)),desc)+dataTable("1RM estimado por treino",["Data","1RM (kg)"],pts.slice().reverse().map(x=>[fmtDM(dayStr(x.d)),String(Math.round(x.y))]));})():`<p class="empty">Sem séries neste período.</p>`}</div>
     <div class="tiles"><div class="tile hl"><span class="muted small">Peso mais pesado</span><b class="tnum">${bb?kgTxt(bb.kg)+" kg":"—"}</b>${bb?`<span class="muted small">${fmtDM(bb.date)}</span>`:""}</div><div class="tile"><span class="muted small">Treinos no período</span><b class="tnum">${ds.length}</b></div></div>`;
@@ -235,7 +253,22 @@ function renderTreino(){
     else if(S.tr.edit||(S.tr.mode==="session"&&activeSess(pl.id)))html=trSession(pl);
     else{S.tr.mode="view";html=trOverview(pl);}
   }
-  if(S.sigs.treino===html)return;S.sigs.treino=html;body.innerHTML=html;
+  if(S.sigs.treino===html)return;
+  if(ptrDown){trLate=true;return;} // dedo na tela: trocar o botão agora perderia o toque
+  S.sigs.treino=html;paintTreino(body,html);
+}
+let ptrDown=false,trLate=false;
+document.addEventListener("pointerdown",()=>{ptrDown=true;},true);
+["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,()=>{ptrDown=false;if(trLate){trLate=false;setTimeout(renderTreino,60);}},true));
+/* no treino, troca só os cards que mudaram e reaproveita as imagens já carregadas (sem piscar nem pular) */
+function paintTreino(body,html){
+  const t=document.createElement("template");t.innerHTML=html;
+  const old=[...body.children],nw=[...t.content.children];
+  if(old.length!==nw.length||!body.querySelector("article.ex")){body.innerHTML=html;return;}
+  const typed=o=>[...o.querySelectorAll("input")].some(i=>i.value!==i.defaultValue),src=el=>[...el.querySelectorAll("img")].map(i=>i.src).join();
+  nw.forEach((n,i)=>{const o=old[i];if(o.isEqualNode(n)&&!typed(o))return;
+    const a=o.querySelector(".exim"),b=n.querySelector(".exim");if(a&&b&&src(a)===src(b))b.replaceWith(a);
+    o.replaceWith(n);});
 }
 setInterval(()=>{const c=$("#clock");if(!c||!S.tr.plan)return;const act=activeSess(S.tr.plan);if(act)c.textContent=clockTxt(act);},1000);
 
@@ -243,7 +276,7 @@ setInterval(()=>{const c=$("#clock");if(!c||!S.tr.plan)return;const act=activeSe
 function dayInfo(d){
   const ss=mySets().filter(s=>s.date===d),se=mySess().filter(s=>s.date===d);
   const names=[...new Set(se.map(s=>s.planName).filter(Boolean).concat(ss.map(s=>planName(s.plan)).filter(Boolean)))];
-  return{d,ss,se,dur:se.reduce((a,s)=>a+durOf(s),0),vol:ss.reduce((a,s)=>a+s.kg*s.reps,0),names};
+  return{d,ss,se,dur:se.reduce((a,s)=>a+durOf(s),0),vol:ss.reduce((a,s)=>a+setVol(s),0),cardio:cardioSum(ss),names};
 }
 function renderHistorico(){
   const el=$("#hist-body");if(!el)return;
@@ -255,8 +288,8 @@ function renderHistorico(){
   const days=[...trained].filter(d=>d.slice(0,7)===first.slice(0,7)).sort().reverse();
   let tl=days.length?`<ul class="tl">${days.map(d=>{const i=dayInfo(d),open=S.hist.open===d;
     let det="";
-    if(open){const g=groupSets(i.ss);det=g.length?g.map(x=>`<div style="margin-top:8px"><b>${esc(x.name)}</b>${x.sets.sort((a,b)=>a.no-b.no).map(s=>`<div class="muted small tnum">Série ${s.no}: ${kgTxt(s.kg)} kg × ${s.reps}</div>`).join("")}</div>`).join(""):`<p class="muted small">Sem séries registradas neste dia.</p>`;}
-    return `<li><button type="button" class="d" data-act="histday" data-d="${d}"><b>${esc(fmtLong(d))}</b><span class="muted small">${esc(i.names.join(", ")||"Treino")}</span><span class="muted small tnum">${i.dur?fmtDur(i.dur)+" · ":""}${i.ss.length} série${i.ss.length===1?"":"s"} · ${kFmt(i.vol)} kg movidos</span></button>${det}</li>`;}).join("")}</ul>`:`<p class="empty">Nenhum treino neste mês.</p>`;
+    if(open){const g=groupSets(i.ss);det=g.length?g.map(x=>`<div style="margin-top:8px"><b>${esc(x.name)}</b>${x.sets.sort((a,b)=>a.no-b.no).map(s=>`<div class="muted small tnum">Série ${s.no}: ${setTxt(s)}</div>`).join("")}</div>`).join(""):`<p class="muted small">Sem séries registradas neste dia.</p>`;}
+    return `<li><button type="button" class="d" data-act="histday" data-d="${d}"><b>${esc(fmtLong(d))}</b><span class="muted small">${esc(i.names.join(", ")||"Treino")}</span><span class="muted small tnum">${i.dur?fmtDur(i.dur)+" · ":""}${i.ss.length} série${i.ss.length===1?"":"s"}${i.vol||!i.cardio.n?" · "+kFmt(i.vol)+" kg movidos":""}${i.cardio.txt?" · cardio "+i.cardio.txt:""}</span></button>${det}</li>`;}).join("")}</ul>`:`<p class="empty">Nenhum treino neste mês.</p>`;
   const html=`<div class="card"><div class="mnav"><button class="btn ghost sm" type="button" data-act="histprev" aria-label="Mês anterior">‹</button><h3 class="cap">${esc(monthName(y,m))}</h3><button class="btn ghost sm" type="button" data-act="histnext" aria-label="Próximo mês">›</button></div><div class="dcal">${cal}</div></div><div class="card"><h3>Treinos do mês</h3>${tl}</div>`;
   if(S.sigs.hist===html)return;S.sigs.hist=html;el.innerHTML=html;
 }
@@ -274,7 +307,7 @@ function renderStTreinos(){
   const R=stRange(),per=S.st.per;needFrom(per==="todos"?"2000-01-01":R.a);
   const sets=mySets().filter(s=>s.date>=R.a&&s.date<=R.b),sess=mySess().filter(s=>s.date>=R.a&&s.date<=R.b);
   const days=new Set(sets.map(s=>s.date).concat(sess.map(s=>s.date))),tot=sess.reduce((a,s)=>a+durOf(s),0),withDur=sess.filter(s=>s.end&&durOf(s)>0).length;
-  const val=(s,k)=>k==="volume"?s.kg*s.reps:k==="reps"?s.reps:0;
+  const cs=cardioSum(sets),val=(s,k)=>k==="volume"?setVol(s):k==="km"?(isCardio(s)?s.kg:0):k==="reps"&&!isCardio(s)?s.reps:0;
   const mt=S.st.metric;let buckets=[];
   const mk=(key,l)=>({key,l,v:0});
   if(per==="semana"){for(let i=0;i<7;i++){const d=dayStr(dayNum(R.a)+i);buckets.push(mk(d,["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"][i]));}}
@@ -285,15 +318,15 @@ function renderStTreinos(){
   const bi=d=>idx.get(d.slice(0,kl));
   if(mt==="duracao")sess.forEach(s=>{const i=bi(s.date);if(i!=null)buckets[i].v+=durOf(s);});
   else sets.forEach(s=>{const i=bi(s.date);if(i!=null)buckets[i].v+=val(s,mt);});
-  const fmtB=mt==="duracao"?v=>Math.round(v)+" min":kFmt;
+  const fmtB=mt==="duracao"?v=>Math.round(v)+" min":mt==="km"?v=>String(Math.round(v*10)/10).replace(".",","):kFmt;
   const byG={};sets.forEach(s=>{const g=grpOfKey(s.key);byG[g]=(byG[g]||0)+1;});
   const parts=Object.entries(byG).sort((a,b)=>b[1]-a[1]).map(([g,v])=>({g,v,c:MCOL[g]||MCOL.Outros}));
   const byE=new Map();sets.forEach(s=>{const k=skey(s);if(!byE.has(k))byE.set(k,{k,key:s.key||"",n:s.name,c:0});byE.get(k).c++;});
   const exs=[...byE.values()].sort((a,b)=>b.c-a.c).slice(0,10);
   const nav=per==="todos"?"":`<div class="mnav"><button class="btn ghost sm" type="button" data-act="stoff" data-d="-1" aria-label="Período anterior">‹</button><b class="cap">${esc(R.label)}</b><button class="btn ghost sm" type="button" data-act="stoff" data-d="1" aria-label="Próximo período"${S.st.off>=0?" disabled":""}>›</button></div>`;
   const html=`<div class="pills">${[["semana","Semana"],["mes","Mês"],["ano","Ano"],["todos","Todos"]].map(([k,n])=>`<button type="button" class="pill" data-act="stper" data-p="${k}" aria-pressed="${per===k}">${n}</button>`).join("")}</div>${nav}
-   <div class="tiles"><div class="tile hl"><span class="muted small">Sessões</span><b class="tnum">${days.size}</b></div>${tot?`<div class="tile"><span class="muted small">Tempo total</span><b class="tnum">${(Math.round(tot/6)/10).toString().replace(".",",")} h</b></div><div class="tile"><span class="muted small">Duração média</span><b class="tnum">${withDur?fmtDur(tot/withDur):"—"}</b></div>`:""}<div class="tile"><span class="muted small">Séries concluídas</span><b class="tnum">${sets.length}</b></div></div>
-   <div class="card chartwrap"><div class="pills">${[["volume","Volume (kg)"],["reps","Repetições"],["duracao","Duração"]].map(([k,n])=>`<button type="button" class="pill" data-act="stmet" data-m="${k}" aria-pressed="${mt===k}">${n}</button>`).join("")}</div>${buckets.length?(()=>{const mn={volume:"Volume em kg",reps:"Repetições",duracao:"Duração dos treinos"}[mt],tot=buckets.reduce((a,x)=>a+x.v,0),top=buckets.reduce((m,x)=>x.v>m.v?x:m,buckets[0]);
+   <div class="tiles"><div class="tile hl"><span class="muted small">Sessões</span><b class="tnum">${days.size}</b></div>${tot?`<div class="tile"><span class="muted small">Tempo total</span><b class="tnum">${(Math.round(tot/6)/10).toString().replace(".",",")} h</b></div><div class="tile"><span class="muted small">Duração média</span><b class="tnum">${withDur?fmtDur(tot/withDur):"—"}</b></div>`:""}<div class="tile"><span class="muted small">Séries concluídas</span><b class="tnum">${sets.length}</b></div>${cs.txt?`<div class="tile"><span class="muted small">Cardio</span><b class="tnum">${cs.txt}</b></div>`:""}</div>
+   <div class="card chartwrap"><div class="pills">${[["volume","Volume (kg)"],["reps","Repetições"],["duracao","Duração"],...(cs.n||mt==="km"?[["km","Distância (km)"]]:[])].map(([k,n])=>`<button type="button" class="pill" data-act="stmet" data-m="${k}" aria-pressed="${mt===k}">${n}</button>`).join("")}</div>${buckets.length?(()=>{const mn={volume:"Volume em kg",reps:"Repetições",duracao:"Duração dos treinos",km:"Distância do cardio em km"}[mt],tot=buckets.reduce((a,x)=>a+x.v,0),top=buckets.reduce((m,x)=>x.v>m.v?x:m,buckets[0]);
       const desc=`${mn} por ${per==="semana"?"dia":per==="mes"?"dia":"mês"}, ${R.label}: total ${fmtB(tot)}`+(top.v>0?`; maior em ${top.l}, ${fmtB(top.v)}.`:".");
       return barsSVG(buckets,fmtB,desc)+dataTable(mn+", "+R.label,[per==="semana"||per==="mes"?"Dia":"Mês",mn],buckets.filter(x=>x.v>0).map(x=>[x.l,fmtB(x.v)]));})():`<p class="empty">Sem dados neste período.</p>`}</div>
    <div class="card"><h3>Séries por músculo</h3>${parts.length===1&&parts[0].g==="Outros"?`<p class="muted small">Os exercícios deste período foram digitados à mão e entram em “Outros”. Os do catálogo (com foto) aparecem aqui separados por músculo.</p>`:parts.length?donutSVG(parts,sets.length)+`<div class="legend2" style="margin-top:12px">${parts.map(x=>`<div style="--c:${x.c}"><span><b>${esc(x.g)}</b><span class="muted small tnum">${x.v} série${x.v>1?"s":""} · ${Math.round(x.v/sets.length*100)}%</span></span></div>`).join("")}</div>`:`<p class="empty">Sem séries neste período.</p>`}</div>
@@ -301,29 +334,39 @@ function renderStTreinos(){
   if(S.sigs.st===html)return;S.sigs.st=html;el.innerHTML=html;
 }
 
+let lastAdd={};
+function startSess(pl){if(!activeSess(pl.id))trIns("workout_sessions",{person:S.sel,date:todayStr(),plan_id:pl.id,plan_name:pl.name,started_at:new Date().toISOString()});}
+/* rola até o card do exercício, logo abaixo da barra do cronômetro */
+function showEx(ex){const el=document.querySelector(`#treino-body [data-exid="${CSS.escape(String(ex.id))}"]`),bar=$(".trbar");
+  if(el)window.scrollBy({top:el.getBoundingClientRect().top-(bar||$(".appbar")).getBoundingClientRect().bottom-12,behavior:"smooth"});}
 Object.assign(ACT,{
-  gotreino(b){S.tab="planos";S.exv=null;S.tr.plan=b.dataset.id||null;S.tr.edit=false;S.tr.pick=false;S.tr.built=false;S.tr.mode=S.tr.plan&&activeSess(S.tr.plan)?"session":"view";store();renderAll();window.scrollTo({top:0});},
-  openplan(b){S.tr.plan=b.dataset.id;S.tr.edit=false;S.tr.mode=activeSess(b.dataset.id)?"session":"view";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
+  gotreino(b){S.tab="planos";S.exv=null;S.tr.plan=rid(b.dataset.id)||null;S.tr.edit=false;S.tr.pick=false;S.tr.built=false;S.tr.mode=S.tr.plan&&activeSess(S.tr.plan)?"session":"view";store();renderAll();window.scrollTo({top:0});},
+  openplan(b){S.tr.plan=rid(b.dataset.id);S.tr.edit=false;S.tr.mode=activeSess(S.tr.plan)?"session":"view";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   trback(){S.tr.plan=null;S.tr.edit=false;S.tr.mode="view";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   tredit(){S.tr.edit=!S.tr.edit;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   trpause(){S.tr.mode="view";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
-  async trstart(b){const pl=(S.plans[S.sel]||[]).find(x=>x.id===b.dataset.id);if(!pl)return;
-    if(!activeSess(pl.id)){const ok=await omut({table:"workout_sessions",op:"insert",loader:"sessions",row:{person:S.sel,date:todayStr(),plan_id:pl.id,plan_name:pl.name,started_at:new Date().toISOString()}});if(!ok)return;}
-    S.tr.mode="session";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
-  async trfinish(){const act=activeSess(S.tr.plan);
-    if(act){const ok=await omut({table:"workout_sessions",op:"update",loader:"sessions",row:{ended_at:new Date().toISOString()},eq:{person:act.person,date:act.date,plan_id:act.plan,ended_at:null}},"Treino finalizado. Bom trabalho!");if(!ok)return;}
+  trstart(b){const id=rid(b.dataset.id),pl=(S.plans[S.sel]||[]).find(x=>x.id===id);if(!pl)return;
+    startSess(pl);S.tr.mode="session";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
+  trfinish(){const act=activeSess(S.tr.plan);
+    if(act){trUpd("workout_sessions",act.id,{ended_at:new Date().toISOString()});toast("Treino finalizado. Bom trabalho!");}
     endRest(false);S.tr.plan=null;S.tr.mode="view";S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
-  async addset(b){
-    const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),ex=pl&&pl.exs.find(x=>String(x.id)===b.dataset.id);if(!ex)return;
-    const kgv=parseFloat(String($("#kg-"+ex.id).value).replace(",",".")),reps=parseInt($("#rp-"+ex.id).value,10);
-    if(!(reps>0)){toast("Informe as repetições.");return;}
-    const kg=isFinite(kgv)&&kgv>=0?kgv:0,no=S.sets.filter(s=>s.person===S.sel&&s.date===todayStr()&&skey(s)===skey(ex)).length+1;
-    unlockAudio();
-    if(!activeSess(pl.id))await omut({table:"workout_sessions",op:"insert",loader:"sessions",row:{person:S.sel,date:todayStr(),plan_id:pl.id,plan_name:pl.name,started_at:new Date().toISOString()}});
-    const ok=await omut({table:"workout_sets",op:"insert",loader:"sets",row:{person:S.sel,date:todayStr(),plan_id:pl.id,ex_key:ex.key,ex_name:ex.name,set_no:no,reps,kg,created_at:new Date().toISOString()}});
-    if(ok){delete S.draft["kg-"+ex.id];delete S.draft["rp-"+ex.id];S.sigs.treino="";renderTreino();
-      if(no>=ex.sets)toast(ex.name+": todas as séries feitas!");
-      startRest(ex.rest);}},
+  /* a série aparece na hora: grava no celular e envia por trás */
+  addset(b){
+    const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan),id=String(rid(b.dataset.id)),i=pl?pl.exs.findIndex(x=>String(x.id)===id):-1,ex=pl&&pl.exs[i];if(!ex)return;
+    if(lastAdd.id===id&&Date.now()-lastAdd.t<400)return; // toque duplo sem querer
+    const v=readSet("kg-"+b.dataset.id,"rp-"+b.dataset.id,ex);if(!v)return;
+    lastAdd={id,t:Date.now()};
+    const today=todayStr(),count=x=>S.sets.filter(s=>s.person===S.sel&&s.date===today&&skey(s)===skey(x)).length,no=count(ex)+1;
+    unlockAudio();startSess(pl);
+    trIns("workout_sets",{person:S.sel,date:today,plan_id:pl.id,ex_key:ex.key,ex_name:ex.name,set_no:no,...v,created_at:new Date().toISOString()});
+    [ex.id,b.dataset.id].forEach(k=>{delete S.draft["kg-"+k];delete S.draft["rp-"+k];});trRefresh();
+    if(no>=ex.sets)toast(ex.name+(isCardio(ex)?": feito!":": todas as séries feitas!"));
+    /* superserie: vai direto para o próximo do grupo que ainda não fez esta volta; o descanso vem no fim da volta */
+    const ss=ssRuns(pl)[i];
+    if(ss){const g=pl.exs.slice(ss.from,ss.from+ss.n),next=g.slice(ss.i+1).concat(g.slice(0,ss.i)).find(x=>count(x)<Math.min(no,x.sets));
+      if(next){endRest(false);toast("Sem descanso: agora "+next.name+".");showEx(next);return;}
+      startRest(Math.max(...g.map(x=>x.rest)));const more=g.find(x=>count(x)<x.sets);if(more)showEx(more);return;}
+    startRest(ex.rest);},
   openex(b){S.exv={k:b.dataset.k,key:b.dataset.key||null,name:b.dataset.n,tab:"resumo",per:"90",from:S.tab};S.tab="planos";S.sigs.treino="";store();renderAll();window.scrollTo({top:0});},
   exvback(){const f=S.exv&&S.exv.from;S.exv=null;if(f)S.tab=f;S.sigs.treino="";renderAll();window.scrollTo({top:0});},
   exvtab(b){S.exv.tab=b.dataset.t;S.sigs.treino="";renderTreino();},

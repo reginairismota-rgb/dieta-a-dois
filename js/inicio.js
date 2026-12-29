@@ -61,6 +61,7 @@ function startRealtime(){
   const reload={foods_custom:"foods",people:"people",weights:"weights",meals:"meals",meal_log:"log",shopping:"shopping",day_types:"dayTypes",meal_times:"mealTimes",week_plan:"week",day_overrides:"over",workout_plans:"plans",plan_exercises:"plans",workout_schedule:"wsched",workout_sets:"sets",workout_sessions:"sessions",recipes_custom:"custom",diet_plan:"diet",fin_income:"fin",fin_income_months:"fin",fin_categories:"fin",fin_expenses:"fin",fin_settlements:"fin",fin_bills:"fin",fin_bill_payments:"fin",fin_goals:"fin",fin_goal_moves:"fin",fin_inbox:"fin",fin_merchant_rules:"fin"},timers={};
   const onChange=p=>{
     const n=reload[p.table];if(!n)return;
+    if(TRT[p.table]){trEvent(p);return;}
     clearTimeout(timers[n]);timers[n]=setTimeout(()=>load(n),200);
     if(p.table==="shopping"&&p.eventType==="UPDATE"&&p.new&&p.new.bought&&p.new.bought_by&&p.new.bought_by!==S.me&&S.people[p.new.bought_by]){
       if(S.tab!=="compras")S.dot=true;toast(S.people[p.new.bought_by].name+" comprou: "+p.new.name,5000);}
@@ -154,6 +155,7 @@ function watchUpdates(reg){
 function showUpdate(){const el=$("#update");if(el)el.hidden=false;}
 ACT.appupdate=()=>{location.reload();};
 async function start(){
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){} // pede para o celular não apagar a cópia local
   if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").then(watchUpdates).catch(()=>{});
   const C=window.APP_CONFIG||{};
   if(!C.SUPABASE_URL||!C.SUPABASE_ANON_KEY||/COLE|xxxx/i.test(C.SUPABASE_URL+C.SUPABASE_ANON_KEY)){show("need");return;}

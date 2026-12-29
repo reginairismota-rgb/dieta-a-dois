@@ -83,7 +83,7 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=58;
+const APP_VERSION=59;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
@@ -147,12 +147,12 @@ const LOAD={
   async mealTimes(){const m={};(await q(S.sb.from("meal_times").select("*"))).forEach(r=>{(m[r.day_type_id]=m[r.day_type_id]||{})[r.meal_id]=String(r.time).slice(0,5);});S.mealTimes=m;},
   async week(){const w={a:{},b:{}};(await q(S.sb.from("week_plan").select("*"))).forEach(r=>{if(w[r.person])w[r.person][r.dow]=r.day_type_id;});S.week=w;},
   async over(){const o={a:{},b:{}};(await q(S.sb.from("day_overrides").select("*").gte("date",S.histFrom))).forEach(r=>{if(o[r.person])o[r.person][r.date]=r.day_type_id;});S.over=o;},
-  async plans(){const m={a:[],b:[]};const ps=await q(S.sb.from("workout_plans").select("*").order("position"));const es=await q(S.sb.from("plan_exercises").select("*").order("position"));if(es.length)S.exImgOk=es.some(r=>"img_key" in r);
+  async plans(){const m={a:[],b:[]};const [ps,es]=await trFresh(()=>Promise.all([q(S.sb.from("workout_plans").select("*").order("position")),q(S.sb.from("plan_exercises").select("*").order("position"))]));if(es.length){S.exImgOk=es.some(r=>"img_key" in r);S.exSsOk=es.some(r=>"superset" in r);}
     ps.forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name,exs:[]});});
-    es.forEach(e=>{for(const p of ["a","b"]){const pl=m[p].find(x=>x.id===e.plan_id);if(pl){pl.exs.push({id:e.id,pos:e.position,key:e.ex_key,name:e.ex_name,sets:e.sets,reps:e.reps,rest:e.rest_s,img:e.img_key||null});break;}}});S.plans=m;},
-  async wsched(){const m={a:[],b:[]};(await q(S.sb.from("workout_schedule").select("*"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,dow:r.dow,time:String(r.time).slice(0,5),plan:r.plan_id,remind:r.remind});});S.wsched=m;},
-  async sets(){S.sets=(await qAll(()=>S.sb.from("workout_sets").select("*").gte("date",S.histFrom).order("date").order("created_at").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at}));},
-  async sessions(){S.sessions=(await qAll(()=>S.sb.from("workout_sessions").select("*").gte("date",S.histFrom).order("started_at").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:r.ended_at}));},
+    es.forEach(e=>{for(const p of ["a","b"]){const pl=m[p].find(x=>x.id===e.plan_id);if(pl){pl.exs.push({id:e.id,pos:e.position,key:e.ex_key,name:e.ex_name,sets:e.sets,reps:e.reps,rest:e.rest_s,img:e.img_key||null,ss:e.superset||null});break;}}});S.plans=m;applyPending();ssMigrate();cacheExImgs();},
+  async wsched(){const m={a:[],b:[]};(await trFresh(()=>q(S.sb.from("workout_schedule").select("*")))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,dow:r.dow,time:String(r.time).slice(0,5),plan:r.plan_id,remind:r.remind});});S.wsched=m;applyPending();},
+  async sets(){S.sets=(await trFresh(()=>qAll(()=>S.sb.from("workout_sets").select("*").gte("date",S.histFrom).order("date").order("created_at").order("id")))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at}));applyPending();},
+  async sessions(){S.sessions=(await trFresh(()=>qAll(()=>S.sb.from("workout_sessions").select("*").gte("date",S.histFrom).order("started_at").order("id")))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:r.ended_at}));applyPending();},
   async fin(){await finLoad();},
   async diet(){try{const m={a:[],b:[]};(await q(S.sb.from("diet_plan").select("*").order("position").order("id"))).forEach(x=>{if(m[x.person])m[x.person].push({id:x.id,meal:x.meal,food:x.food,qty:x.qty||"",kcal:Number(x.kcal)||0,prot:Number(x.protein)||0,carb:Number(x.carbs)||0,fat:Number(x.fat)||0,pos:x.position});});S.diet=m;S.dietOk=true;}catch(e){console.warn("diet_plan",e);S.diet={a:[],b:[]};S.dietOk=false;}},
   async custom(){S.custom=(await q(S.sb.from("recipes_custom").select("*").order("created_at"))).map(r=>({...(r.data||{}),id:"c-"+r.id,cid:r.id,custom:true,by:r.person}));}
@@ -190,10 +190,12 @@ const isNetErr=e=>!navigator.onLine||/failed to fetch|fetch failed|networkerror|
 const isAuthErr=e=>!!e&&(e.code==="PGRST301"||e.status===401||/JWT/i.test(e.message||""));
 const saveErr=e=>e&&e.code==="23505"?"Esse item já existe.":isAuthErr(e)?"Sessão expirada. Saia e entre de novo.":isNetErr(e)?"Sem internet: isto só pode ser salvo com conexão.":"Não consegui salvar. Confira a internet.";
 /* cópia dos dados: o app abre com ela quando está sem internet */
-const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","dayTypes","mealTimes","week","over","plans","exImgOk","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
+const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","dayTypes","mealTimes","week","over","plans","exImgOk","exSsOk","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
 const snapKey=()=>"dad-snap-"+(S.couple?S.couple.id:"single");
-function snapSave(){try{const o={t:Date.now()};SNAP_KEYS.forEach(k=>{o[k]=S[k];});
+/* keep: os dados não vieram agora do banco, então mantém a hora da última carga */
+function snapSave(keep){try{const o={t:keep&&S.snapAt||Date.now()};S.snapAt=o.t;SNAP_KEYS.forEach(k=>{o[k]=S[k];});
   ["weights","logAll","sets","sessions"].forEach(k=>{o[k]=o[k].filter(x=>!x.pend);});
+  o.plans={};o.wsched={};["a","b"].forEach(p=>{o.plans[p]=S.plans[p].filter(x=>!x.pend).map(pl=>({...pl,exs:pl.exs.filter(x=>!x.pend)}));o.wsched[p]=S.wsched[p].filter(x=>!x.pend);});
   localStorage.setItem(snapKey(),JSON.stringify(o));}catch(e){console.warn("Não consegui guardar a cópia local",e);}}
 function snapLoad(){try{const o=JSON.parse(localStorage.getItem(snapKey())||"null");if(!o||!o.t)return 0;
   const month=S.fin.month;SNAP_KEYS.forEach(k=>{if(o[k]!==undefined)S[k]=o[k];});S.fin.month=month;
@@ -220,7 +222,7 @@ async function omut(o,okMsg,quiet){
     /* a mesma marcação (ou o mesmo preço) de um item de compra, ou o mesmo peso do dia: só vale a última */
     if(o.table==="shopping"&&o.op==="update"&&o.eq.id!=null){const ks=Object.keys(o.row).sort().join();
       OQ=OQ.filter(x=>!(x.table==="shopping"&&x.op==="update"&&x.eq.id===o.eq.id&&Object.keys(x.row).sort().join()===ks));}
-    if(o.table==="weights")OQ=OQ.filter(x=>!(x.table==="weights"&&x.row.person===o.row.person&&x.row.date===o.row.date));
+    if(o.table==="weights")OQ=OQ.filter(x=>!(x.table==="weights"&&(x.row||x.eq).person===(o.row||o.eq).person&&(x.row||x.eq).date===(o.row||o.eq).date));
     OQ.push(o);oqSave();applyPending();sched();
     if(!quiet)toast((okMsg?okMsg+" ":"")+"Sem internet: ficou salvo no celular e vai ser enviado quando a conexão voltar.",4500);
     else if(okMsg)toast(okMsg);
@@ -245,14 +247,11 @@ function localPrices(){try{const o=JSON.parse(localStorage.getItem(priceKey())||
 function localPriceSet(id,v){try{const o=localPrices();if(v==null)delete o[id];else o[id]=v;localStorage.setItem(priceKey(),JSON.stringify(o));}catch(e){}}
 /* põe na tela o que ainda está na fila (cada recarga do servidor apagaria) */
 function applyPending(){
-  S.weights=S.weights.filter(x=>!x.pend);S.logAll=S.logAll.filter(x=>!x.pend);S.sets=S.sets.filter(x=>!x.pend);S.sessions=S.sessions.filter(x=>!x.pend);
+  S.weights=S.weights.filter(x=>!x.pend);S.logAll=S.logAll.filter(x=>!x.pend);S.sets=S.sets.filter(x=>!x.pend);S.sessions=S.sessions.filter(x=>!x.pend);trStrip();
   for(const o of OQ){const r=o.row,id="tmp-"+o.qid;
-    if(o.table==="weights"){S.weights=S.weights.filter(w=>!(w.person===r.person&&w.date===r.date));S.weights.push({person:r.person,date:r.date,kg:Number(r.kg),pend:true});}
+    if(TRT[o.table])trApply(o);
+    else if(o.table==="weights"){const k=r||o.eq;S.weights=S.weights.filter(w=>!(w.person===k.person&&w.date===k.date));if(r)S.weights.push({person:r.person,date:r.date,kg:Number(r.kg),pend:true});}
     else if(o.table==="meal_log")S.logAll.push({id,person:r.person,date:r.date,slot_id:r.slot_id==null||r.slot_id===""?null:isNaN(+r.slot_id)?r.slot_id:+r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein)||0,carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5),pend:true});
-    else if(o.table==="workout_sets")S.sets.push({id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at,pend:true});
-    else if(o.table==="workout_sessions"){
-      if(o.op==="insert")S.sessions.push({id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:null,pend:true});
-      else S.sessions.forEach(x=>{if(x.person===o.eq.person&&x.date===o.eq.date&&x.plan===o.eq.plan_id&&!x.end)x.end=r.ended_at;});}
     else if(o.table==="shopping")shopApply(o);
   }
   S.log=S.logAll.filter(x=>x.date===S.day);
@@ -260,25 +259,42 @@ function applyPending(){
 /* apagar ou corrigir algo que ainda não foi enviado: mexe só na fila */
 function pendEdit(id,fn){id=String(id);if(!id.startsWith("tmp-"))return false;const i=OQ.findIndex(o=>o.qid===id.slice(4));
   if(i>=0){fn(OQ[i],i);oqSave();applyPending();sched();}return true;}
-/* envia a fila, na ordem; para no primeiro erro de rede */
-let flushing=false;
-async function flushQueue(){
-  if(flushing||!OQ.length||!S.sb||!navigator.onLine)return;flushing=true;
-  const touched=new Set();let sent=0,dropped=0;
-  try{while(OQ.length){const o=OQ[0];let r;try{r=await oqQuery(o);}catch(e){r={error:e};}
-      if(r.error){if(isNetErr(r.error)||isAuthErr(r.error))break;console.error("Registro descartado",o,r.error);dropped++;}else sent++;
-      OQ.shift();oqSave();touched.add(o.loader);}}
+/* envia a fila, na ordem; para no primeiro erro de rede e tenta de novo daqui a pouco */
+let flushing=false,flushP=Promise.resolve(),oqFail=false,oqTry=0,oqT=null;
+function flushQueue(){
+  if(flushing)return flushP;if(!OQ.length||!S.sb||!navigator.onLine)return Promise.resolve();
+  flushing=true;clearTimeout(oqT);return flushP=flushRun();}
+async function flushRun(){
+  const touched=new Set(),was=oqFail;let sent=0,dropped=0,stop=false;
+  try{while(OQ.length){const o=OQ[0],tr=!!TRT[o.table];let r;
+      try{r=await(tr?trSend(o):oqQuery(o));}catch(e){r={error:e};}
+      if(r.error){
+        if(isNetErr(r.error)||isAuthErr(r.error)){stop=true;break;}
+        if(tr&&(r.status>=500||r.status===429)&&(o.tries=(o.tries||0)+1)<30){stop=true;break;} // banco fora do ar: não perde o registro
+        if(tr&&trFix(o,r.error)){
+          if(o.op!=="update"||Object.keys(o.row).length){oqSave();continue;}
+          OQ.splice(OQ.indexOf(o),1);oqSave();continue;}
+        console.error("Registro descartado",o,r.error);dropped++;touched.add(o.loader);}
+      else sent++;
+      const i=OQ.indexOf(o);if(i>=0)OQ.splice(i,1);
+      if(!r.error&&tr){trDone(o,r.data);if(o.table==="workout_plans"&&o.op==="delete")touched.add("wsched");}
+      else touched.add(o.loader);
+      oqSave();}}
   finally{flushing=false;}
+  oqFail=stop;
+  if(stop){oqTry++;clearTimeout(oqT);oqT=setTimeout(flushQueue,Math.min(60000,2500*2**oqTry));}else oqTry=0;
   if(touched.size)await load(...touched);
+  if(sent)snapSoon();
   if(dropped)toast(dropped+" registro(s) feito(s) sem internet não puderam ser salvos (já existiam ou foram recusados).",6000);
-  else if(sent)toast(sent===1?"O registro feito sem internet foi enviado.":sent+" registros feitos sem internet foram enviados.");
-  renderNet();
+  else if(sent&&was&&!stop)toast(sent===1?"O registro feito sem internet foi enviado.":sent+" registros feitos sem internet foram enviados.");
+  trPaint();
 }
-function renderNet(){const el=$("#netpill");if(!el)return;const n=OQ.length,off=!navigator.onLine||!!S.offline;
+/* com internet, o envio leva um instante: só mostra a contagem se ele parou ou está demorando */
+function renderNet(){const el=$("#netpill");if(!el)return;const off=!navigator.onLine||!!S.offline||oqFail,n=off||(OQ.length&&Date.now()-Date.parse(OQ[0].at)>8000)?OQ.length:0;
   el.hidden=!n&&!off;el.classList.toggle("sync",!off);
   el.textContent=n?(n===1?"1 para enviar":n+" para enviar"):"Sem internet";
   el.setAttribute("aria-label",(off?"Sem internet. ":"")+(n?n+" registro(s) aguardando envio. Toque para enviar agora.":""));}
-const pendTag=x=>x&&x.pend?' <span class="pendtag">aguardando envio</span>':"";
+const pendTag=x=>x&&x.pend&&(!navigator.onLine||S.offline||oqFail)?' <span class="pendtag">aguardando envio</span>':"";
 const STALE_MS=5*60*1000;
 /* ao voltar para o app: só recarrega se o tempo real caiu, se passou um tempo ou se virou o dia */
 function refreshIfStale(){flushQueue();if(!rtOk||Date.now()-lastFull>STALE_MS||lastFullDay!==todayStr())refreshAll();}
