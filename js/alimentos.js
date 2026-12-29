@@ -63,25 +63,33 @@ Object.assign(ACT,{
   plate(){const p=$("#plate");p.hidden=!p.hidden;if(!p.hidden){plResults();plRows();$("#pl-q").focus({preventScroll:true});}},
   plateadd(b){const f=S.plRes[+b.dataset.i];if(!f)return;S.plate.push({n:f[0],k:f[1],p:f[2],c:f[3],f:f[4],g:f[6]||100,u:f[7]?"ml":"gramas"});plRows();},
   platedel(b){S.plate.splice(+b.dataset.i,1);plRows();},
-  plateclear(){S.plate=[];plRows();},
+  plateclear(){S.plate=[];bcFound(null);plRows();},
   plateuse(){
     if(!S.plate.length){toast("Adicione ao menos um alimento ao prato.");return;}
     const t=plTotals();
     $("#lf-name").value=S.plate.map(x=>x.n.split(" (")[0].toLowerCase()).join(", ").slice(0,80);
     $("#lf-kcal").value=Math.round(t.k);$("#lf-prot").value=r1(t.p);$("#lf-carb").value=r1(t.c);$("#lf-fat").value=r1(t.f);
     if(!$("#lf-time").value)$("#lf-time").value=nowHM();
-    $("#plate").hidden=true;S.plate=[];
+    $("#plate").hidden=true;S.plate=[];bcReset();
     $("#lf-slot").scrollIntoView({behavior:"smooth",block:"start"});toast("Calorias e macros calculados. Escolha a refeição e toque em Registrar.",4500);},
   async plcustom(){
     const n=$("#plc-n").value.trim(),f=id=>parseFloat(String($(id).value).replace(",","."))||0,k=f("#plc-k"),liq=$("#plc-l").checked;
     if(!n||!(k>=0)){toast("Informe o nome e as calorias por 100 g (ou 100 ml).");return;}
     const item=[n,k,f("#plc-p"),f("#plc-c"),f("#plc-f"),"Meus alimentos",100,liq?1:0];
-    let where="neste celular";
-    if(S.foodsOk){if(customFoods().some(x=>norm(x[0])===norm(n)))where="no app (já existia)";
+    let where="neste celular";const code=BC.code;
+    if(code){ // produto do leitor (codigo.js): guarda com o código e corrige o que já existir
+      const col=S.foodsOk&&await bcColOk();
+      if(S.foodsOk){const old=(S.foods||[]).find(x=>x[9]===code)||(S.foods||[]).find(x=>!x[9]&&norm(x[0])===norm(n));
+        const row={name:n,kcal:k,protein:item[2],carbs:item[3],fat:item[4],liquid:liq,...(col?{barcode:code}:{})},t=S.sb.from("foods_custom");
+        if(!await mut(old?t.update(row).eq("id",old[8]):t.insert({...row,created_by:S.me}),["foods"]))return;}
+      else{const list=localFoods().filter(x=>norm(x[0])!==norm(n));list.push(item);try{localStorage.setItem("dad-foods2",JSON.stringify(list));}catch(e){}}
+      if(col)where="no app, para vocês dois";else{bcLocalSet(code,item);if(S.foodsOk)where="no app; o código, só neste celular";}}
+    else if(S.foodsOk){if(customFoods().some(x=>norm(x[0])===norm(n)))where="no app (já existia)";
       else if(await mut(S.sb.from("foods_custom").insert({name:n,kcal:k,protein:item[2],carbs:item[3],fat:item[4],liquid:liq,created_by:S.me}),["foods"]))where="no app, para vocês dois";
       else return;}
     else{const list=localFoods();list.push(item);try{localStorage.setItem("dad-foods2",JSON.stringify(list));}catch(e){}}
-    S.plate.push({n,k,p:item[2],c:item[3],f:item[4],g:100,u:liq?"ml":"gramas"});["#plc-n","#plc-k","#plc-p","#plc-c","#plc-f"].forEach(s=>$(s).value="");$("#plc-l").checked=false;plRows();toast("Alimento adicionado e guardado "+where+".");},
+    const it={n,k,p:item[2],c:item[3],f:item[4],g:100,u:liq?"ml":"gramas",bc:code},had=code?S.plate.findIndex(x=>x.bc===code):-1;
+    if(had>=0){it.g=S.plate[had].g;S.plate[had]=it;}else S.plate.push(it);bcReset();["#plc-n","#plc-k","#plc-p","#plc-c","#plc-f"].forEach(s=>$(s).value="");$("#plc-l").checked=false;plRows();toast("Alimento adicionado e guardado "+where+".");},
   async usecalc(b){await mut(S.sb.from("people").update({kcal:+b.dataset.k,protein:+b.dataset.p,carbs:+b.dataset.c,fat:+b.dataset.f}).eq("id",S.sel),["people"],"Meta atualizada: "+b.dataset.k+" kcal, P "+b.dataset.p+" g, C "+b.dataset.c+" g, G "+b.dataset.f+" g.");}
 });
 

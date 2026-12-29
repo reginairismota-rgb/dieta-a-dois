@@ -418,13 +418,21 @@
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head"><h2 id="sh-meal-t">Registrar o que comi</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
     <div class="sheet-body">
-      <div><button type="button" class="btn ghost sm" data-act="plate">Montar prato</button></div>
+      <div class="row"><button type="button" class="btn ghost sm" data-act="plate">Montar prato</button><button type="button" class="btn ghost sm" data-act="bcopen">Ler código de barras</button></div>
+      <div id="bc" class="card plate" hidden>
+        <div id="bc-cam" hidden><video id="bc-v" playsinline muted aria-label="Imagem da câmera"></video><i aria-hidden="true"></i></div>
+        <p class="small" id="bc-msg" role="status"></p>
+        <form class="row" id="bc-f"><label class="field-sm grow">Ou digite o número<input type="text" id="bc-n" inputmode="numeric" maxlength="20" placeholder="Ex.: 7891234567895" autocomplete="off"></label><button class="btn ghost sm" type="submit">Buscar</button></form>
+        <div class="row"><label class="btn ghost sm bc-img">Tirar foto do código<input type="file" id="bc-img" accept="image/*" capture="environment"></label><button class="btn ghost sm" type="button" data-act="bcclose">Fechar leitor</button></div>
+      </div>
       <div id="plate" class="card plate" hidden>
         <label class="field-sm">Buscar alimento<input type="text" id="pl-q" placeholder="Ex.: arroz, frango, banana" autocomplete="off"></label>
         <div class="tags" id="pl-res"></div>
+        <div id="bc-found" hidden><p class="small" id="bc-found-t" role="status"></p><button type="button" class="btn ghost sm" data-act="bcfix">Corrigir valores</button></div>
         <div id="pl-rows"></div>
         <b class="tnum" id="pl-tot"></b>
-        <details><summary>Outro alimento</summary>
+        <details id="plc"><summary>Outro alimento</summary>
+          <div class="row spread" id="plc-bc" hidden><span class="small muted tnum" id="plc-bc-t"></span><button class="x" type="button" data-act="bcunlink" aria-label="Não ligar este alimento ao código">×</button></div>
           <div class="row tight"><label class="grow small muted">Nome<input type="text" id="plc-n" autocomplete="off"></label><label class="grow small muted">kcal em 100 g/ml<input type="number" inputmode="decimal" id="plc-k"></label><label class="grow small muted">Proteína<input type="number" inputmode="decimal" id="plc-p"></label><label class="grow small muted">Carboidrato<input type="number" inputmode="decimal" id="plc-c"></label><label class="grow small muted">Gordura<input type="number" inputmode="decimal" id="plc-f"></label></div>
           <label class="sw mt8"><input type="checkbox" id="plc-l"><span>É líquido (medir em ml)</span></label>
           <div class="mt8"><button type="button" class="btn ghost sm" data-act="plcustom">Adicionar ao prato</button></div>
@@ -550,6 +558,7 @@
 <script src="js/voltar.js"></script>
 <script src="js/dados.js"></script>
 <script src="js/alimentos.js"></script>
+<script src="js/codigo.js"></script>
 <script src="js/ofx.js"></script>
 <script src="js/financas.js"></script>
 <script src="js/relatorio.js"></script>
