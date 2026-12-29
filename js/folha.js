@@ -15,9 +15,9 @@ function openSheet(id){
   if(id==="sh-peso"&&!$("#wf-date").value)$("#wf-date").value=todayStr();
   sheetFrom=document.activeElement;S.sheet=id;el.hidden=false;el.querySelector(".sheet-body").scrollTop=0;
   document.body.classList.add("sheet-open");renderFab();
-  /* o primeiro campo de texto já vem com o cursor, para digitar direto */
+  /* o primeiro campo de texto já vem com o cursor, para digitar direto (menos se a pessoa já tocou em outro campo) */
   const first=[...el.querySelectorAll("input[type=text],input[type=number],input:not([type])")].find(shown);
-  if(first)setTimeout(()=>{if(S.sheet===id)try{first.focus({preventScroll:true});}catch(e){}},60);
+  if(first)setTimeout(()=>{if(S.sheet===id&&!(el.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea")))try{first.focus({preventScroll:true});}catch(e){}},60);
 }
 function closeSheet(quiet){
   if(S.fin)S.fin.inboxId=null; // gasto detectado sendo lançado pela folha (financas.js)

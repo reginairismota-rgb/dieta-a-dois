@@ -48,6 +48,8 @@ test("abas: Corpo fica no Treino, abre de onde parou e cabe em 360 px", async ()
     assert.equal(await page.getAttribute("nav.tabs [data-g=treino]", "aria-current"), "page");
     for (const t of ["refeicoes", "planos"]) {
       await page.evaluate((x) => goTab(x), t);
+      /* espera o sublinhado terminar de deslizar: no caminho ele passa um pouco da borda */
+      await page.evaluate(() => Promise.all(document.getElementById("subnav").getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
       const fit = await page.$$eval("#subnav button", (bs) => { const sn = document.getElementById("subnav"), r = sn.getBoundingClientRect();
         return { n: bs.length, strip: sn.scrollWidth <= sn.clientWidth, cut: bs.filter((b) => { const q = b.getBoundingClientRect(); return q.left < r.left - 0.5 || q.right > r.right + 0.5 || b.scrollWidth > b.clientWidth; }).map((b) => b.textContent) }; });
       assert.deepEqual(fit, { n: 4, strip: true, cut: [] }, "as 4 abas cabem em 360 px (" + t + ")");
@@ -883,6 +885,8 @@ test("gasto da outra pessoa que eu paguei: entra só no acerto e nos gastos dela
     const { page, mock } = app;
     await page.evaluate(() => { S.tab = "fgastos"; renderAll(); openSheet("sh-gasto"); });
     await page.waitForSelector("#sh-gasto:not([hidden])");
+    /* tocar logo em outro campo: o cursor automático da folha não pode roubar o foco no meio da digitação */
+    assert.equal(await page.evaluate(async () => { closeSheet(true); openSheet("sh-gasto"); document.getElementById("ff-desc").focus(); await new Promise((r) => setTimeout(r, 120)); return document.activeElement.id; }), "ff-desc");
     assert.equal(await page.textContent("#ff-scope-other"), "De Beto (eu paguei)");
     await page.fill("#ff-amt", "50");
     await page.fill("#ff-desc", "Remédio do Beto");
