@@ -1197,3 +1197,128 @@ test("imagem de referência: sem o exercicio_imagem.sql, a escolha fica neste ce
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
+
+/* ---------- leitor de código de barras ---------- */
+/* câmera simulada: um canvas com o EAN-13 desenhado. O leitor é o zxing-wasm de verdade, vindo do npm em vez do CDN */
+const fakeCam = (code) => `
+  window.__draw = (code) => { const L=["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"],
+    P=["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLL","LGLGLG","LGLGGL","LGGLGL"], inv=(s)=>[...s].map((b)=>b==="1"?"0":"1").join("");
+    const d=[...code].map(Number); let b="101"; for(let i=1;i<7;i++){const l=L[d[i]]; b+=P[d[0]][i-1]==="L"?l:[...inv(l)].reverse().join("");}
+    b+="01010"; for(let i=7;i<13;i++) b+=inv(L[d[i]]); b+="101";
+    const c=document.createElement("canvas"); c.width=640; c.height=480; const x=c.getContext("2d");
+    const paint=()=>{x.fillStyle="#ddd";x.fillRect(0,0,640,480);x.fillStyle="#fff";x.fillRect(80,120,480,240);x.fillStyle="#000";[...b].forEach((v,i)=>{if(v==="1")x.fillRect(130+i*4,140,4,200);});};
+    paint(); c.__paint=paint; return c; };
+  navigator.mediaDevices.getUserMedia = async () => { const c=window.__draw("${code}"); setInterval(c.__paint,60); const s=c.captureStream(15); window.__cam=s; return s; };`;
+async function mockScan(page, products) {
+  const asked = [], head = { "access-control-allow-origin": "*" };
+  await page.route(/cdn\.jsdelivr\.net\/npm\/zxing-wasm@/, (r) => {
+    const [, ver, file] = r.request().url().match(/zxing-wasm@([^/]+)\/(.+)$/);
+    assert.equal(ver, require("../package.json").devDependencies["zxing-wasm"], "mesma versão em js/codigo.js e package.json");
+    return r.fulfill({ path: require("path").join(__dirname, "../node_modules/zxing-wasm", file), headers: { ...head, "content-type": file.endsWith(".wasm") ? "application/wasm" : "application/javascript" } });
+  });
+  await page.route(/openfoodfacts\.org/, (r) => {
+    const code = r.request().url().match(/product\/(\d+)/)[1]; asked.push(code); const p = products[code];
+    return p === "erro" ? r.abort() : r.fulfill({ status: p ? 200 : 404, headers: head, contentType: "application/json", body: JSON.stringify(p ? { status: 1, product: p } : { status: 0 }) });
+  });
+  return asked;
+}
+const ACHOC = { product_name: "Achocolatado em pó", brands: "Marca X, Outra", serving_quantity: "20", serving_size: "20 g", nutriments: { "energy-kcal_100g": 380, proteins_100g: 4, carbohydrates_100g: 85.25, fat_100g: 2 } };
+const typeCode = async (page, c) => { await page.fill("#bc-n", c); await page.click("#bc-f button"); };
+
+test("código de barras: a câmera lê, o produto entra no prato e vai para o registro", async () => {
+  const app = await openApp(server, { db: { ...baseDb(), foods_custom: [] }, init: fakeCam("7891000100103") });
+  try {
+    const { page } = app, asked = await mockScan(page, { "7891000100103": ACHOC });
+    await page.evaluate(() => { goTab("refeicoes"); openSheet("sh-meal"); });
+    await page.click("[data-act=bcopen]");
+    await page.waitForSelector("#bc-found:not([hidden])");
+    assert.deepEqual(asked, ["7891000100103"]);
+    assert.ok(await page.evaluate(() => __cam.getTracks().every((t) => t.readyState === "ended")), "a câmera desliga depois de ler");
+    assert.ok(await page.isHidden("#bc"));
+    assert.match(await page.textContent("#pl-tot"), /76 kcal/, "porção de 20 g");
+    await page.click("[data-act=plateuse]");
+    assert.equal(await page.inputValue("#lf-name"), "achocolatado em pó outra");
+    assert.equal(await page.inputValue("#lf-kcal"), "76");
+    /* voltar fecha só o leitor e desliga a câmera */
+    await page.click("[data-act=bcopen]");
+    await page.waitForFunction(() => BC.stream);
+    await page.evaluate(() => backStep());
+    assert.ok(await page.isHidden("#bc")); assert.ok(await page.isVisible("#sh-meal"));
+    assert.ok(await page.evaluate(() => !BC.stream && __cam.getTracks().every((t) => t.readyState === "ended")));
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("código de barras: sem câmera, foto e número; produto novo ou corrigido fica guardado com o código", async () => {
+  const db = { ...baseDb(), foods_custom: [{ id: 1, name: "Tapioca", kcal: 240, protein: 0, carbs: 60, fat: 0, liquid: false, barcode: null }] };
+  const app = await openApp(server, { db, init: fakeCam("7891000100103") + `;navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException("x","NotAllowedError");};` });
+  try {
+    const { page } = app, asked = await mockScan(page, { "7891000100103": ACHOC, "96385074": "erro" });
+    await page.evaluate(() => { goTab("refeicoes"); openSheet("sh-meal"); });
+    await page.click("[data-act=bcopen]");
+    await page.waitForFunction(() => /bloqueada/.test(document.getElementById("bc-msg").textContent));
+    await typeCode(page, "7891000100104");
+    assert.match(await page.textContent("#toast"), /inválido/);
+    await typeCode(page, "2000000000008");
+    assert.match(await page.textContent("#bc-msg"), /balança/);
+    assert.deepEqual(asked, []);
+    /* foto */
+    const png = await page.evaluate(() => __draw("7891000100103").toDataURL().split(",")[1]);
+    await page.setInputFiles("#bc-img", { name: "f.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await page.waitForSelector("#bc-found:not([hidden])");
+    /* corrigir: troca no prato, mantém a quantidade e guarda */
+    await page.click("[data-act=bcfix]");
+    assert.equal(await page.inputValue("#plc-k"), "380");
+    await page.fill("#plc-k", "400"); await page.click("[data-act=plcustom]");
+    await page.waitForFunction(() => /80 kcal/.test(document.getElementById("pl-tot").textContent));
+    assert.equal(await page.evaluate(() => S.plate.length), 1);
+    assert.equal(db.foods_custom.find((f) => f.barcode === "7891000100103").kcal, 400);
+    /* fora da base: cadastra num alimento que já existia, e a próxima leitura não consulta a internet */
+    await page.click("[data-act=bcopen]"); await typeCode(page, "4006381333931");
+    await page.waitForFunction(() => /ainda não está/.test(document.getElementById("bc-msg").textContent));
+    await page.fill("#plc-n", "tapioca"); await page.fill("#plc-k", "250"); await page.click("[data-act=plcustom]");
+    await page.waitForFunction(() => S.plate.length === 2);
+    assert.equal(db.foods_custom.length, 2);
+    assert.equal(db.foods_custom[0].barcode, "4006381333931");
+    const n = asked.length;
+    await page.click("[data-act=bcopen]"); await typeCode(page, "4006381333931");
+    await page.waitForFunction(() => S.plate.length === 3);
+    assert.equal(asked.length, n);
+    /* sem conexão com a base; fechar a folha solta o código */
+    await page.click("[data-act=bcopen]"); await typeCode(page, "96385074");
+    await page.waitForFunction(() => /Não consegui consultar/.test(document.getElementById("bc-msg").textContent));
+    await page.evaluate(() => closeSheet());
+    assert.equal(await page.evaluate(() => BC.code), null);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("código de barras: sem o codigo_barras.sql, o código fica neste celular", async () => {
+  const db = { ...baseDb(), foods_custom: [] };
+  const app = await openApp(server, { db });
+  try {
+    const { page } = app; await mockScan(page, {});
+    await page.route(/foods_custom\?select=barcode/, (r) => r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code: "42703", message: "column foods_custom.barcode does not exist" }) }));
+    await page.evaluate(() => { goTab("refeicoes"); openSheet("sh-meal"); });
+    await page.click("[data-act=bcopen]"); await typeCode(page, "4006381333931");
+    await page.waitForFunction(() => BC.code);
+    await page.fill("#plc-n", "Biscoito"); await page.fill("#plc-k", "450"); await page.click("[data-act=plcustom]");
+    await page.waitForFunction(() => S.plate.length === 1);
+    assert.ok(!("barcode" in db.foods_custom[0]));
+    assert.match(await page.textContent("#toast"), /só neste celular/);
+    await page.click("[data-act=bcopen]"); await typeCode(page, "4006381333931");
+    await page.waitForFunction(() => S.plate.length === 2);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("código de barras: valores do Open Food Facts", async () => {
+  const app = await openApp(server, { db: baseDb() });
+  try {
+    const r = await app.page.evaluate(() => [
+      offFood({ product_name: "", product_name_pt: "2.0", brands: "Nestlé, Nescau", serving_size: "200 ml", serving_quantity: 200, nutriments: { "energy-kj_100g": 188.28 } }),
+      offFood({ product_name: "Sem tabela", nutriments: {} })[1], offFood({ product_name: "Erro", nutriments: { "energy-kcal_100g": 3800 } })[1],
+      bcNorm("036000291452"), bcNorm("7891000100103"), bcNorm("123")]);
+    assert.deepEqual(r, [["2.0 Nescau", 45, 0, 0, 0, "Produtos", 200, 1], null, null, "0036000291452", "7891000100103", null]);
+  } finally { await app.close(); }
+});

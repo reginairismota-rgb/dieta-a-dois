@@ -83,7 +83,7 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=58;
+const APP_VERSION=59;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
@@ -134,7 +134,7 @@ async function qAll(mk){let out=[],from=0;for(;;){const r=await q(mk().range(fro
 const LOAD={
   async people(){const rows=await q(S.sb.from("people").select("*"));S.calcOk=rows.some(r=>"calc" in r);rows.forEach(r=>{if(r.id==="a"||r.id==="b")S.people[r.id]=mapPerson(r);});},
   /* alimentos do casal: sem a tabela (script ainda não rodado), continuam só no celular */
-  async foods(){try{S.foods=(await q(S.sb.from("foods_custom").select("*").order("name"))).map(r=>[r.name,Number(r.kcal),Number(r.protein)||0,Number(r.carbs)||0,Number(r.fat)||0,"Meus alimentos",100,r.liquid?1:0,r.id]);S.foodsOk=true;}
+  async foods(){try{S.foods=(await q(S.sb.from("foods_custom").select("*").order("name"))).map(r=>[r.name,Number(r.kcal),Number(r.protein)||0,Number(r.carbs)||0,Number(r.fat)||0,"Meus alimentos",100,r.liquid?1:0,r.id,r.barcode||null]);S.foodsOk=true;}
     catch(e){if(!finMissing(e))throw e;S.foodsOk=false;S.foods=[];}},
   async weights(){S.weights=(await q(S.sb.from("weights").select("*").order("date"))).map(r=>({person:r.person,date:r.date,kg:Number(r.kg)}));},
   async meals(){const m={a:[],b:[]};(await q(S.sb.from("meals").select("*").order("position"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name,time:String(r.default_time).slice(0,5),remind:r.remind});});S.meals=m;},

@@ -18,6 +18,7 @@ function armBack(tap){
   if(!onGuard())try{history.pushState({dad:1},"");armedByTap=false;}catch(e){}
 }
 function backStep(){
+  if(BC.on){bcClose();return true;}
   if(S.sheet){closeSheet();return true;}
   if(S.tab==="ajustes"&&S.aj){ACT.ajback();return true;}
   if(S.tr.pick){ACT.pkback();return true;}

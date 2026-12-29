@@ -29,6 +29,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 | `treino.js` | Navegação, gráficos, treinos, histórico e estatísticas. |
 | `dados.js` | Backup, importação e exportação (JSON e CSV). |
 | `alimentos.js` | Tabela de alimentos, montar prato e calculadora de meta. |
+| `codigo.js` | Leitor de código de barras (câmera, foto ou número) para montar o prato. |
 | `ofx.js` | Leitor de extrato e fatura em OFX (escolhe o que é gasto). |
 | `financas.js` | Finanças do casal. |
 | `relatorio.js` | Relatório mensal do casal (aba Nós). |
@@ -56,6 +57,7 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 10. **`compras_preco.sql`**: preço de cada item da lista de compras, para o casal ver os mesmos preços e o mesmo total. Sem ele, o preço fica só no celular de quem digitou.
 11. **`importar_ofx.sql`**: importar extrato da conta e fatura do cartão (veja [Importar extrato e fatura](#importar-extrato-e-fatura-ofx)). Precisa do passo 7. Se rodar de novo o `gastos_detectados.sql`, nada se perde.
 12. **`exercicio_imagem.sql`**: imagem de referência escolhida à mão para um exercício do treino (menu ⋯ › Imagem), para o casal ver a mesma. Sem ele, a escolha fica só no celular de quem escolheu. Exercícios do catálogo, e a maioria dos digitados à mão, já têm imagem sem precisar dele.
+13. **`codigo_barras.sql`**: código de barras dos alimentos do casal (veja [Ler código de barras](#ler-código-de-barras)). Precisa do passo 4. Sem ele, o leitor funciona, mas o código de um produto cadastrado ou corrigido à mão fica só no celular de quem cadastrou.
 
 Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 
@@ -227,6 +229,16 @@ Em Finanças › Gastos, no card **Gastos detectados**, o botão **Importar extr
 - **Revisão:** os gastos vão para a caixa de quem está selecionado, como os das notificações, e só viram gasto quando você lança (com a sugestão da loja, se houver). Conta fixa reconhecida já fica paga, como no cartão. Importar não manda aviso no celular.
 - **Outro banco:** o leitor tenta qualquer OFX. Se algo vier errado, acrescente um exemplo (com dados inventados) em `tests/ofx.test.mjs` e ajuste o `js/ofx.js`.
 
+### Ler código de barras
+
+Em Dieta › Registrar › **Ler código de barras**, a câmera lê o código da embalagem e o produto entra no prato, com a porção sugerida. É só ajustar quanto comeu e tocar em **Usar no registro**. Se a câmera não abrir, dá para tirar uma foto do código ou digitar o número.
+
+- **De onde vêm os dados:** primeiro dos alimentos do casal, depois do [Open Food Facts](https://br.openfoodfacts.org), uma base aberta feita por voluntários. Só o número do código é enviado. Os valores podem ter erro: **Corrigir valores** guarda os certos, que passam a valer nas próximas leituras.
+- **Produto que não está na base:** copie os valores da embalagem uma vez. Ele fica guardado com o código.
+- **Etiqueta da balança do mercado** (código que começa com 2): não identifica o produto. Busque pelo nome.
+- **App Android:** a câmera ao vivo precisa do APK gerado depois desta mudança (permissão da câmera). No APK antigo, use a foto ou o número.
+- **Leitor:** `zxing-wasm`, baixado do CDN no primeiro uso e guardado no celular. Ao trocar a versão, troque o endereço e o hash em `js/codigo.js` e a versão no `package.json`.
+
 ## Sem internet
 
 O app continua funcionando sem conexão:
@@ -247,7 +259,7 @@ npx playwright install chromium
 npm test
 ```
 
-O que é testado no app: todas as abas abrem sem erro; o modo sem internet (cópia local, fila e envio na ordem); o registro rápido de refeições; apagar com "Desfazer" e o segundo toque; contas de dinheiro, CSV, 1RM e os textos dos gráficos; o aviso de versão nova; alimentos e calculadora no banco; a lista de compras pela dieta; o relatório mensal; ativar, testar e desativar a notificação direta; a abertura rápida com a cópia local; e, simulando o app Android, os gastos automáticos e a notificação pelo Firebase.
+O que é testado no app: todas as abas abrem sem erro; o modo sem internet (cópia local, fila e envio na ordem); o registro rápido de refeições; apagar com "Desfazer" e o segundo toque; contas de dinheiro, CSV, 1RM e os textos dos gráficos; o aviso de versão nova; alimentos e calculadora no banco; a lista de compras pela dieta; o relatório mensal; ativar, testar e desativar a notificação direta; a abertura rápida com a cópia local; o leitor de código de barras; e, simulando o app Android, os gastos automáticos e a notificação pelo Firebase.
 
 O `npm test` também roda a Edge Function `push` no Node (`tests/push-function.test.mjs`), com um serviço de push falso. O teste confere que a notificação chega criptografada e legível, que o envio pelo Firebase usa a conta de serviço assinada, e que inscrições expiradas são apagadas. A função `gasto` e o leitor de notificações dos bancos têm testes próprios: `tests/gasto-function.test.mjs` e `tests/gasto-parse.test.mjs`.
 
