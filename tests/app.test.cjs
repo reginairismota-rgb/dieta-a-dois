@@ -606,6 +606,41 @@ test("botão voltar do celular: fecha um nível por vez e só sai do app no Iní
   } finally { await app.close(); }
 });
 
+test("botão voltar no app Android: um nível por vez, avisa no Início e só então sai", async () => {
+  const fs = require("fs"), path = require("path");
+  const java = fs.readFileSync(path.join(__dirname, "../android/app/src/main/java/app/adois/gastos/MainActivity.java"), "utf8");
+  const js = java.match(/JS_VOLTAR = """\n([\s\S]*?)"""/)[1];
+  const app = await openApp(server, { db: baseDb() });
+  try {
+    const { page } = app;
+    const voltar = () => page.evaluate(js); // true: o site voltou; false: o MainActivity tira o app da tela
+    await page.click("nav.tabs [data-g=treino]");
+    const treino = await page.evaluate(() => S.tab);
+    await page.click("nav.tabs [data-g=dieta]");
+    await page.click("#fab");
+    await page.waitForFunction(() => !!S.sheet);
+    // sem nenhum toque entre um voltar e outro
+    assert.equal(await voltar(), true);
+    await page.waitForFunction(() => !S.sheet);
+    assert.notEqual(await page.evaluate(() => S.tab), treino, "o voltar fechou só a folha");
+    assert.equal(await voltar(), true);
+    await page.waitForFunction((t) => S.tab === t, treino);
+    assert.equal(await voltar(), true);
+    await page.waitForFunction(() => S.tab === "hoje");
+    assert.equal(await voltar(), true, "no Início, o primeiro voltar só avisa");
+    await page.waitForFunction(() => /voltar de novo para sair/.test(document.querySelector("#toast").textContent));
+    assert.equal(await voltar(), false, "o seguinte sai");
+    // depois de um toque, avisa de novo antes de sair
+    await page.click("nav.tabs [data-g=dieta]");
+    assert.equal(await voltar(), true);
+    await page.waitForFunction(() => S.tab === "hoje");
+    // na tela de login não há o que desfazer
+    await page.evaluate(() => { document.querySelector("#app").hidden = true; });
+    assert.equal(await voltar(), false);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 test("mostra a versão do app em Ajustes, igual à do service worker", async () => {
   const fs = require("fs"), path = require("path");
   const sw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");

@@ -193,7 +193,7 @@ Um site não consegue ler as notificações de outros apps; o app Android conseg
    - Toque em **Permitir** e ligue **A Dois** no acesso às notificações. Se o Android disser que é uma "configuração restrita", toque em **Informações do app** → menu ⋮ → **Permitir configurações restritas** e tente de novo. Se aparecer, toque em **Liberar a bateria**.
    - Toque em **Enviar teste**. Um gasto de R$ 1,xx deve aparecer em Finanças › Gastos. Descarte-o por lá.
 
-Para mexer no app Android no computador: `npm install`, `npx cap sync android` e abra a pasta `android/` no Android Studio (precisa do JDK 21). O código nativo está em `android/app/src/main/java/app/adois/gastos/`: `Leitor.java` (lê as notificações), `Envio.java` (envia, fila sem internet e histórico), `Reenvio.java` e `GastosPlugin.java` (a ponte com a tela, usada em `js/captura.js`).
+Para mexer no app Android no computador: `npm install`, `npx cap sync android` e abra a pasta `android/` no Android Studio (precisa do JDK 21). O código nativo está em `android/app/src/main/java/app/adois/gastos/`: `Leitor.java` (lê as notificações), `Envio.java` (envia, fila sem internet e histórico), `Reenvio.java`, `GastosPlugin.java` (a ponte com a tela, usada em `js/captura.js`) e `MainActivity.java` (abre o site e repassa o botão voltar para o `js/voltar.js`).
 
 **Atualizar o app sem desinstalar (opcional).** Sem configurar nada, cada APK sai com uma chave de depuração diferente. Nesse caso, para instalar uma versão nova, é preciso desinstalar a anterior, e aí o endereço e a permissão precisam ser refeitos. Para que todo APK saia com a mesma chave, faça isto uma vez, num computador com Java:
 1. Gere a chave:
