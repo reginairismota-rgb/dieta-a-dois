@@ -33,7 +33,7 @@ function pdur(v,h){
   if(hh||mm||ss)return (hh?pn(hh[1])*60:0)+(mm?pn(mm[1]):0)+(ss?pn(ss[1])/60:0);
   const n=pn(v);if(n==null)return 0;return /sec|seg/.test(h)?n/60:n;
 }
-const ALIAS={date:["date","data","day","dia","workout date","start time","started at","datetime","data do treino"],ex:["exercise","exercise name","exercicio","exercicios","nome do exercicio","movimento","exercises"],w:["weight","peso","kg","carga","load","weight kg","weight lbs","weight lb","peso kg","weight (kg)","weight (lbs)"],reps:["reps","repetitions","repeticoes","repeticao","rep"],set:["set","set order","set number","serie","set no","series","set index"],wk:["workout","workout name","routine","treino","nome do treino","plan","routine name"],dur:["duration","duracao","tempo","duration min","duration (min)","workout duration","tempo total"]};
+const ALIAS={date:["date","data","day","dia","workout date","start time","started at","datetime","data do treino"],ex:["exercise","exercise name","exercicio","exercicios","nome do exercicio","movimento","exercises"],w:["weight","peso","kg","carga","load","weight kg","weight lbs","weight lb","peso kg","weight (kg)","weight (lbs)"],reps:["reps","repetitions","repeticoes","repeticao","rep"],set:["set","set order","set number","serie","set no","series","set index"],wk:["workout","workout name","routine","treino","nome do treino","plan","routine name"],km:["distancia km","distancia (km)","km","distancia","distance km","distance (km)"],min:["tempo min","tempo (min)","minutos"],dur:["duration","duracao","tempo","duration min","duration (min)","workout duration","tempo total"]};
 const hnorm=s=>norm(s).replace(/[^a-z0-9()]+/g," ").trim();
 function colOf(hdr,names){for(const n of names){const i=hdr.indexOf(n);if(i>=0)return i;}return -1;}
 const looksDate=v=>/^\s*(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4})/.test(String(v||""));
@@ -57,7 +57,9 @@ function analyseCSV(text){
   const cnt={},sets=[],durHdr=ci.dur>=0?hdr[ci.dur]:"";
   rows.slice(1).forEach(r=>{
     const d=pdate(r[ci.date]),name=String(r[ci.ex]||"").trim();if(!d||!name)return;
-    const reps=Math.round(pn(r[ci.reps])||0),kg=ci.w>=0?Math.round((pn(r[ci.w])||0)*f*100)/100:0;if(!(reps>0||kg>0))return;
+    let reps=Math.round(pn(r[ci.reps])||0),kg=ci.w>=0?Math.round((pn(r[ci.w])||0)*f*100)/100:0;
+    if(!reps&&isCardio({name})){reps=ci.min>=0?Math.round(pn(r[ci.min])||0):0;kg=ci.km>=0?Math.round((pn(r[ci.km])||0)*100)/100:0;} // cardio: tempo e distância
+    if(!(reps>0||kg>0))return;
     const ck=d+"|"+norm(name);let no=ci.set>=0?Math.round(pn(r[ci.set])||0):0;if(no<=0){cnt[ck]=(cnt[ck]||0)+1;no=cnt[ck];}
     const e=EXC.find(x=>norm(x.n)===norm(name));
     sets.push({date:d,name:e?e.n:name,key:e?e.k:null,kg,reps,no,wk:ci.wk>=0?String(r[ci.wk]||"").trim():"",dur:ci.dur>=0?pdur(r[ci.dur],durHdr):0});
@@ -175,14 +177,13 @@ async function importPlans(c,p){
   for(const t of c.plans){
     let pl=(S.plans[p]||[]).find(x=>norm(x.name)===norm(t.name)),id,base=0,have=[];
     if(pl){id=pl.id;have=pl.exs;base=pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0);}
-    else{const r=await q(S.sb.from("workout_plans").insert({person:p,name:t.name,position:++pos}).select().single());id=r.id;newP++;}
-    const ins=[];
+    else{id=trIns("workout_plans",{person:p,name:t.name,position:++pos});newP++;}
+    let n=0;
     for(const e of t.exs){const ex=have.find(x=>norm(x.name)===norm(e.name));
-      if(ex){await q(S.sb.from("plan_exercises").update({sets:e.sets,reps:e.reps,rest_s:e.rest}).eq("id",ex.id));updE++;}
-      else ins.push({plan_id:id,ex_key:e.key,ex_name:e.name,position:base+ins.length+1,sets:e.sets,reps:e.reps,rest_s:e.rest});}
-    if(ins.length){await q(S.sb.from("plan_exercises").insert(ins));newE+=ins.length;}
+      if(ex){trUpd("plan_exercises",ex.id,{sets:e.sets,reps:e.reps,rest_s:e.rest});updE++;}
+      else{trIns("plan_exercises",{plan_id:id,ex_key:e.key,ex_name:e.name,position:base+(++n),sets:e.sets,reps:e.reps,rest_s:e.rest});newE++;}}
   }
-  await load("plans");S.sigs.treino="";
+  cacheExImgs();S.sigs.treino="";sched();
   return `Pronto: ${newP} treino${newP===1?"":"s"} novo${newP===1?"":"s"}, ${newE} exercício${newE===1?"":"s"} adicionado${newE===1?"":"s"}${updE?` e ${updE} atualizado${updE===1?"":"s"}`:""}. Veja em Treino.`;
 }
 /* Arquivo no formato de histórico (data, exercício, peso, repetições) enviado na aba Treinos:
@@ -254,7 +255,7 @@ function bkCollect(){
   return{app:"dieta-a-dois",versao:4,exportado:new Date().toISOString(),pessoa:{...S.people[p]},
     pesos:pw(p).map(w=>({date:w.date,kg:w.kg})),
     refeicoes:S.logAll.filter(x=>x.person===p).map(x=>({date:x.date,name:x.name,kcal:x.kcal,protein:x.prot,carbs:x.carb,fat:x.fat,eaten_at:x.at})),
-    treinos:plans.map(pl=>({name:pl.name,exs:pl.exs.map(e=>({ex_key:e.key,ex_name:e.name,position:e.pos,sets:e.sets,reps:e.reps,rest_s:e.rest,...(exPinned(e)?{img_key:exPinned(e)}:{})}))})),
+    treinos:plans.map(pl=>({name:pl.name,exs:pl.exs.map(e=>({ex_key:e.key,ex_name:e.name,position:e.pos,sets:e.sets,reps:e.reps,rest_s:e.rest,...(exPinned(e)?{img_key:exPinned(e)}:{}),...(e.ss||localSs()[e.id]?{superset:e.ss||localSs()[e.id]}:{})}))})),
     series:mySets().map(s=>({date:s.date,plan_name:planName(s.plan),ex_key:s.key,ex_name:s.name,set_no:s.no,reps:s.reps,kg:s.kg,created_at:s.at})),
     sessoes:mySess().map(s=>({date:s.date,plan_name:s.planName,started_at:s.start,ended_at:s.end})),
     gastos:S.fin.ok?visExp().map(e=>({date:e.date,description:e.desc,amount:e.amount,category:e.cat?catName(e.cat):null,paid_by:e.paid_by,scope:e.scope==="casal"?"casal":e.scope===S.sel?"meu":"outro",share_a:e.share_a})):[]};
@@ -264,7 +265,7 @@ Object.assign(ACT,{
     download("backup-dieta-a-dois-"+S.people[S.sel].name.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+todayStr()+".json",JSON.stringify(d,null,1));
     bkMsg("Backup baixado: "+d.pesos.length+" pesos, "+d.refeicoes.length+" refeições, "+d.series.length+" séries, "+d.treinos.length+" treinos.");},
   async bkcsv(b){await ensureFrom("2000-01-01");const k=b.dataset.k;let head,rows;
-    if(k==="treinos"){head=["data","treino","exercicio","serie","peso_kg","repeticoes"];rows=mySets().sort((a,c)=>a.date<c.date?-1:1).map(s=>[s.date,planName(s.plan),s.name,s.no,s.kg,s.reps]);}
+    if(k==="treinos"){head=["data","treino","exercicio","serie","peso_kg","repeticoes","tempo_min","distancia_km"];rows=mySets().sort((a,c)=>a.date<c.date?-1:1).map(s=>[s.date,planName(s.plan),s.name,s.no].concat(isCardio(s)?["","",s.reps,s.kg||""]:[s.kg,s.reps,"",""]));}
     else if(k==="refeicoes"){head=["data","hora","nome","kcal","proteina_g","carboidrato_g","gordura_g"];rows=S.logAll.filter(x=>x.person===S.sel).map(x=>[x.date,x.at,x.name,x.kcal,x.prot,x.carb,x.fat]);}
     else if(k==="gastos"){if(!S.fin.ok){bkMsg("As finanças ainda não foram ativadas no banco.");return;}head=["data","descricao","categoria","valor","de_quem","pago_por","sua_parte"];rows=visExp().map(e=>[e.date,e.desc,catName(e.cat),e.amount,e.scope==="casal"?"casal":pname(e.scope),pname(e.paid_by),Math.round(e.amount*shareOf(e,S.sel)*100)/100]);}
     else if(k==="fichas"){head=CSVMODEL.treino[0];rows=[];(S.plans[S.sel]||[]).forEach(pl=>pl.exs.forEach(e=>rows.push([pl.name,e.name,e.sets,e.reps,e.rest])));}
@@ -285,7 +286,7 @@ Object.assign(ACT,{
       const have=new Set((S.plans[p]||[]).map(x=>norm(x.name)));let pos=(S.plans[p]||[]).length;
       for(const t of (j.treinos||[])){if(have.has(norm(t.name)))continue;have.add(norm(t.name));
         const r=await q(S.sb.from("workout_plans").insert({person:p,name:t.name,position:++pos}).select().single());
-        if((t.exs||[]).length)await q(S.sb.from("plan_exercises").insert(t.exs.map((e,i)=>({plan_id:r.id,ex_key:e.ex_key||null,ex_name:e.ex_name,position:e.position||i+1,sets:e.sets||3,reps:e.reps||12,rest_s:e.rest_s==null?60:e.rest_s,...(e.img_key&&S.exImgOk===true?{img_key:e.img_key}:{})}))));}
+        if((t.exs||[]).length)await q(S.sb.from("plan_exercises").insert(t.exs.map((e,i)=>({plan_id:r.id,ex_key:e.ex_key||null,ex_name:e.ex_name,position:e.position||i+1,sets:e.sets||3,reps:e.reps||12,rest_s:e.rest_s==null?60:e.rest_s,...(e.img_key&&S.exImgOk===true?{img_key:e.img_key}:{}),...(S.exSsOk===true?{superset:e.superset||null}:{})}))));}
       await load("plans");
       const pid=n=>{const pl=(S.plans[p]||[]).find(x=>norm(x.name)===norm(n||""));return pl?pl.id:null;};
       const haveS=new Set(mySets().map(s=>setSig(s.date,s.name,s.no,s.kg,s.reps)));

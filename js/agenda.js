@@ -32,6 +32,22 @@ function exPinned(ex){
 /* o item do catálogo que dá imagem (e grupo) ao exercício: escolhido à mão → do catálogo → pelo nome */
 function exMetaFor(ex){if(!ex)return null;const pin=exPinned(ex);if(pin==="-")return null;
   return (pin&&exByKey(pin))||exByKey(ex.key)||exGuess(ex.name);}
+/* cardio (esteira, bicicleta, corda…): a série guarda o tempo em minutos em reps e a distância em km em kg.
+   Os do grupo Cardio feitos com carga (marretada, medicine ball, thruster, arremesso) continuam em kg × repetições. */
+const CARDIO_LOAD=new Set(["ex308","ex309","ex310","ex311"]),CARDIO_RE=/\b(esteira|corrida|correr|caminhada|bicicleta|bike|eliptico|ergometrica|transport|spinning|pedal\w*|trote|natacao|cardio|aerobico)\b/;
+const cardioMemo=new Map();
+function isCardio(x){
+  const e=exByKey(x.key);if(e)return e.g==="Cardio"&&!CARDIO_LOAD.has(e.k);
+  const n=norm(x.name||"");if(cardioMemo.has(n))return cardioMemo.get(n);
+  const g=exGuess(n),v=g?g.g==="Cardio"&&!CARDIO_LOAD.has(g.k)&&(CARDIO_RE.test(n)||[g.n].concat(g.a||[]).some(a=>norm(a)===n)):CARDIO_RE.test(n);
+  cardioMemo.set(n,v);return v;}
+const kmTxt=n=>String(Math.round(n*100)/100).replace(".",",")+" km";
+/* uma série por extenso: "40 kg × 10" ou, no cardio, "30 min · 5 km" */
+const setTxt=s=>isCardio(s)?[s.reps?fmtDur(s.reps):"",s.kg?kmTxt(s.kg):""].filter(Boolean).join(" · ")||"0 min":kgTxt(s.kg)+" kg × "+s.reps;
+/* a meta do exercício no treino: "3 × 12" ou "20 min" */
+const goalTxt=x=>isCardio(x)?(x.sets>1?x.sets+" × ":"")+fmtDur(x.reps):x.sets+" × "+x.reps;
+const setVol=s=>isCardio(s)?0:s.kg*s.reps;
+function cardioSum(l){const c=l.filter(isCardio),min=c.reduce((a,s)=>a+s.reps,0),km=c.reduce((a,s)=>a+s.kg,0);return{n:c.length,min,km,txt:[min?fmtDur(min):"",km?kmTxt(km):""].filter(Boolean).join(" · ")};}
 const skey=x=>x.key||("n:"+x.name);
 const mmss=n=>Math.floor(n/60)+":"+pad(n%60);
 const kgTxt=n=>String(Math.round(n*10)/10).replace(".",",");
@@ -106,7 +122,7 @@ function renderAgenda(){
     ${info("Muda só este dia. Horários e lembretes seguem o tipo escolhido.")}</div>
     <div><p class="label">Refeições</p><ul class="clean">${meals||`<li class="empty">Sem refeições no plano.</li>`}</ul>${extra?`<p class="muted small">Fora do plano: ${extra} registro${extra>1?"s":""}.</p>`:""}</div>
     ${w?`<p><span class="label">Peso</span> <b class="tnum">${f1(w.kg)} kg</b></p>`:""}
-    <div><p class="label">Treino</p>${wk.length?`<ul class="clean">${wk.map(g=>`<li style="align-items:flex-start"><span>${esc(g.name)}</span><span class="muted small tnum" style="text-align:right">${g.sets.map(s=>kgTxt(s.kg)+" kg × "+s.reps).join(" · ")}</span></li>`).join("")}</ul>`:`<p class="empty">Nenhum treino registrado.</p>`}</div>`;
+    <div><p class="label">Treino</p>${wk.length?`<ul class="clean">${wk.map(g=>`<li style="align-items:flex-start"><span>${esc(g.name)}</span><span class="muted small tnum" style="text-align:right">${g.sets.map(setTxt).join(" · ")}</span></li>`).join("")}</ul>`:`<p class="empty">Nenhum treino registrado.</p>`}</div>`;
 }
 
 /* ----- Nós: peso dos dois ----- */
@@ -232,17 +248,14 @@ Object.assign(ACT,{
   async pickex(b){const e=exByKey(b.dataset.k),pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!e||!pl)return;
     if(S.tr.imgFor){await setExImg(S.tr.imgFor,e.k,"Imagem de "+e.n+" escolhida.");return;}
     S.tr.pick=false;S.tr.built=false;S.sigs.treino="";
-    if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;localExImgSet(id,null);await mut(S.sb.from("plan_exercises").update({ex_key:e.k,ex_name:e.n,...(S.exImgOk===true?{img_key:null}:{})}).eq("id",id),["plans"],"Trocado por "+e.n+".");S.sigs.treino="";renderTreino();window.scrollTo({top:0});return;}
-    await mut(S.sb.from("plan_exercises").insert({plan_id:pl.id,ex_key:e.k,ex_name:e.n,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:e.g==="Cardio"?1:3,reps:e.g==="Cardio"?20:12,rest_s:60}),["plans"],e.n+" adicionado.");renderTreino();},
-  async pkcustom(){const n=$("#pk-custom").value.trim(),pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!n||!pl){toast("Escreva o nome do exercício.");return;}
-    S.tr.pick=false;S.tr.built=false;S.sigs.treino="";
-    if(S.tr.swap){const id=S.tr.swap;S.tr.swap=null;S.tr.open=null;localExImgSet(id,null);await mut(S.sb.from("plan_exercises").update({ex_key:null,ex_name:n,...(S.exImgOk===true?{img_key:null}:{})}).eq("id",id),["plans"],"Trocado por "+n+".");S.sigs.treino="";renderTreino();return;}
-    await mut(S.sb.from("plan_exercises").insert({plan_id:pl.id,ex_key:null,ex_name:n,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:3,reps:12,rest_s:60}),["plans"],n+" adicionado.");renderTreino();},
-  async exdel(b){await delUndo("plan_exercises",{id:b.dataset.id},["plans"],"Exercício removido do treino.",()=>{S.sigs.treino="";renderTreino();});},
+    putEx(pl,e.k,e.n);},
+  pkcustom(){const n=$("#pk-custom").value.trim(),pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!n||!pl){toast("Escreva o nome do exercício.");return;}
+    S.tr.pick=false;S.tr.built=false;S.sigs.treino="";putEx(pl,null,n);},
+  exdel(b){trDel("plan_exercises",b.dataset.id,"Exercício removido do treino.");},
   plmenu(b){const id=b.dataset.id;S.tr.menu=S.tr.menu===id?null:id;S.confirmDel=null;S.sigs.treino="";renderTreino();},
-  pledit(b){S.tr.menu=null;S.tr.plan=b.dataset.id;S.tr.edit=true;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
+  pledit(b){S.tr.menu=null;S.tr.plan=rid(b.dataset.id);S.tr.edit=true;S.sigs.treino="";renderTreino();window.scrollTo({top:0});},
   async delplan(b){if(S.confirmDel!==b.dataset.id){armConfirm(b.dataset.id);return;}S.confirmDel=null;S.tr.menu=null;S.tr.plan=null;S.tr.edit=false;S.sigs.treino="";
-    await mut(S.sb.from("workout_plans").delete().eq("id",b.dataset.id),["plans","wsched"],"Treino apagado.");},
+    trPush({table:"workout_plans",op:"delete",eq:{id:rid(b.dataset.id)}});sched();toast("Treino apagado.");},
   freerest(b){startRest(+b.dataset.s);},
   restadd(){if(S.rest){S.rest.end+=15000;S.rest.total+=15;tickRest();}},
   restskip(){endRest(false);},
@@ -250,23 +263,30 @@ Object.assign(ACT,{
   async mtclear(b){await mut(S.sb.from("meal_times").delete().eq("day_type_id",b.dataset.t).eq("meal_id",b.dataset.m),["mealTimes"]);S.sigs.mtr="";renderAjustes2();},
   async deltype(b){if(S.confirmDel!==b.dataset.id){armConfirm(b.dataset.id);return;}S.confirmDel=null;
     await mut(S.sb.from("day_types").delete().eq("id",b.dataset.id),["dayTypes","mealTimes","week","over"],"Tipo apagado.");},
-  async addws(){const pl=(S.plans[S.sel]||[])[0];await mut(S.sb.from("workout_schedule").insert({person:S.sel,dow:dowOf(todayStr()),time:"18:00",plan_id:pl?pl.id:null,remind:true}),["wsched"],"Lembrete criado. Ajuste o dia e a hora.");},
-  async delws(b){await delUndo("workout_schedule",{id:b.dataset.id},["wsched"],"Lembrete removido.");}
+  addws(){const pl=(S.plans[S.sel]||[])[0];trIns("workout_schedule",{person:S.sel,dow:dowOf(todayStr()),time:"18:00",plan_id:pl?pl.id:null,remind:true});sched();toast("Lembrete criado. Ajuste o dia e a hora.");},
+  delws(b){trDel("workout_schedule",b.dataset.id,"Lembrete removido.",sched);}
 });
-/* nova ordem dos exercícios depois de arrastar: muda na tela na hora e grava uma ordem por vez */
+/* exercício escolhido na lista (ou digitado): troca o que estava marcado para trocar, ou entra no fim do treino */
+function putEx(pl,key,name){
+  if(S.tr.swap){const id=rid(S.tr.swap);S.tr.swap=null;S.tr.open=null;localExImgSet(id,null);
+    trUpd("plan_exercises",id,{ex_key:key,ex_name:name,...(S.exImgOk===true?{img_key:null}:{})});toast("Trocado por "+name+".");window.scrollTo({top:0});}
+  else{const c=isCardio({key,name});
+    trIns("plan_exercises",{plan_id:pl.id,ex_key:key,ex_name:name,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:c?1:3,reps:c?20:12,rest_s:60});toast(name+" adicionado.");}
+  cacheExImgs();S.sigs.treino="";renderTreino();}
+/* nova ordem dos exercícios depois de arrastar. Quem foi solto no meio de uma superserie entra nela;
+   quem saiu de perto do par deixa de fazer parte. */
 let exSaving=Promise.resolve();
 function orderExs(ids){
   const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!pl)return;
-  const at=x=>{const i=ids.indexOf(String(x.id));return i<0?ids.length:i;};
-  pl.exs=[...pl.exs].sort((a,b)=>at(a)-at(b));
-  const before=pl.exs.map(x=>x.pos),list=pl.exs.map((x,i)=>({id:x.id,position:i+1}));
-  pl.exs.forEach((x,i)=>{x.pos=i+1;});
-  const changed=list.filter((x,i)=>before[i]!==x.position);
-  exSaving=exSaving.then(async()=>{
-    try{await Promise.all(changed.map(x=>q(S.sb.from("plan_exercises").update({position:x.position}).eq("id",x.id))));}
-    catch(e){console.error(e);toast(isNetErr(e)?"Sem internet: a nova ordem não foi salva.":"Não consegui mudar a ordem.");}
-    await load("plans");
-  });
+  const runs=ssRuns(pl),grp=new Map(pl.exs.map((x,i)=>[x.id,runs[i]&&runs[i].g]));
+  ids=ids.map(i=>String(rid(i)));const at=x=>{const i=ids.indexOf(String(x.id));return i<0?ids.length:i;};
+  const list=[...pl.exs].sort((a,b)=>at(a)-at(b)),before=list.map(x=>x.pos);
+  list.forEach((x,i)=>{x.pos=i+1;});pl.exs=list;
+  const g=list.map(x=>grp.get(x.id));g.forEach((v,i)=>{if(i&&i<g.length-1&&g[i-1]&&g[i-1]===g[i+1])g[i]=g[i-1];});
+  const link=g.map((v,i)=>!!v&&v===g[i+1]);
+  list.filter((x,i)=>before[i]!==x.pos).forEach(x=>trUpd("plan_exercises",x.id,{position:x.pos}));
+  if(g.some(Boolean)||runs.some(Boolean))ssWrite(pl,link);
+  exSaving=flushQueue();
 }
 document.addEventListener("change",async e=>{
   const c=e.target.closest("[data-chg]");if(!c)return;const k=c.dataset.chg,v=c.type==="checkbox"?c.checked:c.value;
@@ -274,19 +294,17 @@ document.addEventListener("change",async e=>{
   else if(k==="wk"){await mut(S.sb.from("week_plan").upsert({person:S.sel,dow:+c.dataset.dow,day_type_id:v||null},{onConflict:oc("person,dow")}),["week"]);}
   else if(k==="mt"){if(!v)await mut(S.sb.from("meal_times").delete().eq("day_type_id",c.dataset.t).eq("meal_id",c.dataset.m),["mealTimes"]);
     else await mut(S.sb.from("meal_times").upsert({day_type_id:c.dataset.t,meal_id:c.dataset.m,time:v},{onConflict:"day_type_id,meal_id"}),["mealTimes"],"Horário salvo.");}
-  else if(k==="ws"){const f=c.dataset.f;if(f==="time"&&!v)return;const val=f==="dow"?+v:f==="plan_id"?(v||null):v;await mut(S.sb.from("workout_schedule").update({[f]:val}).eq("id",c.dataset.id),["wsched"]);}
-  else if(k==="exedit"){const f=c.dataset.f,max=f==="rest_s"?600:f==="sets"?20:99,min=f==="rest_s"?0:1,n=Math.max(min,Math.min(max,parseInt(v,10)||min));await mut(S.sb.from("plan_exercises").update({[f]:n}).eq("id",c.dataset.id),["plans"]);S.sigs.treino="";}
-  else if(k==="plname"){const n=String(v).trim();if(!n)return;await mut(S.sb.from("workout_plans").update({name:n}).eq("id",c.dataset.id),["plans"]);}
+  else if(k==="ws"){const f=c.dataset.f;if(f==="time"&&!v)return;const val=f==="dow"?+v:f==="plan_id"?(v||null):v;trUpd("workout_schedule",c.dataset.id,{[f]:val});sched();}
+  else if(k==="exedit"){const f=c.dataset.f,max=f==="rest_s"?600:f==="sets"?20:99,min=f==="rest_s"?0:1,n=Math.max(min,Math.min(max,parseInt(v,10)||min));trUpd("plan_exercises",c.dataset.id,{[f]:n});S.sigs.treino="";sched();}
+  else if(k==="plname"){const n=String(v).trim();if(!n)return;trUpd("workout_plans",c.dataset.id,{name:n});sched();}
 });
 document.addEventListener("input",e=>{
-  const i=e.target;if(i.id&&/^(kg|rp)-/.test(i.id))S.draft[i.id]=i.value;
+  const i=e.target;if(i.id&&/^(kg|rp)-/.test(i.id))S.draft[i.id.slice(0,3)+rid(i.id.slice(3))]=i.value;
   if(i.id==="pk-q"){S.tr.q=i.value;pkRefresh();}
 });
 document.addEventListener("submit",async e=>{
   if(e.target.id==="np-form"){e.preventDefault();const n=$("#np-name").value.trim();if(!n)return;
-    try{const r=await q(S.sb.from("workout_plans").insert({person:S.sel,name:n,position:(S.plans[S.sel]||[]).length+1}).select().single());
-      await load("plans");S.tr.plan=r.id;S.tr.edit=true;S.sigs.treino="";renderTreino();toast("Treino criado. Adicione os exercícios.");}
-    catch(err){console.error(err);toast("Não consegui criar o treino.");}}
+    S.tr.plan=trIns("workout_plans",{person:S.sel,name:n,position:(S.plans[S.sel]||[]).length+1});S.tr.edit=true;trRefresh();toast("Treino criado. Adicione os exercícios.");}
   else if(e.target.id==="dtf"){e.preventDefault();const n=$("#dtf-name").value.trim();if(!n)return;
     if(await mut(S.sb.from("day_types").insert({person:S.sel,name:n,position:(S.dayTypes[S.sel]||[]).length+1}),["dayTypes"],"Tipo criado."))$("#dtf-name").value="";}
 });

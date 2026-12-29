@@ -50,6 +50,7 @@ function mockSupabase(db, opts = {}) {
   };
   const handler = async (route) => {
     if (!state.online) return route.abort("internetdisconnected");
+    if (state.hold && route.request().method() !== "GET") await state.hold; // internet lenta: segura as gravações
     const req = route.request(), u = new URL(req.url()), m = req.method();
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (!u.pathname.startsWith("/rest/v1/")) return json(200, {});
@@ -80,10 +81,11 @@ function mockSupabase(db, opts = {}) {
           const keys = conflict.split(","), i = rows.findIndex((x) => keys.every((k) => String(x[k]) === String(r[k])));
           if (i >= 0) { if (/ignore-duplicates/.test(req.headers()["prefer"] || "")) return rows[i]; rows[i] = { ...rows[i], ...r }; return rows[i]; }
         }
-        if (r.id == null) r.id = state.nextId++;
+        if (r.id == null) r.id = /^(workout_plans|plan_exercises)$/.test(t) ? "u" + state.nextId++ : state.nextId++; // no banco, essas duas usam id de texto
         rows.push(r); return r;
       });
       state.writes.push({ method: "POST", table: t, rows: body, query: u.search });
+      if (state.loseReply) { state.loseReply = false; return route.abort("connectionreset"); } // gravou, mas a resposta se perdeu
       return out(saved);
     }
     if (m === "PATCH") {

@@ -24,6 +24,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 |---|---|
 | `capacitor.js` | Biblioteca do Capacitor (cópia de `@capacitor/core`). No navegador não faz nada; no app Android, liga o site aos plugins nativos. |
 | `nucleo.js` | Utilidades, dados fixos, estado (`S`), carga dos dados e modo sem internet. |
+| `treino-local.js` | Treino sem internet: cada mudança vale na hora no celular e vai para o banco por trás; superserie e imagens guardadas. |
 | `telas.js` | Desenho das telas principais e ações gerais (`ACT`). |
 | `agenda.js` | Calendário, tipos de dia, Nós, cronômetro de descanso, exclusão com "Desfazer". |
 | `treino.js` | Navegação, gráficos, treinos, histórico e estatísticas. |
@@ -57,7 +58,8 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 10. **`compras_preco.sql`**: preço de cada item da lista de compras, para o casal ver os mesmos preços e o mesmo total. Sem ele, o preço fica só no celular de quem digitou.
 11. **`importar_ofx.sql`**: importar extrato da conta e fatura do cartão (veja [Importar extrato e fatura](#importar-extrato-e-fatura-ofx)). Precisa do passo 7. Se rodar de novo o `gastos_detectados.sql`, nada se perde.
 12. **`exercicio_imagem.sql`**: imagem de referência escolhida à mão para um exercício do treino (menu ⋯ › Imagem), para o casal ver a mesma. Sem ele, a escolha fica só no celular de quem escolheu. Exercícios do catálogo, e a maioria dos digitados à mão, já têm imagem sem precisar dele.
-13. **`codigo_barras.sql`**: código de barras dos alimentos do casal (veja [Ler código de barras](#ler-código-de-barras)). Precisa do passo 4. Sem ele, o leitor funciona, mas o código de um produto cadastrado ou corrigido à mão fica só no celular de quem cadastrou.
+13. **`superserie.sql`**: superseries (exercícios feitos em sequência, sem descanso entre eles) iguais para o casal. Sem ele, ficam só no celular de quem montou.
+14. **`codigo_barras.sql`**: código de barras dos alimentos do casal (veja [Ler código de barras](#ler-código-de-barras)). Precisa do passo 4. Sem ele, o leitor funciona, mas o código de um produto cadastrado ou corrigido à mão fica só no celular de quem cadastrou.
 
 Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 
@@ -244,10 +246,16 @@ Em Dieta › Registrar › **Ler código de barras**, a câmera lê o código da
 O app continua funcionando sem conexão:
 
 - **Abre com os últimos dados**: a cada carga completa, guarda uma cópia no celular. Sem internet, mostra essa cópia com um aviso da data e hora.
-- **Guarda os registros principais numa fila**: peso, refeições, séries e início e fim de treino, e marcar ou desmarcar itens da lista de compras. Eles aparecem na hora, com a marca "aguardando envio". A pílula no topo mostra quantos faltam enviar; toque nela para tentar na hora.
-- **Envia sozinho** quando a conexão volta, na ordem em que foram feitos. Se o servidor recusar algum registro (por exemplo, porque já existia), ele é descartado e o app avisa.
-- **O resto exige internet**: finanças, ajustes, receitas e itens novos na lista mostram "Sem internet: isto só pode ser salvo com conexão."
+- **O treino funciona inteiro**: criar, editar, reordenar e apagar treinos, superseries, séries, cardio, histórico, estatísticas e lembretes de treino. Cada mudança vale na hora no celular (também com internet, sem esperar o banco) e é enviada por trás. As imagens dos exercícios dos seus treinos são guardadas enquanto há internet.
+- **Guarda os outros registros principais numa fila**: peso, refeições, e marcar ou desmarcar itens da lista de compras. Eles aparecem na hora, com a marca "aguardando envio". A pílula no topo mostra quantos faltam enviar; toque nela para tentar na hora.
+- **Envia sozinho** quando a conexão volta, na ordem em que foram feitos. Se a resposta de um envio se perder, o treino confere antes de tentar de novo, para não duplicar. Se o servidor recusar algum registro (por exemplo, porque já existia), ele é descartado e o app avisa.
+- **O resto exige internet**: o primeiro acesso neste celular, finanças, ajustes, receitas e itens novos na lista mostram "Sem internet: isto só pode ser salvo com conexão."
 - **Cuidado ao sair**: sair da conta com registros ainda na fila apaga esses registros. O app pede confirmação antes.
+
+## Superserie e cardio
+
+- **Superserie:** no menu ⋯ do exercício (ou em Editar treino), toque em "Superserie com…" para ligar ao próximo; repita para juntar três ou mais. Ao registrar uma série, o app vai direto para o próximo do grupo, e o descanso (o maior do grupo) só começa quando a volta termina. Para os dois verem, rode o `superserie.sql`.
+- **Cardio:** esteira, bicicleta, corda etc. usam tempo (min) e distância (km, opcional). No banco, o tempo fica em `workout_sets.reps` e a distância em `workout_sets.kg`; não precisa de script. O cardio não entra no volume (kg movidos) nem nas repetições.
 
 ## Testes
 

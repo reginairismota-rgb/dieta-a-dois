@@ -287,9 +287,11 @@ const ACT={
   filter(b){S.filter=b.dataset.f;renderCompras();},
   both(){S.both=!S.both;store();renderReceitas();},
   rtype(b){S.rtype=b.dataset.t;renderReceitas();},
-  async delw(b){const d=b.dataset.d,i=OQ.findIndex(o=>o.table==="weights"&&o.row.person===S.sel&&o.row.date===d);
+  async delw(b){const d=b.dataset.d,i=OQ.findIndex(o=>o.table==="weights"&&o.row&&o.row.person===S.sel&&o.row.date===d);
     if(i>=0){const op=OQ.splice(i,1)[0];oqSave();applyPending();sched();toastUndo("Peso de "+fmtDM(d)+" removido.",()=>{OQ.push(op);oqSave();applyPending();sched();});return;}
-    await delUndo("weights",{person:S.sel,date:d},["weights"],"Peso de "+fmtDM(d)+" apagado.");},
+    const w=S.weights.find(x=>x.person===S.sel&&x.date===d);if(!w)return;
+    if(await omut({table:"weights",op:"delete",loader:"weights",eq:{person:S.sel,date:d}},null,true))
+      toastUndo("Peso de "+fmtDM(d)+" apagado.",()=>omut({table:"weights",op:"upsert",loader:"weights",conflict:"person,date",row:{person:w.person,date:d,kg:w.kg}},"Desfeito.",true));},
   async dellog(b){const x=S.logAll.find(y=>String(y.id)===b.dataset.id),msg=(x?x.name:"Refeição")+" removida.";
     if(delPending(b.dataset.id,msg))return;await delUndo("meal_log",{id:b.dataset.id},["log"],msg);},
   regslot(b){const sl=(S.meals[S.sel]||[]).find(x=>String(x.id)===b.dataset.id);if(!sl)return;fillSlotSelect();$("#lf-slot").value=sl.id;$("#lf-carb").value="";$("#lf-fat").value="";$("#lf-time").value=nowHM();$("#lf-name").value=sl.name;$("#lf-kcal").value="";$("#lf-prot").value="";
