@@ -241,6 +241,7 @@
         </div>
         <button class="btn ghost sm" type="button" id="newweek" data-act="newweek">Nova semana</button>
       </div>
+      <div class="row"><button class="btn ghost sm grow" type="button" data-act="shopscan">Ler código de barras</button></div>
       <div id="shop"></div>
     </div>
     <div class="card" id="fd-card">
@@ -473,12 +474,15 @@
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head"><h2 id="sh-shop-t">Adicionar item</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
     <div class="sheet-body">
+      <div class="row"><button type="button" class="btn ghost sm" id="sf-scan" data-act="bcopen">Ler código de barras</button></div>
+      <p class="small" id="sf-msg" role="status"></p>
       <form class="f" id="sf">
         <label class="full">Item<input type="text" id="sf-name" placeholder="Ex.: leite" autocomplete="off" required></label>
-        <label>Quantidade<input type="text" id="sf-qty" placeholder="Ex.: 2 L" autocomplete="off"></label>
+        <label>Quantidade<input type="text" id="sf-un" inputmode="decimal" value="1" autocomplete="off"></label>
+        <label>Valor unitário (opcional)<input type="text" id="sf-price" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off"></label>
+        <label>Tamanho (opcional)<input type="text" id="sf-qty" placeholder="Ex.: 2 L" autocomplete="off"></label>
         <label>Seção<select id="sf-cat"></select></label>
-        <label>Preço (opcional)<input type="text" id="sf-price" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off"></label>
-        <button class="btn" type="submit">Adicionar</button>
+        <button class="btn" type="submit" id="sf-ok">Adicionar</button>
       </form>
     </div>
   </div>

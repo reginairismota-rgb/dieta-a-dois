@@ -30,7 +30,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 | `treino.js` | Navegação, gráficos, treinos, histórico e estatísticas. |
 | `dados.js` | Backup, importação e exportação (JSON e CSV). |
 | `alimentos.js` | Tabela de alimentos, montar prato e calculadora de meta. |
-| `codigo.js` | Leitor de código de barras (câmera, foto ou número) para montar o prato. |
+| `codigo.js` | Leitor de código de barras (câmera, foto ou número) para montar o prato e a lista de compras. |
 | `ofx.js` | Leitor de extrato e fatura em OFX (escolhe o que é gasto). |
 | `financas.js` | Finanças do casal. |
 | `relatorio.js` | Relatório mensal do casal (aba Nós). |
@@ -60,6 +60,7 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 12. **`exercicio_imagem.sql`**: imagem de referência escolhida à mão para um exercício do treino (menu ⋯ › Imagem), para o casal ver a mesma. Sem ele, a escolha fica só no celular de quem escolheu. Exercícios do catálogo, e a maioria dos digitados à mão, já têm imagem sem precisar dele.
 13. **`superserie.sql`**: superseries (exercícios feitos em sequência, sem descanso entre eles) iguais para o casal. Sem ele, ficam só no celular de quem montou.
 14. **`codigo_barras.sql`**: código de barras dos alimentos do casal (veja [Ler código de barras](#ler-código-de-barras)). Precisa do passo 4. Sem ele, o leitor funciona, mas o código de um produto cadastrado ou corrigido à mão fica só no celular de quem cadastrou.
+15. **`compras_quantidade.sql`**: quantidade e código de barras de cada item da lista de compras, iguais para o casal. Sem ele, os dois ficam só no celular de quem digitou. O preço do item passa a ser o valor unitário: o total é quantidade × valor.
 
 Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 
@@ -234,6 +235,8 @@ Em Finanças › Gastos, no card **Gastos detectados**, o botão **Importar extr
 ### Ler código de barras
 
 Em Dieta › Registrar › **Ler código de barras**, a câmera lê o código da embalagem e o produto entra no prato, com a porção sugerida. É só ajustar quanto comeu e tocar em **Usar no registro**. Se a câmera não abrir, dá para tirar uma foto do código ou digitar o número.
+
+Em Dieta › Compras, o mesmo botão põe o produto na lista: a leitura preenche o nome e o tamanho, e falta só a quantidade e o valor unitário. Se o item já está na lista, a leitura abre ele para mudar. Produto que não está na base: escreva o nome uma vez, e ele fica guardado com o código.
 
 - **De onde vêm os dados:** primeiro dos alimentos do casal, depois do [Open Food Facts](https://br.openfoodfacts.org), uma base aberta feita por voluntários. Só o número do código é enviado. Os valores podem ter erro: **Corrigir valores** guarda os certos, que passam a valer nas próximas leituras.
 - **Produto que não está na base:** copie os valores da embalagem uma vez. Ele fica guardado com o código.

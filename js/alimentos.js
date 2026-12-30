@@ -138,17 +138,24 @@ window.addEventListener("unhandledrejection",e=>showErr(e.reason));
 document.addEventListener("change",async e=>{const c=e.target.closest("[data-shop]");if(!c)return;
   const on=c.checked;if(on)buzz();await omut({table:"shopping",op:"update",loader:"shopping",row:{bought:on,bought_by:on?S.me:null,bought_at:on?new Date().toISOString():null},eq:{id:c.dataset.shop}});});
 document.addEventListener("input",e=>{if(e.target.closest("#mf"))S.dirtyMeals=true;});
-/* preço de um item da compra: o total soma enquanto digita; grava ao sair do campo (ou no "OK" do teclado) */
-document.addEventListener("input",e=>{const c=e.target.closest("[data-price]");if(!c)return;S.priceDraft=S.priceDraft||{};
-  const v=parsePrice(c.value);S.priceDraft[c.dataset.price]=isNaN(v)?S.shop[c.dataset.price]&&S.shop[c.dataset.price].price:v;renderShopTotal();});
-document.addEventListener("keydown",e=>{const c=e.target.closest&&e.target.closest("[data-price]");if(c&&e.key==="Enter"){e.preventDefault();c.blur();}});
-document.addEventListener("change",async e=>{const c=e.target.closest("[data-price]");if(!c)return;const id=c.dataset.price,it=S.shop[id];
-  if(S.priceDraft)delete S.priceDraft[id];if(!it)return;
-  const v=parsePrice(c.value);
-  if(isNaN(v)){toast("Preço inválido. Use, por exemplo, 12,50.");c.value=priceTxt(it.price);renderShopTotal();return;}
-  c.value=priceTxt(v);if(v===it.price){renderShopTotal();return;}
-  if(S.shopPriceOk===false){it.price=v;localPriceSet(id,v);renderCompras();return;}
-  await omut({table:"shopping",op:"update",loader:"shopping",row:{price:v},eq:{id}},null,true);});
+/* preço e quantidade de um item da compra: o total soma enquanto digita; grava ao sair do campo (ou no "OK" do teclado) */
+const BUY={price:{parse:v=>parsePrice(v),txt:priceTxt,bad:"Preço inválido. Use, por exemplo, 12,50."},
+  units:{parse:parseUnits,txt:unitsTxt,bad:"Quantidade inválida. Use, por exemplo, 2 ou 0,5."}};
+const buyField=e=>{const c=e.target.closest&&e.target.closest("[data-price],[data-units]");return c?{c,k:c.dataset.price!=null?"price":"units",id:c.dataset.price!=null?c.dataset.price:c.dataset.units}:null;};
+document.addEventListener("focusin",e=>{const b=buyField(e);if(b)b.c.select();});
+document.addEventListener("input",e=>{const b=buyField(e);if(!b)return;const {c,k,id}=b,v=BUY[k].parse(c.value),d=S.priceDraft=S.priceDraft||{};
+  d[id]={...d[id],[k]:v};if(typeof v==="number"&&isNaN(v))delete d[id][k];renderShopTotal();});
+document.addEventListener("keydown",e=>{const b=buyField(e);if(b&&e.key==="Enter"){e.preventDefault();b.c.blur();}});
+document.addEventListener("change",async e=>{const b=buyField(e);if(!b)return;const {c,k,id}=b,it=S.shop[id],F=BUY[k];
+  if(S.priceDraft&&S.priceDraft[id])delete S.priceDraft[id][k];if(!it)return;
+  const v=F.parse(c.value),old=k==="units"&&it.units==null?1:it[k];
+  if(typeof v==="number"&&isNaN(v)){toast(F.bad);c.value=F.txt(it[k]);renderShopTotal();return;}
+  c.value=F.txt(v);if(v===old){renderShopTotal();return;}
+  /* já vale na tela: quem passa direto da quantidade para o preço não vê o total voltar atrás */
+  it[k]=v;renderShopTotal();
+  if(k==="units"&&S.shopUnitsOk!==true){unitsCol(id,v);renderCompras();return;}
+  if(k==="price"&&S.shopPriceOk===false){localPriceSet(id,v);renderCompras();return;}
+  if(!await omut({table:"shopping",op:"update",loader:"shopping",row:{[k]:v},eq:{id}},null,true)&&S.shop[id]===it){it[k]=old;renderCompras();}});
 
 $("#wf").addEventListener("submit",async e=>{e.preventDefault();const kg=num($("#wf-kg").value),d=$("#wf-date").value;if(!kg||kg<20||kg>400||!d){toast("Confira a data e o peso.");return;}
   if(await omut({table:"weights",op:"upsert",loader:"weights",conflict:"person,date",row:{person:S.sel,date:d,kg}},"Peso salvo.")){$("#wf-kg").value="";sheetDone();}});
@@ -176,11 +183,17 @@ $("#mf").addEventListener("submit",async e=>{e.preventDefault();
   S.dirtyMeals=false;S.mealSig="";await load("meals","log","diet");toast("Horários salvos.");});
 $("#af").addEventListener("submit",async e=>{e.preventDefault();const v=$("#af-in").value.trim(),own=S.people[S.sel].avoid;if(!v)return;if(own.map(norm).includes(norm(v))){toast("Já está na lista.");return;}
   if(await mut(S.sb.from("people").update({avoid:own.concat([v])}).eq("id",S.sel),["people"]))$("#af-in").value="";});
+/* BC.item: código lido para este item (codigo.js). Com ele, salvar um item que já existe atualiza em vez de recusar */
 $("#sf").addEventListener("submit",async e=>{e.preventDefault();const name=$("#sf-name").value.trim();if(!name)return;
-  if(S.shop[slug(name)]){toast("Esse item já está na lista.");return;}
-  const price=parsePrice($("#sf-price").value);if(isNaN(price)){toast("Preço inválido. Use, por exemplo, 12,50.");return;}
-  const id=slug(name),row={id,name,qty:$("#sf-qty").value.trim(),cat:$("#sf-cat").value,note:"",bought:false};
-  if(price!=null){if(S.shopPriceOk===false)localPriceSet(id,price);else row.price=price;}
-  if(await omut({table:"shopping",op:"upsert",conflict:"id",loader:"shopping",row},null,true)){
-    if(price!=null&&S.shopPriceOk===false&&S.shop[id]){S.shop[id].price=price;renderCompras();}
-    $("#sf-name").value="";$("#sf-qty").value="";$("#sf-price").value="";sheetDone();}});
+  const id=slug(name),cur=S.shop[id],code=BC.item;
+  if(cur&&!code){toast("Esse item já está na lista.");return;}
+  const units=parseUnits($("#sf-un").value);if(isNaN(units)){toast(BUY.units.bad);return;}
+  const price=parsePrice($("#sf-price").value);if(price!=null&&isNaN(price)){toast(BUY.price.bad);return;}
+  const row={id,name,qty:$("#sf-qty").value.trim(),cat:$("#sf-cat").value,note:cur&&cur.note||"",bought:false,...unitsCol(id,units)};
+  if(cur){row.bought_by=null;row.bought_at=null;}
+  if(S.shopPriceOk===false)localPriceSet(id,price);else if(price!=null||cur)row.price=price;
+  if(code&&S.shopUnitsOk===true)row.barcode=code;
+  if(await omut({table:"shopping",op:"upsert",conflict:"id",loader:"shopping",row},code?name+(cur?" atualizado na lista.":" entrou na lista."):null,true)){
+    if(S.shopPriceOk===false&&S.shop[id]){S.shop[id].price=price;renderCompras();}
+    if(code)shopCodeSet(code,{name,qty:row.qty,cat:row.cat});
+    sfClear();sheetDone();}});
