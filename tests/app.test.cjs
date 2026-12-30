@@ -1343,3 +1343,107 @@ test("código de barras: valores do Open Food Facts", async () => {
     assert.deepEqual(r, [["2.0 Nescau", 45, 0, 0, 0, "Produtos", 200, 1], null, null, "0036000291452", "7891000100103", null]);
   } finally { await app.close(); }
 });
+
+/* ---------- lista de compras: quantidade, valor unitário e código de barras ---------- */
+test("compras: quantidade vezes valor unitário dá o total do item e da lista", async () => {
+  const db = { ...baseDb(), shopping: [
+    { id: "leite", name: "Leite", qty: "1 L", cat: "Laticínios", note: "", bought: false, price: 5.5, units: null, barcode: null },
+    { id: "tomate", name: "Tomate italiano bem maduro para molho", qty: "", cat: "Verduras e legumes", note: "Para: molho", bought: true, price: 7.99, units: 0.755, barcode: null }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"compras"}' }, viewport: { width: 360, height: 740 } });
+  try {
+    const { page } = app;
+    await page.evaluate(() => { S.filter = "todos"; renderCompras(); });
+    assert.equal(await page.inputValue("[data-units=leite]"), "1", "sem quantidade vale 1, e o total antigo não muda");
+    assert.equal(await page.inputValue("[data-units=tomate]"), "0,755");
+    assert.match(await page.textContent("#lt-tomate"), /6,03/);
+    await page.fill("[data-units=leite]", "12");
+    assert.match(await page.textContent("#lt-leite"), /66,00/, "soma enquanto digita");
+    /* passa direto para o valor: a quantidade é gravada e o total não volta atrás */
+    await page.fill("[data-price=leite]", "1250,90");
+    assert.match(await page.textContent("#lt-leite"), /15\.010,80/);
+    await page.press("[data-price=leite]", "Enter");
+    await page.waitForFunction(() => S.shop.leite.price === 1250.9 && S.shop.leite.units === 12);
+    assert.deepEqual([db.shopping[0].units, db.shopping[0].price], [12, 1250.9]);
+    assert.match(await page.textContent("#shop-all"), /15\.016,83/);
+    assert.match(await page.textContent("#shop-cart"), /6,03/);
+    await page.fill("[data-units=leite]", "0"); await page.press("[data-units=leite]", "Enter");
+    assert.match(await page.textContent("#toast"), /inválida/);
+    assert.equal(await page.inputValue("[data-units=leite]"), "12");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360 && [...document.querySelectorAll("#shop .buy")].every((e) => e.scrollWidth <= e.clientWidth)), "cabe em 360 px");
+    /* apagar e desfazer devolve a quantidade */
+    await page.click("[data-act=delitem][data-id=leite]");
+    await page.waitForFunction(() => !S.shop.leite);
+    await page.click("#toast button");
+    await page.waitForFunction(() => S.shop.leite && S.shop.leite.units === 12);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("compras: código de barras preenche o item, e a próxima leitura abre o que já está na lista", async () => {
+  const db = { ...baseDb(), shopping: [] };
+  const app = await openApp(server, { db, init: fakeCam("7891000100103"), storage: { "dad-ui": '{"tab":"compras"}' } });
+  try {
+    const { page } = app, asked = await mockScan(page, { "7891000100103": { ...ACHOC, quantity: "400 g" }, "96385074": "erro" });
+    await page.click("[data-act=shopscan]");
+    await page.waitForFunction(() => BC.item);
+    assert.ok(await page.evaluate(() => __cam.getTracks().every((t) => t.readyState === "ended")), "a câmera desliga depois de ler");
+    assert.ok(await page.isHidden("#bc")); assert.ok(await page.isVisible("#sh-shop"));
+    assert.equal(await page.inputValue("#sf-name"), "Achocolatado em pó Outra");
+    assert.equal(await page.inputValue("#sf-qty"), "400 g");
+    await page.fill("#sf-un", "2"); await page.fill("#sf-price", "9,90"); await page.click("#sf-ok");
+    await page.waitForSelector("#sh-shop", { state: "hidden" });
+    const { name, units, price, barcode } = db.shopping[0];
+    assert.deepEqual({ name, units, price, barcode }, { name: "Achocolatado em pó Outra", units: 2, price: 9.9, barcode: "7891000100103" });
+    /* no outro celular (sem o código guardado aqui), acha pelo banco, sem internet para a base */
+    db.shopping[0].bought = true;
+    await page.evaluate(async () => { localStorage.removeItem("dad-shop-codes"); await load("shopping"); });
+    await page.click("[data-act=shopscan]");
+    await page.waitForFunction(() => BC.item);
+    assert.equal(asked.length, 1);
+    assert.equal(await page.inputValue("#sf-un"), "2");
+    assert.equal(await page.textContent("#sf-ok"), "Salvar");
+    await page.fill("#sf-un", "3"); await page.click("#sf-ok");
+    await page.waitForSelector("#sh-shop", { state: "hidden" });
+    assert.deepEqual([db.shopping.length, db.shopping[0].units, db.shopping[0].bought], [1, 3, false]);
+    /* fora da base: escreve o nome uma vez, e o código lembra mesmo depois de sair da lista */
+    await page.click("#fab"); await page.click("#sf-scan"); await typeCode(page, "4006381333931");
+    await page.waitForFunction(() => /ainda não está/.test(document.getElementById("sf-msg").textContent));
+    await page.fill("#sf-name", "Detergente"); await page.click("#sf-ok");
+    await page.waitForFunction(() => S.shop.detergente);
+    await page.click("[data-act=delitem][data-id=detergente]");
+    await page.waitForFunction(() => !S.shop.detergente);
+    await page.evaluate(() => { document.getElementById("toast").hidden = true; }); // o aviso com "Desfazer" cobre o botão +
+    await page.click("#fab"); await page.click("#sf-scan"); await typeCode(page, "4006381333931");
+    await page.waitForFunction(() => document.getElementById("sf-name").value === "Detergente");
+    /* fechar solta o código; a base fora do ar não trava; o leitor volta a servir ao prato */
+    await page.evaluate(() => closeSheet());
+    assert.deepEqual(await page.evaluate(() => [BC.item, document.getElementById("sf-name").value]), [null, ""]);
+    await page.click("#fab"); await page.click("#sf-scan"); await typeCode(page, "96385074");
+    await page.waitForFunction(() => /Não consegui consultar/.test(document.getElementById("sf-msg").textContent));
+    await page.evaluate(() => { closeSheet(); goTab("refeicoes"); openSheet("sh-meal"); });
+    await page.click("#sh-meal [data-act=bcopen]"); await typeCode(page, "7891000100103");
+    await page.waitForFunction(() => S.plate.length === 1);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("compras: sem o compras_quantidade.sql, quantidade e código ficam no celular", async () => {
+  const db = { ...baseDb(), shopping: [{ id: "leite", name: "Leite", qty: "1 L", cat: "Laticínios", note: "", bought: false, price: 5 }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"compras"}' } });
+  try {
+    const { page, mock } = app; await mockScan(page, {});
+    await page.fill("[data-units=leite]", "4"); await page.press("[data-units=leite]", "Enter");
+    await page.waitForFunction(() => S.shop.leite.units === 4);
+    assert.ok(!mock.state.writes.some((w) => w.table === "shopping"));
+    assert.match(await page.textContent("#shop-total"), /compras_quantidade\.sql/);
+    await page.click("#fab"); await page.click("#sf-scan"); await typeCode(page, "4006381333931");
+    await page.waitForFunction(() => BC.item);
+    await page.fill("#sf-name", "Sabão"); await page.fill("#sf-un", "3"); await page.fill("#sf-price", "2"); await page.click("#sf-ok");
+    await page.waitForFunction(() => S.shop.sabao);
+    assert.ok(!("units" in db.shopping[1]) && !("barcode" in db.shopping[1]), "não manda colunas que não existem");
+    await page.reload(); await page.waitForSelector("#app:not([hidden])");
+    await page.waitForFunction(() => S.shop.sabao && S.shop.sabao.units === 3 && S.shop.leite.units === 4);
+    await page.waitForFunction(() => /26,00/.test(document.getElementById("shop-all").textContent)); // a tela é redesenhada só depois de carregar todas as tabelas
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});

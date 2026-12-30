@@ -1,4 +1,5 @@
-/* A Dois · Ler o código de barras de um produto e pôr no prato (Dieta › Registrar o que comi).
+/* A Dois · Ler o código de barras de um produto e pôr no prato (Dieta › Registrar o que comi)
+   ou na lista de compras (Dieta › Compras).
    A leitura (câmera, foto ou número digitado) é feita no celular. O produto é procurado primeiro entre os alimentos
    do casal e depois no Open Food Facts (base aberta), para onde só vai o número do código.
    Os arquivos de js/ compartilham o escopo global e são carregados em ordem pelo index.html. */
@@ -8,7 +9,7 @@ const ZX_URL="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/",
   ZX_SRI="sha384-4bgR7L4gLLFj4JAqkIitb1UdvY6YljSWi2e40joYsNNWINRFTKQuWvMBMVIeFOgh";
 const OFF_URL="https://world.openfoodfacts.org/api/v2/product/";
 /* run muda a cada abertura e fechamento: o que chega atrasado (câmera, busca) de uma leitura antiga é ignorado */
-const BC={on:false,run:0,stream:null,lib:null,code:null,last:null};
+const BC={on:false,run:0,stream:null,lib:null,code:null,last:null,shop:false,item:null};
 /* número limpo do código, ou null se não for válido (confere o dígito verificador). UPC de 12 dígitos vira EAN-13 */
 function bcNorm(t){let c=String(t||"").replace(/\D/g,"");if(c.length===12)c="0"+c;if(c.length!==8&&c.length!==13)return null;
   const s=[...c].reverse().reduce((a,d,i)=>a+(+d)*(i%2?3:1),0);return s%10?null:c;}
@@ -28,8 +29,10 @@ const bcMsg=t=>{$("#bc-msg").textContent=t;};
 function bcStop(){BC.run++;if(BC.stream)BC.stream.getTracks().forEach(t=>t.stop());BC.stream=null;$("#bc-cam").hidden=true;$("#bc-v").srcObject=null;}
 function bcClose(){if(!BC.on)return;bcStop();BC.on=false;$("#bc").hidden=true;}
 /* a folha fechou: nada desta leitura vale para a próxima */
-function bcReset(){bcClose();bcLink(null);bcFound(null);}
-async function bcOpen(){
+function bcReset(){bcClose();bcLink(null);bcFound(null);if(BC.item)sfClear();}
+/* b: o botão tocado. O leitor é um só e vai para a folha dele: prato ou lista de compras */
+async function bcOpen(b){
+  b.closest(".row").after($("#bc"));BC.shop=S.sheet==="sh-shop";if(BC.item)sfClear();
   bcStop();const run=BC.run;BC.on=true;$("#bc").hidden=false;$("#bc-n").value="";bcFound(null);bcLink(null);
   $("#bc").scrollIntoView({block:"nearest"});
   const lib=bcLib();lib.catch(()=>{});
@@ -73,14 +76,16 @@ function offFood(p){
   const liq=p.product_quantity_unit==="ml"||p.nutrition_data_per==="100ml"||/\d\s*(ml|l)\b/i.test(p.serving_size||""),sv=+p.serving_quantity;
   const g=x=>r1(Math.min(100,x||0));
   return [name,k==null?null:Math.round(k),g(v("proteins_100g")),g(v("carbohydrates_100g")),g(v("fat_100g")),"Produtos",sv>0&&sv<=1000?r1(sv):100,liq?1:0];}
-/* alimento, ou null se a base não tem o produto. Falha de rede vira erro */
-async function offGet(code){
+/* produto como veio da base, ou null se ela não tem. Falha de rede vira erro */
+async function offProduct(code,query){
   const ab=new AbortController(),t=setTimeout(()=>ab.abort(),12000);
-  try{const r=await fetch(OFF_URL+code+".json?fields=product_name,product_name_pt,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,nutrition_data_per",{signal:ab.signal});
+  try{const r=await fetch(OFF_URL+code+".json?"+query,{signal:ab.signal});
     if(r.status===404)return null;if(!r.ok)throw new Error("Open Food Facts "+r.status);
-    const j=await r.json();return j&&j.product?offFood(j.product):null;}
+    const j=await r.json();return j&&j.product||null;}
   finally{clearTimeout(t);}}
+async function offGet(code){const p=await offProduct(code,"fields=product_name,product_name_pt,brands,nutriments,serving_size,serving_quantity,product_quantity_unit,nutrition_data_per");return p?offFood(p):null;}
 async function bcLookup(code){
+  if(BC.shop)return bcShop(code);
   const run=BC.run;$("#plate").hidden=false;plResults();plRows();
   /* código que começa com 2: etiqueta da balança do mercado (muda a cada pesagem) */
   if(code.length===13&&code[0]==="2"){bcMsg("Este código é da balança do mercado e não identifica o produto. Busque o alimento pelo nome.");return;}
@@ -108,8 +113,40 @@ function bcForm(code,f,why){
 let bcCol=false;
 async function bcColOk(){if(!bcCol)bcCol=!(await S.sb.from("foods_custom").select("barcode").limit(1)).error;return bcCol;}
 
+/* ---------- de número para item da lista de compras ---------- */
+/* nome, tamanho e seção de cada código já usado na lista. Fica no celular, mesmo depois que o item sai da lista */
+function shopCodes(){try{return JSON.parse(localStorage.getItem("dad-shop-codes")||"null")||{};}catch(e){return {};}}
+function shopCodeSet(code,o){const m=shopCodes();m[code]=o;try{localStorage.setItem("dad-shop-codes",JSON.stringify(m));}catch(e){}}
+function sfClear(){BC.item=null;["#sf-name","#sf-qty","#sf-price"].forEach(s=>$(s).value="");$("#sf-un").value="1";$("#sf-msg").textContent="";$("#sf-ok").textContent="Adicionar";}
+/* preenche o formulário; se o item já está na lista, traz o que está lá e salvar atualiza */
+function sfFill(code,o,note){
+  BC.item=code;const cur=S.shop[slug(o.name)],x=cur||o;
+  $("#sf-name").value=x.name;$("#sf-qty").value=x.qty||"";$("#sf-cat").value=CATS.includes(x.cat)?x.cat:"Outros";
+  $("#sf-un").value=unitsTxt(cur?cur.units:1);$("#sf-price").value=priceTxt(cur?cur.price:null);
+  $("#sf-ok").textContent=cur?"Salvar":"Adicionar";
+  $("#sf-msg").textContent=cur?(cur.bought?"Já foi comprado antes. Ao salvar, volta para a lista.":"Já está na lista. Mude a quantidade ou o valor e salve."):note||"Confira o nome e ponha a quantidade e o valor.";
+  bcClose();$("#sf").scrollIntoView({block:"nearest"});}
+function sfNew(code,why){BC.item=code;$("#sf-msg").textContent=why+" Escreva o nome: na próxima leitura ele já aparece.";bcClose();$("#sf-name").focus();}
+async function bcShop(code){
+  const run=BC.run;
+  if(code.length===13&&code[0]==="2"){bcMsg("Este código é da balança do mercado e não identifica o produto. Escreva o nome do item.");return;}
+  const known=shopCodes()[code],id=known&&S.shop[slug(known.name)]?slug(known.name):Object.keys(S.shop).find(k=>S.shop[k].code===code);
+  if(id){sfFill(code,S.shop[id]);return;}
+  if(known){sfFill(code,known);return;}
+  const mine=bcMine(code);if(mine){sfFill(code,{name:mine[0],cat:shopCat(mine[0])});return;}
+  bcMsg("Procurando o produto…");let p;
+  /* product_type=all: também limpeza, higiene e ração, que ficam em bases irmãs */
+  try{p=await offProduct(code,"product_type=all&fields=product_name,product_name_pt,brands,quantity");}
+  catch(e){console.warn(e);if(run===BC.run)sfNew(code,"Não consegui consultar o produto agora.");return;}
+  if(run!==BC.run)return;
+  const name=p&&offFood(p)[0];
+  if(name)sfFill(code,{name,qty:String(p.quantity||"").trim().slice(0,30),cat:shopCat(name)});
+  else sfNew(code,"Este produto ainda não está na base.");}
+
 Object.assign(ACT,{
-  bcopen:()=>bcOpen(),
+  bcopen:b=>bcOpen(b),
+  /* botão da tela de compras: abre a folha já com a câmera */
+  shopscan(){openSheet("sh-shop",true);return bcOpen($("#sf-scan"));},
   bcclose:()=>bcClose(),
   bcfix(){const x=BC.last;if(x){bcForm(x.code,x.f);bcFound(null);}},
   bcunlink:()=>bcLink(null)

@@ -155,9 +155,14 @@ details[open]>summary{margin-bottom:8px}
 .item .nm{font-weight:500}
 .item.done .nm{text-decoration:line-through;color:var(--ink2)}
 .item .q{font-size:13px;color:var(--ink2)}
-.item .price-w{display:flex;align-items:center;gap:4px;flex:none;color:var(--ink2);font-size:13px}
-.item input.price{width:84px;min-height:40px;padding:6px 8px;text-align:right;font-size:16px}
-.item.done input.price{color:var(--ink)}
+.item.shop-it{flex-wrap:wrap;row-gap:4px}
+.item .buy{flex:1 0 100%;display:flex;align-items:center;gap:8px;padding-left:36px}
+.item .buy label{display:flex;align-items:center;gap:4px;flex:none;color:var(--ink2);font-size:13px}
+.item .buy b{flex:1;min-width:0;text-align:right;overflow-wrap:anywhere}
+.item input.units{width:52px;min-height:40px;padding:6px 4px;text-align:center;font-size:16px}
+#sf-msg:empty{display:none}
+.item input.price{width:76px;min-height:40px;padding:6px 8px;text-align:right;font-size:16px}
+.item.done .buy input{color:var(--ink)}
 .shop-tot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 .shop-tot .stat b{font-size:24px}
 .shop-tot .stat.r{align-items:flex-end}

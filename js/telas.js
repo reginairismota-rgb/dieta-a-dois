@@ -220,21 +220,28 @@ function renderFromDiet(){const el=$("#fd-body");if(!el)return;const fd=S.fd=S.f
     <div><button class="btn" type="button" data-act="fdadd"${n?"":" disabled"}>${n?`Adicionar ${n} ${n===1?"item":"itens"} à lista`:"Nada marcado"}</button></div>`:`<p class="empty">${fd.who==="eu"?"Sua dieta padrão está vazia.":"A dieta padrão está vazia."}</p>`}`;}
 document.addEventListener("change",e=>{const c=e.target.closest("[data-fd]");if(!c)return;S.fd.off[c.dataset.fd]=!c.checked;renderFromDiet();const n=document.getElementById("fd-"+c.dataset.fd);if(n)n.focus();});
 /* preço digitado: "12,50", "R$ 1.234,56" ou "12.5" → número; vazio → null; inválido → NaN */
-function parsePrice(v){let s=String(v==null?"":v).replace(/r\$|\s/gi,"");if(!s)return null;
+function parsePrice(v,dec=2){let s=String(v==null?"":v).replace(/r\$|\s/gi,"");if(!s)return null;
   if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");if(!/^\d*\.?\d*$/.test(s))return NaN;
-  const n=parseFloat(s);return isFinite(n)&&n>=0?Math.round(n*100)/100:NaN;}
+  const n=parseFloat(s);return isFinite(n)&&n>=0?+n.toFixed(dec):NaN;}
+/* quantidade digitada: "2" ou "0,755" (kg); vazio → 1; zero ou inválido → NaN */
+const parseUnits=v=>{const n=parsePrice(v,3);return n==null?1:n>0&&n<=9999?n:NaN;};
+const unitsTxt=n=>String(n==null?1:n).replace(".",",");
+/* total do item: valor unitário × quantidade */
+const lineTotal=i=>i.price==null||isNaN(i.price)?null:Math.round(i.price*(i.units==null?1:i.units)*100)/100;
 const priceTxt=n=>n==null?"":n.toFixed(2).replace(".",",");
-/* total: o que já está no carrinho (comprados) e a lista toda; S.priceDraft é o preço sendo digitado */
+/* total: o que já está no carrinho (comprados) e a lista toda; S.priceDraft é o que está sendo digitado: {id:{price,units}} */
 function renderShopTotal(){const el=$("#shop-total");if(!el)return;
-  const items=Object.entries(S.shop).map(([id,v])=>({id,...v,price:S.priceDraft&&id in S.priceDraft?S.priceDraft[id]:v.price}));
-  const priced=items.filter(i=>i.price!=null&&!isNaN(i.price)),sum=l=>l.reduce((a,i)=>a+i.price,0);
+  const items=Object.entries(S.shop).map(([id,v])=>({id,...v,...(S.priceDraft&&S.priceDraft[id])}));
+  const priced=items.filter(i=>i.price!=null&&!isNaN(i.price)),sum=l=>l.reduce((a,i)=>a+lineTotal(i),0);
+  items.forEach(i=>{const e=document.getElementById("lt-"+i.id),t=lineTotal(i);if(e)e.textContent=t==null?"":brl(t);});
   const cart=priced.filter(i=>i.bought),miss=items.filter(i=>i.price==null||isNaN(i.price)).length;
-  const local=S.shopPriceOk===false?`<p class="muted small">Os preços estão só neste celular. Para os dois verem os mesmos preços, rode o compras_preco.sql no Supabase.</p>`:"";
+  const local=(S.shopPriceOk===false?`<p class="muted small">Os preços estão só neste celular. Para os dois verem os mesmos preços, rode o compras_preco.sql no Supabase.</p>`:"")
+    +(S.shopUnitsOk===false?`<p class="muted small">As quantidades estão só neste celular. Para os dois verem as mesmas, rode o compras_quantidade.sql no Supabase.</p>`:"");
   if(!items.length){el.innerHTML="";return;}
   el.innerHTML=priced.length?`<div class="shop-tot"><div class="stat"><span class="muted small">No carrinho${cart.length?" · "+cart.length+(cart.length===1?" item":" itens"):""}</span><b class="tnum" id="shop-cart">${brl(sum(cart))}</b></div>
     <div class="stat r"><span class="muted small">Lista toda</span><b class="tnum" id="shop-all">${brl(sum(priced))}</b></div></div>
     ${miss?`<p class="muted small">${miss} ${miss===1?"item ainda sem preço":"itens ainda sem preço"}.</p>`:""}${local}`
-    :`<p class="muted small">Coloque o preço ao lado de cada item e o total da compra vai somando aqui.</p>${local}`;}
+    :`<p class="muted small">Coloque a quantidade e o valor unitário de cada item e o total da compra vai somando aqui.</p>${local}`;}
 function renderCompras(){
   renderFromDiet();
   const items=Object.entries(S.shop).map(([id,v])=>({id,...v}));
@@ -244,14 +251,15 @@ function renderCompras(){
   document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===S.filter?"true":"false"));
   const nw=$("#newweek");nw.textContent=S.confirmWeek?"Confirmar: desmarcar tudo":"Nova semana";nw.disabled=!done;
   renderShopTotal();
-  /* digitando um preço: não redesenha a lista (perderia o que está sendo digitado) */
-  const ae=document.activeElement;if(ae&&ae.matches&&ae.matches("#shop input.price"))return;
+  /* digitando preço ou quantidade: não redesenha a lista (perderia o que está sendo digitado) */
+  const ae=document.activeElement;if(ae&&ae.matches&&ae.matches("#shop .buy input"))return;
   if(!items.length){$("#shop").innerHTML=`<p class="empty">A lista está vazia.</p><div><button class="btn" type="button" data-act="genlist">Gerar lista da semana para o casal</button></div>`;return;}
   const vis=items.filter(i=>S.filter==="todos"||(S.filter==="faltam"?!i.bought:i.bought));
   if(!vis.length){$("#shop").innerHTML=`<p class="empty">${S.filter==="faltam"?"Tudo comprado. Boa!":"Nada marcado como comprado ainda."}</p>`;return;}
   const cats=CATS.concat(items.map(i=>i.cat).filter(c=>c&&!CATS.includes(c)).filter((c,i,a)=>a.indexOf(c)===i));
   $("#shop").innerHTML=cats.map(c=>{const l=vis.filter(i=>(i.cat||"Outros")===c).sort((x,y)=>x.name.localeCompare(y.name,"pt-BR"));if(!l.length)return"";
-    return `<div class="grp"><h3>${esc(c)}</h3>${l.map(i=>`<div class="item${i.bought?" done":""}"><input type="checkbox" id="c-${esc(i.id)}" data-shop="${esc(i.id)}"${i.bought?" checked":""}><label class="txt" for="c-${esc(i.id)}"><span class="nm">${esc(i.name)}</span><span class="q">${[i.qty,i.note,i.bought&&i.by&&S.people[i.by]?"comprado por "+S.people[i.by].name:""].filter(Boolean).map(esc).join(" · ")}</span></label><label class="price-w"><span aria-hidden="true">R$</span><input type="text" class="price tnum" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0,00" data-price="${esc(i.id)}" value="${priceTxt(i.price)}" aria-label="Preço de ${esc(i.name)}"></label><button class="x" type="button" data-act="delitem" data-id="${esc(i.id)}" aria-label="Remover ${esc(i.name)}">×</button></div>`).join("")}</div>`;}).join("");
+    return `<div class="grp"><h3>${esc(c)}</h3>${l.map(i=>`<div class="item shop-it${i.bought?" done":""}"><input type="checkbox" id="c-${esc(i.id)}" data-shop="${esc(i.id)}"${i.bought?" checked":""}><label class="txt" for="c-${esc(i.id)}"><span class="nm">${esc(i.name)}</span><span class="q">${[i.qty,i.note,i.bought&&i.by&&S.people[i.by]?"comprado por "+S.people[i.by].name:""].filter(Boolean).map(esc).join(" · ")}</span></label><button class="x" type="button" data-act="delitem" data-id="${esc(i.id)}" aria-label="Remover ${esc(i.name)}">×</button>
+      <div class="buy"><label>Qtd.<input type="text" class="units tnum" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-units="${esc(i.id)}" value="${unitsTxt(i.units)}" aria-label="Quantidade de ${esc(i.name)}"></label><label><span aria-hidden="true">× R$</span><input type="text" class="price tnum" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0,00" data-price="${esc(i.id)}" value="${priceTxt(i.price)}" aria-label="Valor unitário de ${esc(i.name)}"></label><b class="tnum" id="lt-${esc(i.id)}">${lineTotal(i)==null?"":brl(lineTotal(i))}</b></div></div>`).join("")}</div>`;}).join("");
 }
 function mealRowHTML(m){return `<div class="mrow" data-id="${esc(m.id||"")}"><input type="text" class="m-name" value="${esc(m.name)}" aria-label="Nome da refeição" placeholder="Nome"><input type="time" class="m-time" value="${esc(m.time)}" aria-label="Horário padrão"><label class="sw"><input type="checkbox" class="m-rem"${m.remind?" checked":""}><span>Lembrar</span></label><button type="button" class="x" data-act="delmeal" aria-label="Remover refeição">×</button></div>`;}
 function renderMealRows(){$("#mealrows").innerHTML=(S.meals[S.sel]||[]).map(mealRowHTML).join("");S.delIds=[];S.dirtyMeals=false;}
@@ -302,7 +310,7 @@ const ACT={
   fddays(b){S.fd.days=+b.dataset.d;renderFromDiet();},
   fdwho(b){S.fd.who=b.dataset.w;S.fd.off={};renderFromDiet();},
   async fdadd(){const fd=S.fd,list=dietShopping(fd.days,fd.who).filter(i=>fd.off[i.id]!=null?!fd.off[i.id]:i.state!=="na lista");if(!list.length)return;
-    const rows=list.map(i=>({id:i.id,name:i.name,qty:i.qty,cat:i.cat,note:"Pela dieta, "+fd.days+" dias",bought:false,bought_by:null,bought_at:null}));
+    const rows=list.map(i=>({id:i.id,name:i.name,qty:i.qty,cat:i.cat,note:"Pela dieta, "+fd.days+" dias",bought:false,bought_by:null,bought_at:null,...unitsCol(i.id,1)}));
     if(await omut({table:"shopping",op:"upsert",conflict:"id",loader:"shopping",row:rows},rows.length+(rows.length===1?" item adicionado":" itens adicionados")+" pela dieta.")){S.fd.off={};S.filter="faltam";renderCompras();}},
   async tolist(b){const r=allRecipes().find(x=>x.id===b.dataset.id);if(!r)return;
     const rows=r.ing.filter(i=>!S.shop[slug(i.n)]).map(i=>({id:slug(i.n),name:i.n,qty:i.q,cat:CATS.includes(i.cat)?i.cat:"Outros",note:"Para: "+r.name,bought:false}));

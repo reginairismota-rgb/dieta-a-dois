@@ -83,7 +83,7 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=63;
+const APP_VERSION=64;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
@@ -141,8 +141,11 @@ const LOAD={
   async log(){S.day=todayStr();S.logAll=(await qAll(()=>S.sb.from("meal_log").select("*").gte("date",S.histFrom).order("date").order("id"))).map(r=>({id:r.id,person:r.person,date:r.date,slot_id:r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein),carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5)}));S.log=S.logAll.filter(x=>x.date===S.day);},
   /* preço: sem a coluna (compras_preco.sql ainda não rodado), fica só no celular */
   async shopping(){const s={},rows=await q(S.sb.from("shopping").select("*"));if(rows.length)S.shopPriceOk=rows.some(r=>"price" in r);
-    const lp=S.shopPriceOk===false?localPrices():{};
-    rows.forEach(r=>{s[r.id]={...shopRow(r),price:r.price!=null?Number(r.price):lp[r.id]!=null?lp[r.id]:null};});S.shop=s;},
+    /* quantidade e código de barras: sem as colunas (compras_quantidade.sql), também ficam só no celular. Lista vazia: pergunta ao banco */
+    if(rows.length)S.shopUnitsOk=rows.some(r=>"units" in r);
+    else if(S.shopUnitsOk!==true)S.shopUnitsOk=!(await S.sb.from("shopping").select("units").limit(1)).error;
+    const lp=S.shopPriceOk===false?localPrices():{},lu=S.shopUnitsOk?{}:localPrices("units");
+    rows.forEach(r=>{s[r.id]={...shopRow(r),price:r.price!=null?Number(r.price):lp[r.id]!=null?lp[r.id]:null,units:r.units!=null?Number(r.units):lu[r.id]!=null?lu[r.id]:null};});S.shop=s;},
   async dayTypes(){const m={a:[],b:[]};(await q(S.sb.from("day_types").select("*").order("position"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name});});S.dayTypes=m;},
   async mealTimes(){const m={};(await q(S.sb.from("meal_times").select("*"))).forEach(r=>{(m[r.day_type_id]=m[r.day_type_id]||{})[r.meal_id]=String(r.time).slice(0,5);});S.mealTimes=m;},
   async week(){const w={a:{},b:{}};(await q(S.sb.from("week_plan").select("*"))).forEach(r=>{if(w[r.person])w[r.person][r.dow]=r.day_type_id;});S.week=w;},
@@ -190,7 +193,7 @@ const isNetErr=e=>!navigator.onLine||/failed to fetch|fetch failed|networkerror|
 const isAuthErr=e=>!!e&&(e.code==="PGRST301"||e.status===401||/JWT/i.test(e.message||""));
 const saveErr=e=>e&&e.code==="23505"?"Esse item já existe.":isAuthErr(e)?"Sessão expirada. Saia e entre de novo.":isNetErr(e)?"Sem internet: isto só pode ser salvo com conexão.":"Não consegui salvar. Confira a internet.";
 /* cópia dos dados: o app abre com ela quando está sem internet */
-const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","dayTypes","mealTimes","week","over","plans","exImgOk","exSsOk","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
+const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","shopUnitsOk","dayTypes","mealTimes","week","over","plans","exImgOk","exSsOk","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
 const snapKey=()=>"dad-snap-"+(S.couple?S.couple.id:"single");
 /* keep: os dados não vieram agora do banco, então mantém a hora da última carga */
 function snapSave(keep){try{const o={t:keep&&S.snapAt||Date.now()};S.snapAt=o.t;SNAP_KEYS.forEach(k=>{o[k]=S[k];});
@@ -230,21 +233,25 @@ async function omut(o,okMsg,quiet){
   }finally{if(bb){bb.disabled=false;bb.removeAttribute("aria-busy");}}
 }
 /* lista de compras: linha do banco → item da tela (só os campos que vieram) */
-const SHOP_F=[["name","name"],["qty","qty"],["cat","cat"],["note","note"],["bought","bought"],["bought_by","by"],["bought_at","at"],["price","price"]];
-function shopRow(r){const o={};SHOP_F.forEach(([k,v])=>{if(k in r)o[v]=k==="price"&&r[k]!=null?Number(r[k]):r[k];});return o;}
+const SHOP_F=[["name","name"],["qty","qty"],["cat","cat"],["note","note"],["bought","bought"],["bought_by","by"],["bought_at","at"],["price","price"],["units","units"],["barcode","code"]];
+function shopRow(r){const o={};SHOP_F.forEach(([k,v])=>{if(k in r)o[v]=(k==="price"||k==="units")&&r[k]!=null?Number(r[k]):r[k];});return o;}
 /* item da tela → linha do banco (para desfazer uma remoção) */
 function shopDbRow(id,it){const r={id,name:it.name,qty:it.qty||"",cat:it.cat||"Outros",note:it.note||"",bought:!!it.bought,bought_by:it.by||null,bought_at:it.at||null};
-  if(S.shopPriceOk!==false)r.price=it.price==null?null:it.price;return r;}
+  if(S.shopPriceOk!==false)r.price=it.price==null?null:it.price;
+  if(S.shopUnitsOk===true){r.units=it.units==null?null:it.units;r.barcode=it.code||null;}return r;}
 /* aplica na lista uma gravação que ainda está na fila */
 function shopApply(o){
   if(o.op==="delete"){if(o.eq.id!=null)delete S.shop[o.eq.id];return;}
-  if(o.op==="upsert"||o.op==="insert"){[].concat(o.row).forEach(r=>{if(o.ignore&&S.shop[r.id])return;S.shop[r.id]={price:null,...(S.shop[r.id]||{}),...shopRow(r)};});return;}
+  if(o.op==="upsert"||o.op==="insert"){const lu=S.shopUnitsOk===true?{}:localPrices("units");
+    [].concat(o.row).forEach(r=>{if(o.ignore&&S.shop[r.id])return;S.shop[r.id]={price:null,units:lu[r.id]!=null?lu[r.id]:null,...(S.shop[r.id]||{}),...shopRow(r)};});return;}
   const want=shopRow(o.eq),set=shopRow(o.row);
   Object.entries(S.shop).forEach(([id,it])=>{if((o.eq.id==null||id===o.eq.id)&&Object.keys(want).every(k=>it[k]===want[k]))Object.assign(it,set);});}
-/* preços guardados só no celular (quando o banco ainda não tem a coluna) */
-const priceKey=()=>"dad-shop-price-"+(S.couple?S.couple.id:"single");
-function localPrices(){try{const o=JSON.parse(localStorage.getItem(priceKey())||"{}");return o&&typeof o==="object"?o:{};}catch(e){return{};}}
-function localPriceSet(id,v){try{const o=localPrices();if(v==null)delete o[id];else o[id]=v;localStorage.setItem(priceKey(),JSON.stringify(o));}catch(e){}}
+/* preços (k="price") e quantidades (k="units") guardados só no celular (quando o banco ainda não tem a coluna) */
+const priceKey=k=>"dad-shop-"+k+"-"+(S.couple?S.couple.id:"single");
+function localPrices(k="price"){try{const o=JSON.parse(localStorage.getItem(priceKey(k))||"{}");return o&&typeof o==="object"?o:{};}catch(e){return{};}}
+function localPriceSet(id,v,k="price"){try{const o=localPrices(k);if(v==null)delete o[id];else o[id]=v;localStorage.setItem(priceKey(k),JSON.stringify(o));}catch(e){}}
+/* quantidade para a linha do banco; sem a coluna, guarda no celular e a linha vai sem ela */
+function unitsCol(id,u){if(S.shopUnitsOk===true)return{units:u};localPriceSet(id,u,"units");if(S.shop[id])S.shop[id].units=u;return{};}
 /* põe na tela o que ainda está na fila (cada recarga do servidor apagaria) */
 function applyPending(){
   S.weights=S.weights.filter(x=>!x.pend);S.logAll=S.logAll.filter(x=>!x.pend);S.sets=S.sets.filter(x=>!x.pend);S.sessions=S.sessions.filter(x=>!x.pend);trStrip();

@@ -7,7 +7,8 @@ const FAB={refeicoes:["sh-meal","Registrar"],peso:["sh-peso","Registrar peso"],c
   fgastos:["sh-gasto","Lançar gasto"],fcontas:["sh-conta","Nova conta"],fmetas:["sh-meta","Nova meta"]};
 let sheetFrom=null;
 const shown=el=>!!(el&&el.offsetParent!==null);
-function openSheet(id){
+/* noFocus: não põe o cursor num campo (o teclado cobriria a câmera do leitor) */
+function openSheet(id,noFocus){
   if(S.sheet===id)return;
   closeSheet(true);
   const el=document.getElementById(id);if(!el)return;
@@ -17,11 +18,11 @@ function openSheet(id){
   document.body.classList.add("sheet-open");renderFab();
   /* o primeiro campo de texto já vem com o cursor, para digitar direto (menos se a pessoa já tocou em outro campo) */
   const first=[...el.querySelectorAll("input[type=text],input[type=number],input:not([type])")].find(shown);
-  if(first)setTimeout(()=>{if(S.sheet===id&&!(el.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea")))try{first.focus({preventScroll:true});}catch(e){}},60);
+  if(first&&!noFocus)setTimeout(()=>{if(S.sheet===id&&!(el.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea")))try{first.focus({preventScroll:true});}catch(e){}},60);
 }
 function closeSheet(quiet){
   if(S.fin)S.fin.inboxId=null; // gasto detectado sendo lançado pela folha (financas.js)
-  if(!S.sheet)return;if(S.sheet==="sh-meal")bcReset();const el=document.getElementById(S.sheet);if(el)el.hidden=true;S.sheet=null;
+  if(!S.sheet)return;if(S.sheet==="sh-meal"||S.sheet==="sh-shop")bcReset();const el=document.getElementById(S.sheet);if(el)el.hidden=true;S.sheet=null;
   document.body.classList.remove("sheet-open");renderFab();
   if(!quiet&&sheetFrom&&document.contains(sheetFrom))try{sheetFrom.focus({preventScroll:true});}catch(e){}
   sheetFrom=null;
