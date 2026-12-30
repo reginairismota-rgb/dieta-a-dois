@@ -328,6 +328,20 @@ test("alimentos e calculadora: sem o script novo, continuam no celular", async (
   } finally { await app.close(); }
 });
 
+test("alimentos: farofa caseira aparece na busca e soma no prato", async () => {
+  const app = await openApp(server, { db: baseDb() });
+  try {
+    const { page } = app;
+    const r = await page.evaluate(() => {
+      const f = foodSearch("farofa")[0];
+      S.plate = [{ n: f[0], k: f[1], p: f[2], c: f[3], f: f[4], g: f[6], u: "gramas" }];
+      return { name: f[0], total: plTotText() };
+    });
+    assert.deepEqual(r, { name: "Farofa caseira", total: "116 kcal · P 0,5 g · C 17,9 g · G 4,8 g" });
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
 test("lista de compras montada pela dieta padrão", async () => {
   const D = (id, person, meal, food, qty) => ({ id, person, meal, food, qty, kcal: 100, protein: 1, carbs: 1, fat: 1, position: id });
   const db = { ...baseDb(),
