@@ -547,6 +547,15 @@ ul.clean>li.ibx{flex-wrap:wrap}
 .exline{position:relative}
 .exline .exgrip{position:absolute;right:4px;top:50%;margin-top:-22px}
 .exline .exrow:not(:last-child){padding-right:52px}
+/* só o exercício da vez fica aberto; os outros viram uma linha */
+.ex.min{padding-top:6px;padding-bottom:6px}
+.ex.min .exhd{align-items:center}
+.exmin{flex:1 1 0;min-width:0;min-height:44px;display:flex;flex-direction:column;justify-content:center;background:transparent;border:0;padding:0;text-align:left;color:var(--ink)}
+.exmin b{overflow-wrap:anywhere}
+.schips{display:flex;flex-wrap:wrap;gap:6px}
+.schip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:transparent;color:var(--ink2);font-size:14px}
+.schip.done{background:var(--surface2);color:var(--ink)}
+.schip.done[aria-pressed="true"],.schip.now{border-color:var(--me);color:var(--ink);font-weight:600}
 /* o cronômetro de descanso continua contando, só não cobre a lista */
 .ordenando #rest{display:none}
 .sorting{gap:8px;-webkit-user-select:none;user-select:none}

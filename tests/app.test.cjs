@@ -449,7 +449,7 @@ test("treino em andamento: o menu ⋯ do exercício abre e muda as séries", asy
     assert.match(await page.textContent(".exedit"), /já feita hoje continua no histórico/);
     assert.ok(await page.isVisible("[data-act=exswap][data-id=e1]"), "o botão Trocar aparece");
     await page.click("[data-act=exstep][data-f=sets][data-d='1']");
-    await page.waitForFunction(() => S.plans[S.sel][0].exs[0].sets === 4);
+    await page.waitForFunction(() => trPl().exs[0].sets === 4 && S.plans[S.sel][0].exs[0].sets === 3);
     await page.click("[data-act=exmenu][data-id=e2]");
     assert.equal(await page.locator(".exedit").count(), 1, "abrir outro fecha o primeiro");
     assert.ok(await page.isVisible("[data-act=exswap][data-id=e2]"));
@@ -481,8 +481,8 @@ test("editar treino: × remove o exercício com Desfazer e apaga o treino com se
     }
     const inp = await page.locator("#plname").boundingBox(), dx = await del.boundingBox();
     assert.ok(dx.x >= inp.x + inp.width && Math.abs(dx.y + dx.height / 2 - inp.y - inp.height / 2) < 2, "× ao lado do nome do treino");
-    for (const hd of await page.locator(".exhd").all()) {
-      const h = await hd.boundingBox(), r = await hd.locator("[data-act=exdel]").boundingBox();
+    /* mede os dois no mesmo instante: uma imagem que carrega no meio desloca a tela */
+    for (const [h, r] of await page.$$eval(".exhd", (l) => l.map((e) => [e, e.querySelector("[data-act=exdel]")].map((x) => { const b = x.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width }; })))) {
       assert.ok(Math.abs(r.x + r.width - h.x - h.width) < 1 && r.y - h.y < 2, "× no canto direito do cabeçalho");
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "cabe em 360 px");
@@ -536,12 +536,12 @@ test("treino: arrastar pela alça muda a ordem e grava; no treino o topo fica co
     assert.equal(await page.isVisible("header.top"), false, "o logo some durante o treino");
     assert.equal(await page.isVisible("#subnav"), false);
     assert.ok((await page.locator(".trbar").boundingBox()).height <= 64, "barra compacta");
-    await page.fill("#kg-e4", "55");
+    await page.click("[data-act=excur][data-id=e4]"); await page.fill("#kg-e4", "55");
     await grab("e4"); await dropOn("e2", -8);
     assert.equal(await order(), "e4,e2,e3,e1", "durante o treino");
     assert.equal(await page.inputValue("#kg-e4"), "55", "o peso digitado continua");
     await page.evaluate(() => exSaving); sortDb();
-    assert.equal(saved(), "e4,e2,e3,e1");
+    assert.equal(saved(), "e2,e3,e1,e4", "a ordem de hoje não muda o treino salvo");
     await page.click("[data-act=trpause]");
     assert.ok(await page.isVisible("header.top"), "o topo volta ao sair do treino");
     assert.ok(await page.isVisible("#subnav"));
@@ -1164,12 +1164,13 @@ test("imagem de referência: exercício digitado à mão ganha imagem e dá para
     await page.click("[data-act=trstart]");
     assert.match(await page.getAttribute("[data-exid=e1] .exim img", "src"), /Wide-Grip_Lat_Pulldown\/0\.jpg$/, "achou pelo apelido");
     assert.equal(await page.locator("[data-exid=e2] .exim").count(), 0);
-    await page.click("[data-exid=e2] [data-act=eximg]");
+    await page.click("[data-act=excur][data-id=e2]"); await page.click("[data-exid=e2] [data-act=eximg]");
     assert.equal(await page.inputValue("#pk-q"), "", "nome sem nada parecido: a busca começa vazia");
     await page.fill("#pk-q", "remada cavalinho");
     await page.click("#pk-list .pk >> nth=0");
     await page.waitForSelector("[data-exid=e2] .exim img");
     assert.match(await page.getAttribute("[data-exid=e2] .exim img", "src"), /T-Bar_Row_with_Handle/);
+    await page.waitForFunction(() => OQ.length === 0 && !flushing); // a imagem aparece na hora; a gravação vai por trás
     const w = mock.state.writes.filter((x) => x.table === "plan_exercises").pop();
     assert.deepEqual(w.patch, { img_key: await page.evaluate(() => EXC.find((e) => e.id === "T-Bar_Row_with_Handle").k) });
     const ex = await page.evaluate(() => S.plans.a[0].exs[1]);
@@ -1180,7 +1181,7 @@ test("imagem de referência: exercício digitado à mão ganha imagem e dá para
     await page.click("[data-act=exmenu][data-id=e1]");
     await page.click("[data-act=eximg][data-id=e1]");
     await page.click("[data-act=exnoimg]");
-    await page.waitForFunction(() => !document.querySelector("[data-exid=e1] .exim"));
+    await page.waitForFunction(() => document.querySelector("[data-exid=e1]:not(.min)") && !document.querySelector("[data-exid=e1] .exim"));
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
