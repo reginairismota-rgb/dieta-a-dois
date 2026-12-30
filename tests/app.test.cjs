@@ -481,8 +481,8 @@ test("editar treino: × remove o exercício com Desfazer e apaga o treino com se
     }
     const inp = await page.locator("#plname").boundingBox(), dx = await del.boundingBox();
     assert.ok(dx.x >= inp.x + inp.width && Math.abs(dx.y + dx.height / 2 - inp.y - inp.height / 2) < 2, "× ao lado do nome do treino");
-    for (const hd of await page.locator(".exhd").all()) {
-      const h = await hd.boundingBox(), r = await hd.locator("[data-act=exdel]").boundingBox();
+    /* mede os dois no mesmo instante: uma imagem que carrega no meio desloca a tela */
+    for (const [h, r] of await page.$$eval(".exhd", (l) => l.map((e) => [e, e.querySelector("[data-act=exdel]")].map((x) => { const b = x.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width }; })))) {
       assert.ok(Math.abs(r.x + r.width - h.x - h.width) < 1 && r.y - h.y < 2, "× no canto direito do cabeçalho");
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "cabe em 360 px");
@@ -1170,6 +1170,7 @@ test("imagem de referência: exercício digitado à mão ganha imagem e dá para
     await page.click("#pk-list .pk >> nth=0");
     await page.waitForSelector("[data-exid=e2] .exim img");
     assert.match(await page.getAttribute("[data-exid=e2] .exim img", "src"), /T-Bar_Row_with_Handle/);
+    await page.waitForFunction(() => OQ.length === 0 && !flushing); // a imagem aparece na hora; a gravação vai por trás
     const w = mock.state.writes.filter((x) => x.table === "plan_exercises").pop();
     assert.deepEqual(w.patch, { img_key: await page.evaluate(() => EXC.find((e) => e.id === "T-Bar_Row_with_Handle").k) });
     const ex = await page.evaluate(() => S.plans.a[0].exs[1]);
