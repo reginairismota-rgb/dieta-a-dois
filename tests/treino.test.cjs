@@ -66,13 +66,13 @@ test("sem internet: cria treino, monta superserie, treina, fecha, reabre e envia
     await page.locator("[data-act=exdel]").nth(2).click();
     await page.click("[data-act=tredit]"); await page.click("[data-act=trstart]");
     await page.locator("[data-act=addset]").first().click();
-    assert.match(await page.textContent(".hset"), /0 kg × 12/);
+    assert.match(await page.locator(".exmin").first().textContent(), /Supino1 de 3 séries/); // a superserie já foi para a Remada
     await page.waitForFunction(() => /para enviar/.test(document.getElementById("netpill").textContent));
     await page.reload(); await page.waitForSelector("#app:not([hidden])");
     await page.click("[data-act=openplan]"); // continua o treino depois de fechar o app
     assert.equal(await page.locator("article.ex.ss").count(), 2);
-    assert.equal(await page.locator(".hset").count(), 1);
-    await page.locator("[data-act=addset]").nth(1).click();
+    assert.match(await page.locator(".exmin").first().textContent(), /Supino1 de 3 séries/);
+    await page.locator("[data-act=addset]").click(); // só a Remada, a próxima da superserie, está aberta
     await page.click("[data-act=trfinish]");
     mock.state.online = true;
     await page.evaluate(() => window.dispatchEvent(new Event("online"))); await sent(page);
@@ -96,11 +96,12 @@ test("superserie: sem descanso até completar a volta; arrastar para fora desfaz
   const app = await openApp(server, { db, storage: UI });
   try {
     const { page } = app;
-    await begin(page);
-    await page.click("[data-act=exmenu][data-id=e1]");
-    await page.click(".exedit [data-act=sslink]");
-    await sent(page);
+    /* em "Editar treino" a superserie vai para o treino salvo */
+    await page.click("[data-act=openplan]"); await page.click("[data-act=tredit]");
+    await page.locator("[data-act=sslink]").first().click();
+    await sent(page); await page.click("[data-act=tredit]");
     assert.ok(db.plan_exercises[0].superset); assert.equal(db.plan_exercises[0].superset, db.plan_exercises[1].superset); assert.equal(db.plan_exercises[2].superset, null);
+    await page.click("[data-act=trstart]"); await page.waitForSelector(".trbar");
     assert.match(await page.textContent("[data-exid=e2] .sstag"), /Superserie A · 2 de 2/);
     if (process.env.SHOT) { await page.click("[data-act=exmenu][data-id=e1]").catch(() => {}); await page.screenshot({ path: process.env.SHOT + "/super.png", fullPage: true }); }
     await page.click("[data-act=addset][data-id=e1]");
@@ -109,7 +110,7 @@ test("superserie: sem descanso até completar a volta; arrastar para fora desfaz
     await page.click("[data-act=addset][data-id=e2]");
     assert.ok(await page.isVisible("#rest"), "descansa no fim da volta");
     assert.equal(await page.evaluate(() => S.rest.total), 90, "o maior descanso do grupo");
-    await page.evaluate(() => orderExs(["e1", "e3", "e2"])); await sent(page);
+    await page.evaluate(() => { S.tr.edit = true; orderExs(["e1", "e3", "e2"]); }); await sent(page);
     assert.equal(new Set(db.plan_exercises.map((e) => e.superset)).size, 1, "solto no meio, entra na superserie");
     assert.ok(db.plan_exercises[2].superset);
     await page.evaluate(() => { const pl = S.plans.a[0]; ssWrite(pl, [true, false, false]); }); await sent(page);
@@ -150,12 +151,13 @@ test("cardio: tempo e km no lugar de peso e repetições, fora do volume", async
     assert.deepEqual(await page.evaluate(() => ["Esteira", "Bike", "Natação", "Puxada corda", "Tríceps corda", "Supino", "Abdominal bicicleta", "Remada", "Avanço caminhando"].map((n) => isCardio({ name: n }))), [true, true, true, false, false, false, false, false, false]);
     assert.equal(await page.evaluate(() => isCardio({ key: "ex310" })), false, "thruster continua com peso");
     await begin(page);
-    const card = page.locator("[data-exid=e1]");
+    const card = page.locator("[data-exid=e1]"); await page.click("[data-act=excur][data-id=e1]");
     assert.match(await card.textContent(), /Meta: 20 min.*Última vez.*25 min · 4 km.*Tempo \(min\).*Distância \(km\)/s);
     assert.ok(!/Peso|Repetições/.test(await card.textContent()));
     await page.fill("#rp-e1", "32"); await page.fill("#kg-e1", "5,25");
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + "/cardio.png" });
     await page.click("[data-act=addset][data-id=e1]"); await sent(page);
+    await page.click("[data-act=excur][data-id=e1]"); // feito, fechou: abre de novo para conferir
     assert.match(await card.locator(".hset").textContent(), /32 min · 5,25 km/);
     assert.equal(db.workout_sets[2].reps, 32); assert.equal(db.workout_sets[2].kg, 5.25);
     assert.equal(await page.evaluate(() => dayInfo(todayStr()).vol), 400, "o cardio não entra nos kg movidos");
@@ -203,6 +205,113 @@ test("o app inteiro reabre sem internet pelo service worker", async () => {
     await begin(page); await page.click("[data-act=addset]");
     assert.equal(await page.locator(".hset").count(), 1);
     assert.match(await page.textContent("#netpill"), /2 para enviar/);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+/* muda o treino de hoje de todos os jeitos: séries, troca, remoção, inclusão e ordem */
+const changeToday = async (page) => {
+  await page.click("[data-act=exmenu][data-id=e1]");
+  await page.click("[data-act=exstep][data-f=sets][data-d='1']"); await page.click("[data-act=exstep][data-f=rest_s][data-d='1']");
+  await page.click("[data-act=exmenu][data-id=e2]"); await page.click("[data-act=exswap][data-id=e2]");
+  await page.fill("#pk-custom", "Remada nova"); await page.click("[data-act=pkcustom]");
+  await page.click("[data-act=exmenu][data-id=e3]"); await page.click("[data-act=exrm][data-id=e3]");
+  await page.click("[data-act=addex]"); await page.fill("#pk-custom", "Prancha <b>"); await page.click("[data-act=pkcustom]");
+};
+const four = () => [ex("e1", 1, "Supino"), ex("e2", 2, "Remada"), ex("e3", 3, "Rosca"), ex("e4", 4, "Agachamento")];
+const names = (db) => [...db.plan_exercises].sort((a, b) => a.position - b.position).map((e) => `${e.ex_name} ${e.sets}x${e.reps} ${e.rest_s}`);
+
+test("mudanças durante o treino: Só hoje deixa o treino salvo como estava", async () => {
+  const db = dbWith(four()), before = JSON.stringify(db.plan_exercises);
+  const app = await openApp(server, { db, storage: UI, viewport: { width: 360, height: 740 } });
+  try {
+    const { page, mock } = app;
+    await begin(page); await changeToday(page); await sent(page);
+    const cards = () => page.$$eval("article.ex", (l) => l.map((e) => (e.querySelector("h3") || e.querySelector(".exmin b")).textContent));
+    assert.deepEqual(await cards(), ["Supino", "Remada nova", "Agachamento", "Prancha <b>"]);
+    assert.ok(!mock.state.writes.some((w) => w.table === "plan_exercises"), "nada vai para o banco durante o treino");
+    /* fecha e reabre o app no meio do treino: as mudanças continuam */
+    await page.reload(); await page.waitForSelector("#app:not([hidden])"); await page.click("[data-act=openplan]");
+    assert.deepEqual(await cards(), ["Supino", "Remada nova", "Agachamento", "Prancha <b>"]);
+    await page.click("[data-act=excur][data-id=e2]"); await page.click("[data-act=addset]"); await sent(page);
+    assert.equal(db.workout_sets[0].ex_name, "Remada nova", "a série vai com o nome do exercício trocado");
+    /* o voltar do celular fecha a pergunta e o treino continua */
+    await page.click("[data-act=trfinish]"); await page.waitForSelector("#sh-trfim:not([hidden])");
+    assert.deepEqual(await page.$$eval("#trfim-l li", (l) => l.map((e) => e.textContent)), ["Supino: 4 × 10, descanso 75 s", "Trocado: Remada por Remada nova", "Removido: Rosca", "Adicionado: Prancha <b>, 3 × 12"]);
+    if (process.env.SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT + "/fim.png" }); }
+    await page.goBack(); await page.waitForSelector("#sh-trfim", { state: "hidden" });
+    assert.ok(await page.isVisible(".trbar")); assert.equal(db.workout_sessions[0].ended_at, undefined);
+    await page.click("[data-act=trfinish]"); await page.click("[data-act=trtoday]"); await sent(page);
+    assert.ok(db.workout_sessions[0].ended_at);
+    assert.equal(JSON.stringify(db.plan_exercises), before);
+    await page.click("[data-act=openplan]");
+    assert.deepEqual(await page.$$eval(".exline b", (l) => l.map((e) => e.textContent)), ["Supino", "Remada", "Rosca", "Agachamento"]);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("mudanças durante o treino: Manter grava tudo, também sem internet", async () => {
+  const db = dbWith(four());
+  const app = await openApp(server, { db, storage: UI });
+  try {
+    const { page, mock } = app;
+    await begin(page); await sent(page); mock.state.online = false;
+    await changeToday(page);
+    await page.evaluate(() => { const l = trPl().exs.map((x) => x.id); orderExs([l[3], l[0], l[1], l[2]]); ssWrite(trPl(), [true, false, false, false]); });
+    await page.click("[data-act=trfinish]");
+    assert.match(await page.textContent("#trfim-l"), /Nova ordem dos exercícios.*Superseries alteradas/s);
+    await page.click("[data-act=trkeep]");
+    mock.state.online = true; await page.evaluate(() => window.dispatchEvent(new Event("online"))); await sent(page);
+    assert.deepEqual(names(db), ["Prancha <b> 3x12 60", "Supino 4x10 75", "Remada nova 3x10 60", "Agachamento 3x10 60"]);
+    const g = (n) => db.plan_exercises.find((e) => e.ex_name === n).superset;
+    assert.ok(g("Supino") && g("Supino") === g("Prancha <b>")); assert.ok(!g("Agachamento"));
+    assert.equal(await page.evaluate(() => Object.keys(hjAll()).length), 0);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("mudanças durante o treino: Desfazer e voltar ao que era não geram pergunta", async () => {
+  const db = dbWith(four());
+  const app = await openApp(server, { db, storage: UI });
+  try {
+    const { page } = app;
+    await begin(page);
+    await page.click("[data-act=exmenu][data-id=e1]");
+    await page.click("[data-act=exstep][data-f=sets][data-d='1']"); await page.click("[data-act=exstep][data-f=sets][data-d='-1']");
+    await page.click("[data-act=exmenu][data-id=e3]"); await page.click("[data-act=exrm][data-id=e3]");
+    assert.equal(await page.locator("article.ex").count(), 3);
+    await page.click("#toast .undo"); assert.equal(await page.locator("article.ex").count(), 4);
+    await page.click("[data-act=trfinish]");
+    assert.ok(await page.isHidden("#sh-trfim")); await sent(page);
+    assert.ok(db.workout_sessions[0].ended_at);
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("treino compacto: só o exercício da vez fica aberto e o próximo abre sozinho", async () => {
+  const db = dbWith([ex("e1", 1, "Supino", { sets: 2 }), ex("e2", 2, "Remada"), ex("e3", 3, "Elevação lateral com halteres sentado no banco", { sets: 1 })]);
+  const app = await openApp(server, { db, storage: UI, viewport: { width: 360, height: 740 } });
+  try {
+    const { page } = app;
+    const open = () => page.$$eval("article.ex:not(.min)", (l) => l.map((e) => e.dataset.exid).join());
+    const add = async () => { await page.waitForTimeout(450); await page.click("[data-act=addset]"); };
+    await begin(page);
+    assert.equal(await open(), "e1");
+    await add(); assert.equal(await open(), "e1");
+    assert.equal(await page.textContent(".schip.now"), "Série 2");
+    if (process.env.SHOT) { await page.waitForTimeout(3500); await page.screenshot({ path: process.env.SHOT + "/compacto.png" }); }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "cabe em 360 px");
+    await add(); assert.equal(await open(), "e2", "terminou: abre o próximo");
+    assert.match(await page.textContent("[data-exid=e1] .exmin"), /✓ 2 de 2 séries/);
+    await page.click("[data-act=excur][data-id=e3]"); assert.equal(await open(), "e3", "dá para escolher outro");
+    await add(); assert.equal(await open(), "e2", "volta para o que faltou");
+    /* apagar a última série não fecha o exercício */
+    await page.click("[data-act=excur][data-id=e1]"); await page.locator("[data-act=seted]").nth(1).click();
+    if (process.env.SHOT) { await page.waitForTimeout(500); await page.screenshot({ path: process.env.SHOT + "/corrigir.png" }); }
+    await page.click("[data-act=delset]");
+    assert.equal(await open(), "e1"); assert.equal(await page.locator(".hset").count(), 1);
+    await add(); for (let i = 0; i < 3; i++) await add();
+    assert.equal(await open(), "", "tudo feito: todos compactos");
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });

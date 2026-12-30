@@ -24,7 +24,7 @@ const exImgKey=()=>"dad-eximg-"+(S.couple?S.couple.id:"single");
 function localExImgs(){try{const o=JSON.parse(localStorage.getItem(exImgKey())||"{}");return o&&typeof o==="object"?o:{};}catch(e){return{};}}
 function localExImgSet(id,v){try{const o=localExImgs();if(v==null)delete o[id];else o[id]=v;localStorage.setItem(exImgKey(),JSON.stringify(o));}catch(e){}}
 function exPinned(ex){
-  if(ex.id!=null){const v=ex.img||localExImgs()[ex.id];if(v)return v;}
+  if(ex.id!=null){const v=ex.img||(!ex.hj&&localExImgs()[ex.id]);if(v)return v;}
   /* telas do histórico: usa a escolha feita no treino para o mesmo exercício */
   const k=skey(ex),lo=localExImgs();
   for(const p of ["a","b"])for(const pl of S.plans[p]||[])for(const x of pl.exs){const v=x.img||lo[x.id];if(v&&skey(x)===k)return v;}
@@ -174,7 +174,7 @@ function pkRefresh(){
   ls.innerHTML=l.map(e=>`<button type="button" class="pk" data-act="pickex" data-k="${esc(e.k)}"><img loading="lazy" decoding="async" src="${EXB}${encodeURIComponent(e.id)}/0.jpg" alt="" onerror="this.style.visibility='hidden'"><span class="t"><b>${esc(e.n)}</b><span class="muted small">${esc(e.g)} · ${esc(e.e)}</span></span></button>`).join("")||`<p class="empty">Nenhum exercício com esse nome. Use o campo de exercício personalizado.</p>`;
 }
 function trPickerShell(){
-  const im=S.tr.imgFor?findPlanEx(S.tr.imgFor):null;
+  const im=S.tr.imgFor?trEx(S.tr.imgFor):null;
   if(im)return `<div class="row spread"><button class="btn ghost sm" type="button" data-act="pkback">← Voltar</button><h2>Escolher imagem</h2></div>
     <p class="muted small">Imagem de referência para <b>${esc(im.name)}</b>. O nome e o histórico continuam iguais.</p>
     <div class="card"><input type="text" id="pk-q" placeholder="Buscar (ex.: agachamento, rosca, prancha)" autocomplete="off" value="${esc(S.tr.q)}"><div class="row" id="pk-g"></div></div>
@@ -268,23 +268,26 @@ Object.assign(ACT,{
 });
 /* exercício escolhido na lista (ou digitado): troca o que estava marcado para trocar, ou entra no fim do treino */
 function putEx(pl,key,name){
-  if(S.tr.swap){const id=rid(S.tr.swap);S.tr.swap=null;S.tr.open=null;localExImgSet(id,null);
+  const hj=hjSess(),x=S.tr.swap&&trPl().exs.find(y=>String(y.id)===String(rid(S.tr.swap)));let to=null;
+  if(hj&&x){S.tr.swap=null;S.tr.open=null;S.tr.cur=to=x.id;hjSet(x.id,{key,name,img:null});toast("Hoje: "+name+" no lugar de "+x.name+".");}
+  else if(S.tr.swap){const id=rid(S.tr.swap);S.tr.swap=null;S.tr.open=null;localExImgSet(id,null);
     trUpd("plan_exercises",id,{ex_key:key,ex_name:name,...(S.exImgOk===true?{img_key:null}:{})});toast("Trocado por "+name+".");window.scrollTo({top:0});}
   else{const c=isCardio({key,name});
-    trIns("plan_exercises",{plan_id:pl.id,ex_key:key,ex_name:name,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:c?1:3,reps:c?20:12,rest_s:60});toast(name+" adicionado.");}
-  cacheExImgs();S.sigs.treino="";renderTreino();}
+    if(hj){to=hjAdd({key,name,pos:trPl().exs.reduce((m,y)=>Math.max(m,y.pos||0),0)+1,sets:c?1:3,reps:c?20:12,rest:60});toast(name+" adicionado ao treino de hoje.");}
+    else{trIns("plan_exercises",{plan_id:pl.id,ex_key:key,ex_name:name,position:pl.exs.reduce((m,x)=>Math.max(m,x.pos||0),0)+1,sets:c?1:3,reps:c?20:12,rest_s:60});toast(name+" adicionado.");}}
+  cacheExImgs();S.sigs.treino="";renderTreino();if(to)showEx({id:to});}
 /* nova ordem dos exercícios depois de arrastar. Quem foi solto no meio de uma superserie entra nela;
    quem saiu de perto do par deixa de fazer parte. */
 let exSaving=Promise.resolve();
 function orderExs(ids){
-  const pl=(S.plans[S.sel]||[]).find(x=>x.id===S.tr.plan);if(!pl)return;
+  const pl=trPl();if(!pl)return;
   const runs=ssRuns(pl),grp=new Map(pl.exs.map((x,i)=>[x.id,runs[i]&&runs[i].g]));
   ids=ids.map(i=>String(rid(i)));const at=x=>{const i=ids.indexOf(String(x.id));return i<0?ids.length:i;};
   const list=[...pl.exs].sort((a,b)=>at(a)-at(b)),before=list.map(x=>x.pos);
   list.forEach((x,i)=>{x.pos=i+1;});pl.exs=list;
   const g=list.map(x=>grp.get(x.id));g.forEach((v,i)=>{if(i&&i<g.length-1&&g[i-1]&&g[i-1]===g[i+1])g[i]=g[i-1];});
   const link=g.map((v,i)=>!!v&&v===g[i+1]);
-  list.filter((x,i)=>before[i]!==x.pos).forEach(x=>trUpd("plan_exercises",x.id,{position:x.pos}));
+  list.filter((x,i)=>before[i]!==x.pos).forEach(x=>exSet(x.id,{pos:x.pos}));
   if(g.some(Boolean)||runs.some(Boolean))ssWrite(pl,link);
   exSaving=flushQueue();
 }

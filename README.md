@@ -24,7 +24,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 |---|---|
 | `capacitor.js` | Biblioteca do Capacitor (cópia de `@capacitor/core`). No navegador não faz nada; no app Android, liga o site aos plugins nativos. |
 | `nucleo.js` | Utilidades, dados fixos, estado (`S`), carga dos dados e modo sem internet. |
-| `treino-local.js` | Treino sem internet: cada mudança vale na hora no celular e vai para o banco por trás; superserie e imagens guardadas. |
+| `treino-local.js` | Treino sem internet: cada mudança vale na hora no celular e vai para o banco por trás; superserie, imagens guardadas e mudanças só do treino de hoje. |
 | `telas.js` | Desenho das telas principais e ações gerais (`ACT`). |
 | `agenda.js` | Calendário, tipos de dia, Nós, cronômetro de descanso, exclusão com "Desfazer". |
 | `treino.js` | Navegação, gráficos, treinos, histórico e estatísticas. |
@@ -252,9 +252,15 @@ O app continua funcionando sem conexão:
 - **O resto exige internet**: o primeiro acesso neste celular, finanças, ajustes, receitas e itens novos na lista mostram "Sem internet: isto só pode ser salvo com conexão."
 - **Cuidado ao sair**: sair da conta com registros ainda na fila apaga esses registros. O app pede confirmação antes.
 
+## Treino em andamento
+
+- **Compacto:** só o exercício da vez fica aberto, com a série atual em destaque. Os outros ficam em uma linha (séries feitas e repetições); toque para abrir. Ao completar as séries, o próximo que falta abre sozinho. Tocar numa série feita corrige ou apaga.
+- **Mudanças só de hoje:** séries, repetições, descanso, ordem, superserie, trocar, incluir e remover, durante o treino, não mexem no treino salvo. Ao finalizar, o app lista o que mudou e pergunta: "Manter nos próximos treinos" ou "Só hoje". Fechar a pergunta continua o treino. Não precisa de script: até a resposta, as mudanças ficam só neste celular (`dad-treino-hoje-…`); um treino nunca finalizado não altera o salvo.
+- **Editar treino** continua mudando o treino salvo na hora.
+
 ## Superserie e cardio
 
-- **Superserie:** no menu ⋯ do exercício (ou em Editar treino), toque em "Superserie com…" para ligar ao próximo; repita para juntar três ou mais. Ao registrar uma série, o app vai direto para o próximo do grupo, e o descanso (o maior do grupo) só começa quando a volta termina. Para os dois verem, rode o `superserie.sql`.
+- **Superserie:** no menu ⋯ do exercício (só hoje, até você escolher manter) ou em Editar treino, toque em "Superserie com…" para ligar ao próximo; repita para juntar três ou mais. Ao registrar uma série, o app vai direto para o próximo do grupo, e o descanso (o maior do grupo) só começa quando a volta termina. Para os dois verem, rode o `superserie.sql`.
 - **Cardio:** esteira, bicicleta, corda etc. usam tempo (min) e distância (km, opcional). No banco, o tempo fica em `workout_sets.reps` e a distância em `workout_sets.kg`; não precisa de script. O cardio não entra no volume (kg movidos) nem nas repetições.
 
 ## Testes
