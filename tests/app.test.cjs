@@ -1443,7 +1443,7 @@ test("compras: sem o compras_quantidade.sql, quantidade e código ficam no celul
     assert.ok(!("units" in db.shopping[1]) && !("barcode" in db.shopping[1]), "não manda colunas que não existem");
     await page.reload(); await page.waitForSelector("#app:not([hidden])");
     await page.waitForFunction(() => S.shop.sabao && S.shop.sabao.units === 3 && S.shop.leite.units === 4);
-    assert.match(await page.textContent("#shop-all"), /26,00/);
+    await page.waitForFunction(() => /26,00/.test(document.getElementById("shop-all").textContent)); // a tela é redesenhada só depois de carregar todas as tabelas
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });
