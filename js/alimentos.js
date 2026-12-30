@@ -3,9 +3,10 @@
 "use strict";
 /* ---------- tabela de alimentos e meta diária ---------- */
 /* [nome, kcal, proteína, carboidrato, gordura (por 100 g ou 100 ml), grupo, porção usual, 1 = líquido (ml)]. Valores aproximados, baseados em tabelas brasileiras de composição de alimentos. */
+/* Farofa caseira: calculada com esta tabela, para 200 g de farinha de mandioca, 60 g de manteiga e 100 g de cebola (rende uns 310 g). */
 const FOODS=[
 ["Arroz branco cozido",128,2.5,28.1,0.2,"Grãos",100],["Arroz integral cozido",124,2.6,25.8,1,"Grãos",100],["Feijão carioca cozido",76,4.8,13.6,0.5,"Grãos",100],["Feijão preto cozido",77,4.5,14,0.5,"Grãos",100],["Lentilha cozida",93,6.3,16.3,0.5,"Grãos",100],
-["Macarrão cozido",102,3.4,19.9,0.5,"Massas",100],["Cuscuz de milho cozido",113,2.2,25.3,0.7,"Grãos",100],["Farinha de mandioca",361,1.6,87.9,0.3,"Grãos",20],["Aveia em flocos",394,13.9,66.6,8.5,"Grãos",30],["Milho verde cozido",98,3.2,18,2.4,"Grãos",100],
+["Macarrão cozido",102,3.4,19.9,0.5,"Massas",100],["Cuscuz de milho cozido",113,2.2,25.3,0.7,"Grãos",100],["Farinha de mandioca",361,1.6,87.9,0.3,"Grãos",20],["Aveia em flocos",394,13.9,66.6,8.5,"Grãos",30],["Milho verde cozido",98,3.2,18,2.4,"Grãos",100],["Farofa caseira",386,1.6,59.6,16.1,"Grãos",30],
 ["Pão francês",300,8,58.6,3.1,"Pães",50],["Pão de forma",253,8.5,46,3.5,"Pães",25],["Pão de queijo",363,5.1,34.2,24.6,"Pães",40],["Biscoito água e sal",432,10,69,12,"Pães",6],["Bolo simples",313,5.4,54.7,8.1,"Doces",60],["Pizza de muçarela",287,12.6,36,10,"Pratos",110],
 ["Batata inglesa cozida",52,1.2,11.9,0,"Legumes",100],["Batata-doce cozida",77,0.6,18.4,0.1,"Legumes",100],["Mandioca cozida",125,0.6,30.1,0.3,"Legumes",100],["Cenoura crua",34,1.3,7.7,0.2,"Legumes",80],["Cenoura cozida",30,0.8,6.7,0.2,"Legumes",80],["Beterraba cozida",32,1.3,7.2,0.1,"Legumes",80],
 ["Tomate",15,1.1,3.1,0.2,"Legumes",100],["Alface",11,1.3,1.7,0.2,"Legumes",40],["Repolho cru",17,0.9,3.9,0.1,"Legumes",50],["Brócolis cozido",25,2.1,4.4,0.5,"Legumes",80],["Couve refogada",90,1.7,8.7,6.6,"Legumes",50],["Vagem cozida",25,1.6,5.2,0.2,"Legumes",80],["Cebola",39,1.7,8.9,0.1,"Legumes",30],["Pepino",10,0.9,2,0.1,"Legumes",60],
