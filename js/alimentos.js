@@ -37,6 +37,7 @@ async function migrateLocal(){
     if(S.calcOk)for(const p of ["a","b"]){let v=null;try{v=JSON.parse(localStorage.getItem("dad-calc-"+p)||"null");}catch(e){}
       if(!v)continue;if(!S.people[p].calc){await q(S.sb.from("people").update({calc:v}).eq("id",p));S.people[p].calc=v;}
       try{localStorage.removeItem("dad-calc-"+p);}catch(e){}}
+    await priceMigrate();
   }catch(e){console.warn("Não consegui enviar os dados guardados no celular",e);}
   finally{migrating=false;}
 }
@@ -136,7 +137,8 @@ function showErr(er,where){console.error(er);toast("Erro"+(where?" ("+where+")":
 window.addEventListener("error",e=>{if(!e.error||/ResizeObserver|Script error/i.test(e.message||""))return;showErr(e.error);});
 window.addEventListener("unhandledrejection",e=>showErr(e.reason));
 document.addEventListener("change",async e=>{const c=e.target.closest("[data-shop]");if(!c)return;
-  const on=c.checked;if(on)buzz();await omut({table:"shopping",op:"update",loader:"shopping",row:{bought:on,bought_by:on?S.me:null,bought_at:on?new Date().toISOString():null},eq:{id:c.dataset.shop}});});
+  const on=c.checked,id=c.dataset.shop,it=S.shop[id];if(on)buzz();const ok=await omut({table:"shopping",op:"update",loader:"shopping",row:{bought:on,bought_by:on?S.me:null,bought_at:on?new Date().toISOString():null},eq:{id}});
+  if(ok&&on&&it&&it.price!=null)await priceNote(id,it.name,it.price);});
 document.addEventListener("input",e=>{if(e.target.closest("#mf"))S.dirtyMeals=true;});
 /* preço e quantidade de um item da compra: o total soma enquanto digita; grava ao sair do campo (ou no "OK" do teclado) */
 const BUY={price:{parse:v=>parsePrice(v),txt:priceTxt,bad:"Preço inválido. Use, por exemplo, 12,50."},
@@ -154,8 +156,9 @@ document.addEventListener("change",async e=>{const b=buyField(e);if(!b)return;co
   /* já vale na tela: quem passa direto da quantidade para o preço não vê o total voltar atrás */
   it[k]=v;renderShopTotal();
   if(k==="units"&&S.shopUnitsOk!==true){unitsCol(id,v);renderCompras();return;}
-  if(k==="price"&&S.shopPriceOk===false){localPriceSet(id,v);renderCompras();return;}
-  if(!await omut({table:"shopping",op:"update",loader:"shopping",row:{[k]:v},eq:{id}},null,true)&&S.shop[id]===it){it[k]=old;renderCompras();}});
+  if(k==="price"&&S.shopPriceOk===false){localPriceSet(id,v);await priceNote(id,it.name,v);renderCompras();return;}
+  if(!await omut({table:"shopping",op:"update",loader:"shopping",row:{[k]:v},eq:{id}},null,true)&&S.shop[id]===it){it[k]=old;renderCompras();return;}
+  if(k==="price")await priceNote(id,it.name,v);});
 
 $("#wf").addEventListener("submit",async e=>{e.preventDefault();const kg=num($("#wf-kg").value),d=$("#wf-date").value;if(!kg||kg<20||kg>400||!d){toast("Confira a data e o peso.");return;}
   if(await omut({table:"weights",op:"upsert",loader:"weights",conflict:"person,date",row:{person:S.sel,date:d,kg}},"Peso salvo.")){$("#wf-kg").value="";sheetDone();}});
@@ -196,4 +199,4 @@ $("#sf").addEventListener("submit",async e=>{e.preventDefault();const name=$("#s
   if(await omut({table:"shopping",op:"upsert",conflict:"id",loader:"shopping",row},code?name+(cur?" atualizado na lista.":" entrou na lista."):null,true)){
     if(S.shopPriceOk===false&&S.shop[id]){S.shop[id].price=price;renderCompras();}
     if(code)shopCodeSet(code,{name,qty:row.qty,cat:row.cat});
-    sfClear();sheetDone();}});
+    sfClear();sheetDone();if(price!=null)await priceNote(id,name,price);}});

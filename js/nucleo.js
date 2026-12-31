@@ -83,12 +83,12 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=64;
+const APP_VERSION=65;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
   people:{a:{name:"Ela",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""},b:{name:"Ele",height:null,goal:null,kcal:null,protein:null,avoid:[],topic:""}},
-  weights:[],meals:{a:[],b:[]},log:[],logAll:[],shop:{},dayTypes:{a:[],b:[]},mealTimes:{},week:{a:{},b:{}},over:{a:{},b:{}},plans:{a:[],b:[]},wsched:{a:[],b:[]},sets:[],sessions:[],custom:[],diet:{a:[],b:[]},dietOk:true,dietSig:"",dmSig:"",subs:{dieta:"refeicoes",treino:"planos",fin:"fgastos",mais:"agenda"},fin:{ok:true,month:todayStr().slice(0,7),income:[],cats:[],exp:[],setl:[],bills:[],pays:[],goals:[],moves:[],inbox:[],rules:[],capOk:false,inboxId:null},hist:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,open:null},st:{per:"semana",off:0,metric:"volume"},exv:null,histFrom:dayStr(dayNum(todayStr())-120),cal:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,sel:todayStr()},tr:{plan:null,mode:"view",edit:false,pick:false,built:false,q:"",g:"Todos"},draft:{},sigs:{},mtType:null,sub:"peso",rest:null,confirmDel:null,delIds:[],dirtyMeals:false,mealSig:"",slotSig:"",installEvt:null};
+  weights:[],meals:{a:[],b:[]},log:[],logAll:[],shop:{},prices:[],dayTypes:{a:[],b:[]},mealTimes:{},week:{a:{},b:{}},over:{a:{},b:{}},plans:{a:[],b:[]},wsched:{a:[],b:[]},sets:[],sessions:[],custom:[],diet:{a:[],b:[]},dietOk:true,dietSig:"",dmSig:"",subs:{dieta:"refeicoes",treino:"planos",fin:"fgastos",mais:"agenda"},fin:{ok:true,month:todayStr().slice(0,7),income:[],cats:[],exp:[],setl:[],bills:[],pays:[],goals:[],moves:[],inbox:[],rules:[],capOk:false,inboxId:null},hist:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,open:null},st:{per:"semana",off:0,metric:"volume"},exv:null,histFrom:dayStr(dayNum(todayStr())-120),cal:{y:+todayStr().slice(0,4),m:+todayStr().slice(5,7)-1,sel:todayStr()},tr:{plan:null,mode:"view",edit:false,pick:false,built:false,q:"",g:"Todos"},draft:{},sigs:{},mtType:null,sub:"peso",rest:null,confirmDel:null,delIds:[],dirtyMeals:false,mealSig:"",slotSig:"",installEvt:null};
 try{const v=JSON.parse(localStorage.getItem("dad-ui")||"null");if(v){if(["hoje","refeicoes","receitas","compras","planos","historico","sttreinos","peso","nos","agenda","ajustes","backup","dieta","fgastos","forc","fcontas","fmetas"].includes(v.tab))S.tab=v.tab;if(v.both===true)S.both=true;if(S.tab==="ajustes"&&typeof v.aj==="string")S.aj=v.aj;}
   const me=localStorage.getItem("dad-me");if(me==="a"||me==="b"){S.me=me;S.sel=me;}}catch(e){}
 const store=()=>{try{localStorage.setItem("dad-ui",JSON.stringify({tab:S.tab,both:S.both,aj:S.aj||null}));if(S.me)localStorage.setItem("dad-me",S.me);if(S.couple)localStorage.setItem("dad-couple",S.couple.id);}catch(e){}};
@@ -146,6 +146,9 @@ const LOAD={
     else if(S.shopUnitsOk!==true)S.shopUnitsOk=!(await S.sb.from("shopping").select("units").limit(1)).error;
     const lp=S.shopPriceOk===false?localPrices():{},lu=S.shopUnitsOk?{}:localPrices("units");
     rows.forEach(r=>{s[r.id]={...shopRow(r),price:r.price!=null?Number(r.price):lp[r.id]!=null?lp[r.id]:null,units:r.units!=null?Number(r.units):lu[r.id]!=null?lu[r.id]:null};});S.shop=s;},
+  /* histórico de preços dos últimos 2 anos (precos.js) */
+  async prices(){try{S.prices=(await qAll(()=>S.sb.from("shop_prices").select("*").gte("date",dayStr(dayNum(todayStr())-730)).order("date").order("item"))).map(r=>({item:r.item,name:r.name,price:Number(r.price),date:r.date,person:r.person||null}));S.pricesOk=true;}
+    catch(e){if(!finMissing(e))throw e;S.pricesOk=false;S.prices=localHist();}},
   async dayTypes(){const m={a:[],b:[]};(await q(S.sb.from("day_types").select("*").order("position"))).forEach(r=>{if(m[r.person])m[r.person].push({id:r.id,name:r.name});});S.dayTypes=m;},
   async mealTimes(){const m={};(await q(S.sb.from("meal_times").select("*"))).forEach(r=>{(m[r.day_type_id]=m[r.day_type_id]||{})[r.meal_id]=String(r.time).slice(0,5);});S.mealTimes=m;},
   async week(){const w={a:{},b:{}};(await q(S.sb.from("week_plan").select("*"))).forEach(r=>{if(w[r.person])w[r.person][r.dow]=r.day_type_id;});S.week=w;},
@@ -160,7 +163,7 @@ const LOAD={
   async diet(){try{const m={a:[],b:[]};(await q(S.sb.from("diet_plan").select("*").order("position").order("id"))).forEach(x=>{if(m[x.person])m[x.person].push({id:x.id,meal:x.meal,food:x.food,qty:x.qty||"",kcal:Number(x.kcal)||0,prot:Number(x.protein)||0,carb:Number(x.carbs)||0,fat:Number(x.fat)||0,pos:x.position});});S.diet=m;S.dietOk=true;}catch(e){console.warn("diet_plan",e);S.diet={a:[],b:[]};S.dietOk=false;}},
   async custom(){S.custom=(await q(S.sb.from("recipes_custom").select("*").order("created_at"))).map(r=>({...(r.data||{}),id:"c-"+r.id,cid:r.id,custom:true,by:r.person}));}
 };
-const ALL=["people","weights","meals","dayTypes","mealTimes","week","over","log","plans","wsched","sets","sessions","custom","shopping","fin","diet","foods"];
+const ALL=["people","weights","meals","dayTypes","mealTimes","week","over","log","plans","wsched","sets","sessions","custom","shopping","prices","fin","diet","foods"];
 async function load(...names){let ok=true;
   try{await Promise.all(names.map(n=>LOAD[n]()));S.offline=false;banner("");}
   catch(e){ok=false;console.error(e);
@@ -193,7 +196,7 @@ const isNetErr=e=>!navigator.onLine||/failed to fetch|fetch failed|networkerror|
 const isAuthErr=e=>!!e&&(e.code==="PGRST301"||e.status===401||/JWT/i.test(e.message||""));
 const saveErr=e=>e&&e.code==="23505"?"Esse item já existe.":isAuthErr(e)?"Sessão expirada. Saia e entre de novo.":isNetErr(e)?"Sem internet: isto só pode ser salvo com conexão.":"Não consegui salvar. Confira a internet.";
 /* cópia dos dados: o app abre com ela quando está sem internet */
-const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","shopUnitsOk","dayTypes","mealTimes","week","over","plans","exImgOk","exSsOk","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
+const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","shopUnitsOk","prices","pricesOk","dayTypes","mealTimes","week","over","plans","exImgOk","exSsOk","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
 const snapKey=()=>"dad-snap-"+(S.couple?S.couple.id:"single");
 /* keep: os dados não vieram agora do banco, então mantém a hora da última carga */
 function snapSave(keep){try{const o={t:keep&&S.snapAt||Date.now()};S.snapAt=o.t;SNAP_KEYS.forEach(k=>{o[k]=S[k];});
@@ -260,6 +263,7 @@ function applyPending(){
     else if(o.table==="weights"){const k=r||o.eq;S.weights=S.weights.filter(w=>!(w.person===k.person&&w.date===k.date));if(r)S.weights.push({person:r.person,date:r.date,kg:Number(r.kg),pend:true});}
     else if(o.table==="meal_log")S.logAll.push({id,person:r.person,date:r.date,slot_id:r.slot_id==null||r.slot_id===""?null:isNaN(+r.slot_id)?r.slot_id:+r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein)||0,carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5),pend:true});
     else if(o.table==="shopping")shopApply(o);
+    else if(o.table==="shop_prices")S.prices=priceApply(S.prices,o);
   }
   S.log=S.logAll.filter(x=>x.date===S.day);
 }

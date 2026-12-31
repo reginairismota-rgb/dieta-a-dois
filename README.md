@@ -31,6 +31,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 | `dados.js` | Backup, importação e exportação (JSON e CSV). |
 | `alimentos.js` | Tabela de alimentos, montar prato e calculadora de meta. |
 | `codigo.js` | Leitor de código de barras (câmera, foto ou número) para montar o prato e a lista de compras. |
+| `precos.js` | Histórico de preços da lista de compras. |
 | `ofx.js` | Leitor de extrato e fatura em OFX (escolhe o que é gasto). |
 | `financas.js` | Finanças do casal. |
 | `relatorio.js` | Relatório mensal do casal (aba Nós). |
@@ -61,6 +62,7 @@ Crie um projeto no Supabase. No **SQL Editor** (New query → cole o script inte
 13. **`superserie.sql`**: superseries (exercícios feitos em sequência, sem descanso entre eles) iguais para o casal. Sem ele, ficam só no celular de quem montou.
 14. **`codigo_barras.sql`**: código de barras dos alimentos do casal (veja [Ler código de barras](#ler-código-de-barras)). Precisa do passo 4. Sem ele, o leitor funciona, mas o código de um produto cadastrado ou corrigido à mão fica só no celular de quem cadastrou.
 15. **`compras_quantidade.sql`**: quantidade e código de barras de cada item da lista de compras, iguais para o casal. Sem ele, os dois ficam só no celular de quem digitou. O preço do item passa a ser o valor unitário: o total é quantidade × valor.
+16. **`historico_precos.sql`**: histórico de preços das compras. O valor unitário de cada item fica guardado com a data ao digitar o preço ou marcar como comprado (um por dia, vale o último). Precisa dos passos 5 e 10. Sem ele, o histórico fica só no celular; na primeira abertura depois dele, o app envia o que estava guardado.
 
 Quem já tem o app funcionando só precisa rodar os scripts novos. O `alimentos_e_meta.sql` funciona antes ou depois do `casais.sql`.
 

@@ -244,6 +244,9 @@
       <div class="row"><button class="btn ghost sm grow" type="button" data-act="shopscan">Ler código de barras</button></div>
       <div id="shop"></div>
     </div>
+    <div class="card">
+      <details><summary>Histórico de preços</summary><div id="ph-list"></div></details>
+    </div>
     <div class="card" id="fd-card">
       <h2>Montar pela dieta</h2>
       <details class="info"><summary aria-label="Mais informações">ⓘ</summary><p class="muted small">Soma a dieta dos próximos dias. As quantidades são do alimento pronto: confira antes do mercado.</p></details>
@@ -487,6 +490,13 @@
     </div>
   </div>
 </div>
+<div class="sheet" id="sh-precos" hidden><div class="sheet-bg" data-act="sheetclose"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sh-precos-t">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 id="sh-precos-t">Preços</h2><button class="x" type="button" data-act="sheetclose" aria-label="Fechar">×</button></div>
+    <div class="sheet-body" id="ph-body"></div>
+  </div>
+</div>
 <div class="sheet" id="sh-gasto" hidden><div class="sheet-bg" data-act="sheetclose"></div>
   <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sh-gasto-t">
     <div class="sheet-grab" aria-hidden="true"></div>
@@ -575,6 +585,7 @@
 <script src="js/dados.js"></script>
 <script src="js/alimentos.js"></script>
 <script src="js/codigo.js"></script>
+<script src="js/precos.js"></script>
 <script src="js/ofx.js"></script>
 <script src="js/financas.js"></script>
 <script src="js/relatorio.js"></script>
