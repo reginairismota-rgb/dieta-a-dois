@@ -315,7 +315,7 @@ Object.assign(ACT,{
       toastUndo("Gasto detectado descartado.",()=>mut(S.sb.from("fin_inbox").update({status:"novo"}).eq("id",x.id),["fin"],"Gasto de volta."));},
   ofxno(){S.ofx=null;S.ofxErr="";renderFin();},
   async ofxok(b){const o=S.ofx;if(!o)return;b.disabled=true;b.setAttribute("aria-busy","true");
-    try{const r=await q(S.sb.rpc("fin_import",{p_person:S.sel,p_rows:o.itens}));S.ofx=null;await load("fin");renderFin();toast(ofxMsg(r||{}),5000);}
+    try{const r=await q(S.sb.rpc("fin_import",{p_person:S.sel,p_rows:o.itens}));S.ofx=null;await load("fin");renderFin();toast(r&&r.na_fila?"Extrato guardado no celular. Os gastos aparecem para revisar quando a conexão voltar.":ofxMsg(r||{}),5000);}
     catch(e){console.error(e);b.disabled=false;b.removeAttribute("aria-busy");
       toast(finMissing(e)||(e&&e.code==="PGRST202")?"Falta rodar o script importar_ofx.sql no Supabase (veja o README).":isNetErr(e)?"Sem internet: importe de novo com conexão.":"Não consegui importar.",5000);}},
   fdelcat(b){const id=+b.dataset.id;finDel("c"+id,()=>mut(S.sb.from("fin_categories").delete().eq("id",id),["fin"],"Categoria apagada. Os gastos dela ficaram sem categoria."));},

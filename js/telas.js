@@ -266,7 +266,7 @@ function mealRowHTML(m){return `<div class="mrow" data-id="${esc(m.id||"")}"><in
 function renderMealRows(){$("#mealrows").innerHTML=(S.meals[S.sel]||[]).map(mealRowHTML).join("");S.delIds=[];S.dirtyMeals=false;}
 function renderAjustes(){
   renderPush();renderCapture();
-  $("#appver").textContent=APP_VERSION;
+  $("#appver").textContent=APP_VERSION;if(S.tab==="ajustes")imgAllState();
   const p=S.sel,per=S.people[p];
   if(!$("#pf").contains(document.activeElement)){$("#pf-name").value=per.name||"";$("#pf-h").value=per.height||"";$("#pf-goal").value=per.goal?String(per.goal).replace(".",","):"";$("#pf-kcal").value=per.kcal||"";$("#pf-prot").value=per.protein||"";$("#pf-carb").value=per.carbs||"";$("#pf-fat").value=per.fat||"";}
   const sig=p+"|"+JSON.stringify(S.meals[p]);
@@ -334,8 +334,8 @@ const ACT={
     try{await fetch("https://ntfy.sh/"+encodeURIComponent(t)+"?title="+encodeURIComponent("A Dois")+"&tags=white_check_mark",{method:"POST",mode:"no-cors",body:"Teste: se você viu isto, os avisos estão funcionando."});toast("Teste enviado. Olhe as notificações do celular.");}catch(e){toast("Sem conexão para enviar o teste.");}},
   async install(){if(!S.installEvt)return;S.installEvt.prompt();try{await S.installEvt.userChoice;}catch(e){}S.installEvt=null;renderAjustes();},
   async logout(){if(OQ.length&&!confirm(OQ.length+" registro(s) feito(s) sem internet ainda não foram enviados. Se sair agora, eles serão perdidos. Sair mesmo assim?"))return;
-    try{await S.sb.auth.signOut();}catch(e){}S.me=null;OQ=[];
-    try{["dad-me","dad-couple","dad-couple-info","dad-queue"].forEach(k=>localStorage.removeItem(k));Object.keys(localStorage).filter(k=>k.startsWith("dad-snap-")).forEach(k=>localStorage.removeItem(k));}catch(e){}location.reload();},
+    try{await S.sb.auth.signOut();}catch(e){}S.me=null;OQ=[];S.hasData=false;
+    try{["dad-me","dad-couple","dad-couple-info","dad-queue"].forEach(k=>localStorage.removeItem(k));await offClear(true);Object.keys(localStorage).filter(k=>/^dad-(snap|hist)-/.test(k)).forEach(k=>localStorage.removeItem(k));}catch(e){}location.reload();},
   async netsync(){if(!navigator.onLine){toast("Sem internet. Envio assim que a conexão voltar.");return;}await flushQueue();await refreshAll();renderNet();},
   lgmode(){S.signup=!S.signup;lgModeUI();},
   async copyinvite(){const c=S.couple;if(!c)return;const t="Entre no nosso espaço do A Dois: abra "+location.origin+location.pathname+" , crie sua conta e use o código de convite "+c.invite_code;
