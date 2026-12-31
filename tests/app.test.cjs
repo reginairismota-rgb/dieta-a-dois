@@ -179,7 +179,7 @@ test("compras: preço de cada item soma o total, e tudo funciona sem internet", 
     await page.waitForFunction(() => !S.shop.cafe);
     await page.click("#newweek"); await page.click("#newweek");
     await page.waitForFunction(() => Object.values(S.shop).every((i) => !i.bought));
-    assert.deepEqual(await page.evaluate(() => OQ.map((o) => o.table + ":" + o.op)), ["shopping:upsert", "shopping:update", "shopping:delete", "shopping:update"]);
+    assert.deepEqual(await page.evaluate(() => OQ.filter((o) => o.table !== "shop_prices").map((o) => o.table + ":" + o.op)), ["shopping:upsert", "shopping:update", "shopping:delete", "shopping:update"]);
 
     await page.reload();
     await page.waitForSelector("#app:not([hidden])");
@@ -1444,6 +1444,69 @@ test("compras: sem o compras_quantidade.sql, quantidade e código ficam no celul
     await page.reload(); await page.waitForSelector("#app:not([hidden])");
     await page.waitForFunction(() => S.shop.sabao && S.shop.sabao.units === 3 && S.shop.leite.units === 4);
     await page.waitForFunction(() => /26,00/.test(document.getElementById("shop-all").textContent)); // a tela é redesenhada só depois de carregar todas as tabelas
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("histórico de preços: guarda ao digitar e ao comprar, compara, apaga e desfaz", async () => {
+  const db = { ...baseDb(), shopping: [
+    { id: "leite", name: "Leite", qty: "1 L", cat: "Laticínios", note: "", bought: false, price: null, units: 2, barcode: null },
+    { id: "arroz", name: "Arroz", qty: "5 kg", cat: "Grãos e massas", note: "", bought: false, price: 30, units: 1, barcode: null }],
+    shop_prices: [{ id: 1, item: "leite", name: "Leite", price: 5, date: day(7), person: "b" }, { id: 2, item: "leite", name: "Leite", price: 4, date: day(20), person: null }] };
+  const app = await openApp(server, { db, storage: { "dad-ui": '{"tab":"compras"}' }, viewport: { width: 360, height: 740 } });
+  try {
+    const { page, mock } = app, at = (item) => db.shop_prices.filter((r) => r.item === item && r.date === day(0)).map((r) => r.price);
+    assert.match(await page.textContent(".phist[data-id=leite]"), /Antes: R\$\s5,00/);
+    await page.fill("[data-price=leite]", "5,50"); await page.press("[data-price=leite]", "Enter");
+    await page.waitForFunction(() => /subiu 10%/.test(document.querySelector(".phist[data-id=leite]").textContent));
+    assert.deepEqual(at("leite"), [5.5]);
+    /* corrigir no mesmo dia troca, não soma outro */
+    await page.fill("[data-price=leite]", "6"); await page.press("[data-price=leite]", "Enter");
+    await page.waitForFunction(() => S.prices.some((p) => p.price === 6));
+    assert.deepEqual(at("leite"), [6]);
+    /* marcar como comprado guarda o preço que já estava, também sem internet */
+    mock.state.online = false;
+    await page.check("[data-shop=arroz]");
+    await page.waitForFunction(() => S.prices.some((p) => p.item === "arroz"));
+    mock.state.online = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => OQ.length === 0 && !flushing);
+    assert.deepEqual(at("arroz"), [30]);
+    /* folha do item */
+    await page.click(".phist[data-id=leite]");
+    assert.equal(await page.textContent("#sh-precos-t"), "Leite");
+    assert.match(await page.textContent("#ph-body .stats"), /Menor.*4,00.*Média.*5,00.*Maior.*6,00/);
+    assert.equal(await page.locator("#ph-body li").count(), 3);
+    assert.match(await page.textContent("#ph-body li:nth-child(1)"), /Ana · subiu 20%/);
+    await page.click("#ph-body li:nth-child(3) .x");
+    await page.waitForFunction(() => document.querySelectorAll("#ph-body li").length === 2);
+    await page.click("#toast .undo");
+    await page.waitForFunction(() => document.querySelectorAll("#ph-body li").length === 3);
+    await page.evaluate(() => backStep());
+    assert.ok(await page.isHidden("#sh-precos"));
+    /* o histórico fica depois que o item sai da lista */
+    await page.click("[data-act=delitem][data-id=leite]");
+    await page.waitForFunction(() => !S.shop.leite);
+    await page.click("summary:has-text('Histórico de preços')");
+    assert.match(await page.textContent(".phrow[data-id=leite]"), /3 preços.*6,00/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360), "cabe em 360 px");
+    assert.deepEqual(app.errors, []);
+  } finally { await app.close(); }
+});
+
+test("histórico de preços: sem a tabela fica no celular e sobe quando ela existir", async () => {
+  const missing = ["shop_prices"], db = { ...baseDb(), shopping: [{ id: "leite", name: "Leite", qty: "", cat: "Laticínios", note: "", bought: false, price: null, units: null, barcode: null }] };
+  const app = await openApp(server, { db, missing, storage: { "dad-ui": '{"tab":"compras"}' } });
+  try {
+    const { page } = app;
+    await page.fill("[data-price=leite]", "7"); await page.press("[data-price=leite]", "Enter");
+    await page.waitForFunction(() => S.prices.length === 1);
+    assert.match(await page.textContent("#ph-list"), /historico_precos\.sql/);
+    assert.ok(!db.shop_prices);
+    missing.length = 0;
+    await page.reload(); await page.waitForSelector("#app:not([hidden])");
+    await page.waitForFunction(() => S.pricesOk && S.prices.length === 1 && !localHist().length);
+    assert.deepEqual(db.shop_prices.map((r) => [r.item, r.price, r.date]), [["leite", 7, day(0)]]);
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 });

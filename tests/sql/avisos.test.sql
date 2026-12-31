@@ -154,3 +154,15 @@ select pg_temp.check(public.fin_import('b', '[{"ext_id":"f1|10.00|Padaria","date
 select pg_temp.check(public.fin_import('b', ('[{"ext_id":"x1|45.90|Padaria X","date":"' || (now() at time zone 'America/Sao_Paulo')::date || '","amount":45.9,"merchant":"PADARIA X"}]')::jsonb)->>'repetidos' = '1', 'o que a notificação já pegou não entra de novo');
 reset role;
 select pg_temp.check(pg_temp.calls() = '', 'importar não manda aviso no celular');
+
+-- ---------- histórico de preços (historico_precos.sql) ----------
+set role authenticated;
+insert into shop_prices(item, name, price, date, person) values ('cafe', 'Café', 20, '2026-12-01', 'b');
+insert into shop_prices(item, name, price, date, person) values ('cafe', 'Café', 22, '2026-12-01', 'b') on conflict (couple_id, item, date) do update set price = excluded.price;
+select pg_temp.check((select array_agg(price) from shop_prices where item = 'cafe') = '{22.00}', 'um preço por item por dia: vale o último');
+reset role;
+insert into couples(id, name) values ('00000000-0000-0000-0000-0000000000cc', 'Outro') on conflict do nothing;
+insert into shop_prices(couple_id, item, name, price, date) values ('00000000-0000-0000-0000-0000000000cc', 'cafe', 'Café', 9, '2026-12-01');
+set role authenticated;
+select pg_temp.check((select count(*) from shop_prices where item = 'cafe') = 1, 'um casal não vê os preços do outro');
+reset role;
