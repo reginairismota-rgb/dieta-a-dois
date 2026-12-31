@@ -25,6 +25,7 @@ Não há build: o `index.html` carrega os arquivos nesta ordem, e todos comparti
 | `capacitor.js` | Biblioteca do Capacitor (cópia de `@capacitor/core`). No navegador não faz nada; no app Android, liga o site aos plugins nativos. |
 | `nucleo.js` | Utilidades, dados fixos, estado (`S`), carga dos dados e modo sem internet. |
 | `treino-local.js` | Treino sem internet: cada mudança vale na hora no celular e vai para o banco por trás; superserie, imagens guardadas e mudanças só do treino de hoje. |
+| `offline.js` | O app inteiro sem internet: cópia do banco no celular, mudanças na fila e o que fica guardado antes de cair a rede. |
 | `telas.js` | Desenho das telas principais e ações gerais (`ACT`). |
 | `agenda.js` | Calendário, tipos de dia, Nós, cronômetro de descanso, exclusão com "Desfazer". |
 | `treino.js` | Navegação, gráficos, treinos, histórico e estatísticas. |
@@ -248,13 +249,15 @@ Em Dieta › Compras, o mesmo botão põe o produto na lista: a leitura preenche
 
 ## Sem internet
 
-O app continua funcionando sem conexão:
+Depois da primeira abertura com conexão, o app inteiro funciona sem internet:
 
-- **Abre com os últimos dados**: a cada carga completa, guarda uma cópia no celular. Sem internet, mostra essa cópia com um aviso da data e hora.
-- **O treino funciona inteiro**: criar, editar, reordenar e apagar treinos, superseries, séries, cardio, histórico, estatísticas e lembretes de treino. Cada mudança vale na hora no celular (também com internet, sem esperar o banco) e é enviada por trás. As imagens dos exercícios dos seus treinos são guardadas enquanto há internet.
-- **Guarda os outros registros principais numa fila**: peso, refeições, e marcar ou desmarcar itens da lista de compras. Eles aparecem na hora, com a marca "aguardando envio". A pílula no topo mostra quantos faltam enviar; toque nela para tentar na hora.
-- **Envia sozinho** quando a conexão volta, na ordem em que foram feitos. Se a resposta de um envio se perder, o treino confere antes de tentar de novo, para não duplicar. Se o servidor recusar algum registro (por exemplo, porque já existia), ele é descartado e o app avisa.
-- **O resto exige internet**: o primeiro acesso neste celular, finanças, ajustes, receitas e itens novos na lista mostram "Sem internet: isto só pode ser salvo com conexão."
+- **Abre com os últimos dados**: a cada leitura com internet, o celular guarda uma cópia do banco (IndexedDB `a-dois`, `js/offline.js`), e uma vez por dia o histórico inteiro. Sem internet, as telas leem essa cópia, com um aviso da data e hora.
+- **Tudo pode ser mudado**: refeições, peso, compras, treino, finanças, dieta, receitas, agenda, ajustes, importações e restauração de backup. A mudança vale na hora no celular e entra numa fila (`dad-queue`). A pílula no topo mostra quantas faltam enviar; toque nela para tentar na hora.
+- **Envia sozinho** quando a conexão volta, com o app aberto, na ordem em que foi feito. Um item criado sem internet tem um número provisório, trocado pelo do banco no envio, inclusive no que aponta para ele. Se a resposta de um envio se perder, o app confere antes de repetir, para não duplicar.
+- **Se os dois mudarem a mesma coisa**, vale a última que chegar ao banco. Conta paga pelos dois entra uma vez só; categoria criada pelos dois vira uma; gasto de uma categoria apagada entra sem categoria. Se o banco recusar um registro, ele é descartado e o app avisa.
+- **Rede que não responde** (Wi-Fi sem internet): depois de alguns segundos, o app usa a cópia.
+- **Leitor de código de barras, fontes e imagens dos seus treinos** são guardados enquanto há internet. As imagens dos outros exercícios (cerca de 50 MB) baixam em Ajustes › Este celular.
+- **O que só funciona com internet**: o primeiro acesso e o login, criar ou entrar num casal, gerar convite, ver o que a outra pessoa acabou de fazer, os avisos no celular, o endereço dos gastos automáticos e buscar um produto novo pelo código de barras (dá para digitar os dados).
 - **Cuidado ao sair**: sair da conta com registros ainda na fila apaga esses registros. O app pede confirmação antes.
 
 ## Treino em andamento

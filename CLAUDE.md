@@ -15,6 +15,7 @@ Enquanto trabalha, rode só os testes do assunto. Rode `npm test` uma vez, antes
 
 ## Onde mexer
 - `js/nucleo.js`: estado `S`, `load()`, `mut()`, fila sem internet, `APP_VERSION`
+- `js/offline.js`: cópia do banco no celular e gravação sem internet, entre o `S.sb` e a rede
 - `js/telas.js`: telas principais e ações (`ACT`). `js/folha.js`: folha do botão +
 - `js/gestos.js`: arrastar e puxar. `js/voltar.js`: botão voltar do celular
 - `js/treino.js` e `js/treino-local.js`: treino. O treino tem sincronização própria, diferente da fila do resto
@@ -33,6 +34,7 @@ Enquanto trabalha, rode só os testes do assunto. Rode `npm test` uma vez, antes
 ## Banco
 - Mudança no banco é um `.sql` novo na raiz, que possa rodar duas vezes sem erro. Incluir no README (ordem) e em `tests/sql/run.sh`.
 - O script é rodado à mão no Supabase. O app tem que continuar funcionando antes disso (guarda no celular), e há teste desse caso.
+- Tabela nova também entra em `TLOAD` (`js/offline.js`), para funcionar sem internet. Se tiver valor padrão ou ligação com outra, também em `OFF_DEF`, `OFF_CASC` e `OFF_NULL`.
 - Tabela nova precisa de `couple_scope_table('nome')`, senão um casal vê os dados do outro.
 - Nunca colocar chave secreta em `config.js` nem em `js/`: o repositório é público.
 

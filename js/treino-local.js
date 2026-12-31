@@ -83,8 +83,8 @@ async function trSend(o){
     if(o.op!=="insert")return oqQuery(o);
     if(retry){ // a tentativa anterior pode ter chegado ao banco sem a resposta voltar
       let b=S.sb.from(o.table).select("*");TR_KEY[o.table].forEach(c=>{b=o.row[c]==null?b.is(c,null):b.eq(c,o.row[c]);});
-      const r=await b.limit(1);if(r.error||r.data.length)return r;}
-    return S.sb.from(o.table).insert(o.row).select();})(),20000);}
+      const r=await b.limit(1).setHeader(OFF_RAW,"1");if(r.error||r.data.length)return r;}
+    return S.sb.from(o.table).insert(o.row).select().setHeader(OFF_RAW,"1");})(),20000);}
 /* erro do banco que dá para contornar sem perder o registro: true = tenta de novo */
 function trFix(o,e){
   const r=o.row;if(!r)return false;
@@ -101,7 +101,7 @@ function trDone(o,data){
   const id=row.id,sw=v=>String(v)===tmp?id:v;trAlias.set(tmp,id);
   trLists(o.table,l=>{const i=l.findIndex(x=>x.id===tmp);if(i<0)return;
     if(l.some(x=>String(x.id)===String(id)))l.splice(i,1);else{l[i].id=id;delete l[i].pend;}});
-  OQ.forEach(x=>{if(x.eq&&x.eq.id!=null)x.eq.id=sw(x.eq.id);if(x.eq&&x.eq.plan_id)x.eq.plan_id=sw(x.eq.plan_id);if(x.row&&x.row.plan_id)x.row.plan_id=sw(x.row.plan_id);});
+  OQ.forEach(x=>{if(x.gen)offSwap(x,tmp,id);if(x.eq&&x.eq.id!=null)x.eq.id=sw(x.eq.id);if(x.eq&&x.eq.plan_id)x.eq.plan_id=sw(x.eq.plan_id);if(x.row&&x.row.plan_id)x.row.plan_id=sw(x.row.plan_id);});
   if(o.table==="workout_plans")[S.sets,S.sessions,S.wsched.a,S.wsched.b].forEach(l=>l.forEach(x=>{x.plan=sw(x.plan);}));
   if(o.table==="plan_exercises"){
     hjRename(tmp,String(id));

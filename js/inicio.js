@@ -26,7 +26,7 @@ async function loadCouple(){
   try{localStorage.setItem("dad-couple-info",JSON.stringify({multi:true,couple:S.couple}));}catch(e){}
   try{const m=await S.sb.from("couple_members").select("user_id");S.members=m.error?0:m.data.length;}catch(e){S.members=0;}
   let prev=null;try{prev=localStorage.getItem("dad-couple");}catch(e){}
-  if(prev&&prev!==S.couple.id){S.me=null;try{localStorage.removeItem("dad-me");}catch(e){}}
+  if(prev&&prev!==S.couple.id){S.me=null;await offClear();try{localStorage.removeItem("dad-me");}catch(e){}}
   return true;
 }
 function renderCouple(){
@@ -58,7 +58,7 @@ document.addEventListener("submit",async e=>{
 let rtStarted=false,rtOk=false,rtDown=false,rtCh=null,rtRetry=null;
 function startRealtime(){
   if(rtStarted)return;rtStarted=true;
-  const reload={foods_custom:"foods",people:"people",weights:"weights",meals:"meals",meal_log:"log",shopping:"shopping",shop_prices:"prices",day_types:"dayTypes",meal_times:"mealTimes",week_plan:"week",day_overrides:"over",workout_plans:"plans",plan_exercises:"plans",workout_schedule:"wsched",workout_sets:"sets",workout_sessions:"sessions",recipes_custom:"custom",diet_plan:"diet",fin_income:"fin",fin_income_months:"fin",fin_categories:"fin",fin_expenses:"fin",fin_settlements:"fin",fin_bills:"fin",fin_bill_payments:"fin",fin_goals:"fin",fin_goal_moves:"fin",fin_inbox:"fin",fin_merchant_rules:"fin"},timers={};
+  const reload=TLOAD,timers={};
   const onChange=p=>{
     const n=reload[p.table];if(!n)return;
     if(TRT[p.table]){trEvent(p);return;}
@@ -162,7 +162,13 @@ async function start(){
   if(!window.supabase){$("#boot").className="center";$("#boot").innerHTML="<h1>A <span class='acc'>Dois</span></h1><p class='muted'>Sem internet para carregar o app. Conecte e abra de novo.</p>";return;}
   /* sem as novas tentativas automáticas do Supabase (até ~7 s por leitura sem rede): o app tem a própria
      recuperação (fila de gravações, cópia local e recarga ao reconectar) e assim abre logo com a cópia */
-  S.sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{db:{retry:false}});
+  S.sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{db:{retry:false},global:{fetch:(u,i)=>{
+    /* login vencido e sem rede para renovar: o Supabase mandaria o pedido como visitante, e o banco responderia "nada" */
+    if(/\/rest\/v1\//.test(String(u))&&new Headers(i&&i.headers).get("authorization")==="Bearer "+C.SUPABASE_ANON_KEY)return Promise.reject(new TypeError("Failed to fetch (sem login)"));
+    return fetch(u,i);}}});
+  offInstall(S.sb);
+  /* o login foi recusado de vez com o app aberto: pede para entrar de novo (a fila continua guardada) */
+  S.sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&!$("#app").hidden)showAuth();});
   /* Com o login guardado, abre já e confere o login por trás: o login vence em 1 h e, sem internet, renová-lo
      fica tentando por até 30 s (a tela ficava parada). Só vai para o login se ele foi recusado de verdade. */
   let stored=false;try{stored=Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k));}catch(e){}

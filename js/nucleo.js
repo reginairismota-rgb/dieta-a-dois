@@ -83,7 +83,7 @@ const RECIPES=[
 
 
 /* versão do app: mostrada em Ajustes › Este celular. Ao publicar, aumente aqui e no CACHE do sw.js (um teste confere). */
-const APP_VERSION=65;
+const APP_VERSION=66;
 
 /* ---------- estado ---------- */
 const S={sb:null,me:null,couple:null,multi:false,members:0,signup:false,sel:"a",tab:"hoje",filter:"faltam",rtype:"todas",both:false,confirmWeek:false,dot:false,day:todayStr(),
@@ -160,16 +160,22 @@ const LOAD={
   async sets(){S.sets=(await trFresh(()=>qAll(()=>S.sb.from("workout_sets").select("*").gte("date",S.histFrom).order("date").order("created_at").order("id")))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,key:r.ex_key,name:r.ex_name,no:r.set_no,reps:r.reps,kg:Number(r.kg),at:r.created_at}));applyPending();},
   async sessions(){S.sessions=(await trFresh(()=>qAll(()=>S.sb.from("workout_sessions").select("*").gte("date",S.histFrom).order("started_at").order("id")))).map(r=>({id:r.id,person:r.person,date:r.date,plan:r.plan_id,planName:r.plan_name||"",start:r.started_at,end:r.ended_at}));applyPending();},
   async fin(){await finLoad();},
-  async diet(){try{const m={a:[],b:[]};(await q(S.sb.from("diet_plan").select("*").order("position").order("id"))).forEach(x=>{if(m[x.person])m[x.person].push({id:x.id,meal:x.meal,food:x.food,qty:x.qty||"",kcal:Number(x.kcal)||0,prot:Number(x.protein)||0,carb:Number(x.carbs)||0,fat:Number(x.fat)||0,pos:x.position});});S.diet=m;S.dietOk=true;}catch(e){console.warn("diet_plan",e);S.diet={a:[],b:[]};S.dietOk=false;}},
+  async diet(){try{const m={a:[],b:[]};(await q(S.sb.from("diet_plan").select("*").order("position").order("id"))).forEach(x=>{if(m[x.person])m[x.person].push({id:x.id,meal:x.meal,food:x.food,qty:x.qty||"",kcal:Number(x.kcal)||0,prot:Number(x.protein)||0,carb:Number(x.carbs)||0,fat:Number(x.fat)||0,pos:x.position});});S.diet=m;S.dietOk=true;}catch(e){if(isNetErr(e))throw e;console.warn("diet_plan",e);S.diet={a:[],b:[]};S.dietOk=false;}},
   async custom(){S.custom=(await q(S.sb.from("recipes_custom").select("*").order("created_at"))).map(r=>({...(r.data||{}),id:"c-"+r.id,cid:r.id,custom:true,by:r.person}));}
 };
 const ALL=["people","weights","meals","dayTypes","mealTimes","week","over","log","plans","wsched","sets","sessions","custom","shopping","prices","fin","diet","foods"];
 async function load(...names){let ok=true;
-  try{await Promise.all(names.map(n=>LOAD[n]()));S.offline=false;banner("");}
-  catch(e){ok=false;console.error(e);
-    if(isNetErr(e)){S.offline=true;offlineBanner();}
+  /* offHits muda quando uma leitura saiu da cópia do celular (offline.js). Espera todas: uma que falha não esconde as outras */
+  const h=offHits,bad=(await Promise.allSettled(names.map(async n=>LOAD[n]()))).filter(r=>r.status==="rejected").map(r=>r.reason);
+  const e=bad.find(x=>!isNetErr(x))||bad[0];
+  if(!e&&h===offHits){S.offline=false;netWait=30000;banner("");}
+  else{if(e){ok=false;console.error(e);}
+    if(!e||isNetErr(e)){S.offline=true;offlineBanner();netRetry();}
     else banner("Não consegui carregar os dados. Confira a internet. Se você acabou de atualizar o app, rode o script do banco de dados de novo (guia, parte de atualização).");}
   applyPending();sched();return ok;}
+/* o celular acha que tem rede, mas o banco não respondeu: tenta de novo sozinho, cada vez mais espaçado */
+let netWait=30000,netT=null;
+function netRetry(){clearTimeout(netT);if(!navigator.onLine)return;netT=setTimeout(()=>{if(S.offline&&!document.hidden&&!$("#app").hidden)refreshAll();},netWait);netWait=Math.min(netWait*2,300000);}
 let busyBtn=null;
 /* o botão tocado fica "ocupado" enquanto salva: evita salvar duas vezes */
 const armBusy=b=>{busyBtn=b||null;setTimeout(()=>{if(busyBtn===b)busyBtn=null;},0);};
@@ -180,21 +186,22 @@ async function mut(promise,loaders,okMsg){
   try{return await mutRun(promise,loaders,okMsg);}finally{if(bb){bb.disabled=false;bb.removeAttribute("aria-busy");}}
 }
 async function mutRun(promise,loaders,okMsg){
+  const n=offQueued;
   try{await q(promise);}catch(e){console.error(e);
     toast(saveErr(e));return false;}
-  if(loaders&&loaders.length)await load(...loaders);if(okMsg)toast(okMsg);return true;
+  if(loaders&&loaders.length)await load(...loaders);if(okMsg){if(offQueued!==n)toast(okMsg+" "+SAVED_OFF,4500);else toast(okMsg);}return true;
 }
 /* recarga completa: guarda quando foi e de que dia, para não recarregar tudo à toa */
 let lastFull=0,lastFullDay="";
 async function refreshAll(){lastFull=Date.now();lastFullDay=todayStr();
-  if(await load(...ALL)){S.hasData=true;snapSave();migrateLocal();return true;}
+  if(await load(...ALL)){S.hasData=true;if(S.offline){snapSave(true);return false;}snapSave();migrateLocal();offPrep();return true;}
   if(S.offline&&!S.hasData&&snapLoad()){S.hasData=true;offlineBanner();sched();}
   return false;}
 
 /* ---------- sem internet: cópia local dos dados e fila de gravações ---------- */
 const isNetErr=e=>!navigator.onLine||/failed to fetch|fetch failed|networkerror|network request|load failed|err_internet|timeout/i.test(String((e&&(e.message||e.details))||e||""));
 const isAuthErr=e=>!!e&&(e.code==="PGRST301"||e.status===401||/JWT/i.test(e.message||""));
-const saveErr=e=>e&&e.code==="23505"?"Esse item já existe.":isAuthErr(e)?"Sessão expirada. Saia e entre de novo.":isNetErr(e)?"Sem internet: isto só pode ser salvo com conexão.":"Não consegui salvar. Confira a internet.";
+const saveErr=e=>e&&/SemEspaco/.test(e.name+e.message)?"O celular está sem espaço para guardar isto.":e&&e.code==="23505"?"Esse item já existe.":isAuthErr(e)?"Sessão expirada. Saia e entre de novo.":isNetErr(e)?"Sem internet: isto só pode ser salvo com conexão.":"Não consegui salvar. Confira a internet.";
 /* cópia dos dados: o app abre com ela quando está sem internet */
 const SNAP_KEYS=["people","weights","meals","logAll","shop","shopPriceOk","shopUnitsOk","prices","pricesOk","dayTypes","mealTimes","week","over","plans","exImgOk","exSsOk","wsched","sets","sessions","custom","diet","dietOk","fin","histFrom","foods","foodsOk","calcOk"];
 const snapKey=()=>"dad-snap-"+(S.couple?S.couple.id:"single");
@@ -212,8 +219,16 @@ function offlineBanner(){
   banner("Sem internet"+(t?": mostrando os dados salvos em "+pad(t.getDate())+"/"+pad(t.getMonth()+1)+" às "+pad(t.getHours())+":"+pad(t.getMinutes()):"")+". O que você registrar será enviado quando a conexão voltar.");}
 /* fila: {qid, table, op:"insert"|"upsert"|"update"|"delete", row, eq, conflict, ignore, loader, at} */
 let OQ=[];try{OQ=JSON.parse(localStorage.getItem("dad-queue")||"[]");if(!Array.isArray(OQ))OQ=[];}catch(e){OQ=[];}
-function oqSave(){try{localStorage.setItem("dad-queue",JSON.stringify(OQ));}catch(e){}renderNet();}
-function oqQuery(o){let b=S.sb.from(o.table);
+function oqSave(){let ok=true;try{localStorage.setItem("dad-queue",JSON.stringify(OQ));}catch(e){ok=false;console.error("fila",e);}renderNet();return ok;}
+const SAVED_OFF="Sem internet: ficou salvo no celular e vai ser enviado quando a conexão voltar.";
+/* envio direto ao banco, com prazo: OFF_RAW não deixa o pedido cair na cópia local (offline.js) */
+async function oqSend(o){
+  if(o.op==="insert"){ // uma refeição enviada sem a resposta voltar não entra duas vezes
+    if(o.sent){const f=await offFound(o.table,[o.row],o.known);if(f)return f;}
+    else{o.sent=true;o.known=offSame(o.table,[o.row]);if(OQ.includes(o))oqSave();}}
+  return oqQuery(o);}
+function oqQuery(o){return oqBuild(o).setHeader(OFF_RAW,"1");}
+function oqBuild(o){let b=S.sb.from(o.table);
   if(o.op==="insert")return b.insert(o.row);
   if(o.op==="upsert")return b.upsert(o.row,{onConflict:oc(o.conflict),ignoreDuplicates:!!o.ignore});
   b=o.op==="delete"?b.delete():b.update(o.row);Object.keys(o.eq||{}).forEach(k=>{const v=o.eq[k];b=v===null?b.is(k,null):b.eq(k,v);});return b;}
@@ -221,16 +236,19 @@ function oqQuery(o){let b=S.sb.from(o.table);
 async function omut(o,okMsg,quiet){
   const bb=busyBtn;busyBtn=null;if(bb){bb.disabled=true;bb.setAttribute("aria-busy","true");}
   try{
-    if(navigator.onLine){let r;try{r=await oqQuery(o);}catch(e){r={error:e};}
+    /* há mudanças na fila que esta pode usar (ex.: refeição criada sem internet): elas vão antes */
+    if(!offDown()&&OQ.some(x=>x.gen))await Promise.race([flushQueue(),new Promise(r=>setTimeout(r,6000))]);
+    offAliasIn(o);
+    if(!offDown()&&!OQ.some(x=>x.gen)){let r;try{r=await withTimeout(oqSend(o),12000);}catch(e){r={error:e};}
       if(!r.error){await load(o.loader);if(okMsg)toast(okMsg);return true;}
       if(!isNetErr(r.error)){console.error(r.error);toast(saveErr(r.error));return false;}}
     o.qid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);o.at=new Date().toISOString();
     /* a mesma marcação (ou o mesmo preço) de um item de compra, ou o mesmo peso do dia: só vale a última */
     if(o.table==="shopping"&&o.op==="update"&&o.eq.id!=null){const ks=Object.keys(o.row).sort().join();
       OQ=OQ.filter(x=>!(x.table==="shopping"&&x.op==="update"&&x.eq.id===o.eq.id&&Object.keys(x.row).sort().join()===ks));}
-    if(o.table==="weights")OQ=OQ.filter(x=>!(x.table==="weights"&&(x.row||x.eq).person===(o.row||o.eq).person&&(x.row||x.eq).date===(o.row||o.eq).date));
+    if(o.table==="weights")OQ=OQ.filter(x=>!(x.table==="weights"&&!x.gen&&(x.row||x.eq).person===(o.row||o.eq).person&&(x.row||x.eq).date===(o.row||o.eq).date));
     OQ.push(o);oqSave();applyPending();sched();
-    if(!quiet)toast((okMsg?okMsg+" ":"")+"Sem internet: ficou salvo no celular e vai ser enviado quando a conexão voltar.",4500);
+    if(!quiet)toast((okMsg?okMsg+" ":"")+SAVED_OFF,4500);
     else if(okMsg)toast(okMsg);
     return true;
   }finally{if(bb){bb.disabled=false;bb.removeAttribute("aria-busy");}}
@@ -258,7 +276,8 @@ function unitsCol(id,u){if(S.shopUnitsOk===true)return{units:u};localPriceSet(id
 /* põe na tela o que ainda está na fila (cada recarga do servidor apagaria) */
 function applyPending(){
   S.weights=S.weights.filter(x=>!x.pend);S.logAll=S.logAll.filter(x=>!x.pend);S.sets=S.sets.filter(x=>!x.pend);S.sessions=S.sessions.filter(x=>!x.pend);trStrip();
-  for(const o of OQ){const r=o.row,id="tmp-"+o.qid;
+  for(const o of OQ){if(o.gen)continue; // já vêm somadas na leitura (offline.js)
+    const r=o.row,id="tmp-"+o.qid;
     if(TRT[o.table])trApply(o);
     else if(o.table==="weights"){const k=r||o.eq;S.weights=S.weights.filter(w=>!(w.person===k.person&&w.date===k.date));if(r)S.weights.push({person:r.person,date:r.date,kg:Number(r.kg),pend:true});}
     else if(o.table==="meal_log")S.logAll.push({id,person:r.person,date:r.date,slot_id:r.slot_id==null||r.slot_id===""?null:isNaN(+r.slot_id)?r.slot_id:+r.slot_id,name:r.name,kcal:Number(r.kcal),prot:Number(r.protein)||0,carb:Number(r.carbs)||0,fat:Number(r.fat)||0,at:String(r.eaten_at).slice(0,5),pend:true});
@@ -277,18 +296,19 @@ function flushQueue(){
   flushing=true;clearTimeout(oqT);return flushP=flushRun();}
 async function flushRun(){
   const touched=new Set(),was=oqFail;let sent=0,dropped=0,stop=false;
-  try{while(OQ.length){const o=OQ[0],tr=!!TRT[o.table];let r;
-      try{r=await(tr?trSend(o):oqQuery(o));}catch(e){r={error:e};}
+  try{while(OQ.length){const o=OQ[0],tr=!!TRT[o.table]&&!o.gen;let r;
+      try{r=await(o.gen?withTimeout(offSend(o),60000):tr?trSend(o):withTimeout(oqSend(o),20000));}catch(e){r={error:e};}
       if(r.error){
         if(isNetErr(r.error)||isAuthErr(r.error)){stop=true;break;}
-        if(tr&&(r.status>=500||r.status===429)&&(o.tries=(o.tries||0)+1)<30){stop=true;break;} // banco fora do ar: não perde o registro
+        if((r.status>=500||r.status===429)&&(o.tries=(o.tries||0)+1)<30){stop=true;break;} // banco fora do ar: não perde o registro
         if(tr&&trFix(o,r.error)){
           if(o.op!=="update"||Object.keys(o.row).length){oqSave();continue;}
           OQ.splice(OQ.indexOf(o),1);oqSave();continue;}
-        console.error("Registro descartado",o,r.error);dropped++;touched.add(o.loader);}
+        console.error("Registro descartado",o,r.error);dropped++;(o.gen?offLoaders(o):[o.loader]).forEach(x=>touched.add(x));}
       else sent++;
       const i=OQ.indexOf(o);if(i>=0)OQ.splice(i,1);
-      if(!r.error&&tr){trDone(o,r.data);if(o.table==="workout_plans"&&o.op==="delete")touched.add("wsched");}
+      if(o.gen){if(!r.error)offDone(o,r.data);offLoaders(o).forEach(x=>touched.add(x));}
+      else if(!r.error&&tr){trDone(o,r.data);if(o.table==="workout_plans"&&o.op==="delete")touched.add("wsched");}
       else touched.add(o.loader);
       oqSave();}}
   finally{flushing=false;}
